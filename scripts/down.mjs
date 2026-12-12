@@ -4,11 +4,12 @@ import { wipeAttachments } from './lib/attachments.mjs'
 import { compose } from './lib/commands.mjs'
 import { loadCopyConfig } from './lib/copy-config.mjs'
 import { stopProcess } from './lib/processes.mjs'
+import { describeServices } from './lib/services.mjs'
 
 async function down() {
   const { values } = util.parseArgs({ options: { wipe: { type: 'boolean', default: false } } })
   const config = loadCopyConfig()
-  const failures = await stopAll(config, ['web', 'worker', 'api'])
+  const failures = await stopAll(config, describeServices(config).reverse())
   // Um processo ainda no ar usa o banco, os anexos e o registro que a próxima derrubada vai consultar.
   const wipe = values.wipe && failures.length === 0
 
@@ -30,9 +31,9 @@ async function down() {
 }
 
 /** Tenta todos, mesmo quando um falha, e devolve as falhas. */
-async function stopAll(config, names) {
+async function stopAll(config, services) {
   const failures = []
-  for (const name of names) {
+  for (const { name } of services) {
     try {
       await stopProcess(config, name)
     } catch (err) {
