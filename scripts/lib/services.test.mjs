@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { stopProcess } from './processes.mjs'
-import { assertPortFree, startService, waitUntilReady } from './services.mjs'
+import { assertPortFree, isUpToDate, startService, waitUntilReady } from './services.mjs'
 
 let copy
 
@@ -70,4 +70,13 @@ test('espera o processo que demora a ficar pronto', async () => {
   startService(copy, service)
   await waitUntilReady(copy, service)
   assert.ok(Date.now() >= readyAt)
+})
+
+test('mantém o serviço no ar só enquanto a configuração é a mesma', async () => {
+  const service = createService('setInterval(() => {}, 1000)')
+  assert.equal(await isUpToDate(copy, service), false)
+  startService(copy, service)
+  assert.equal(await isUpToDate(copy, service), true)
+  const changed = { ...service, part: { ...service.part, settings: { PORT: '4500' } } }
+  assert.equal(await isUpToDate(copy, changed), false)
 })

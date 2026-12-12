@@ -70,6 +70,7 @@ test('não gera cliente onde não há schema', () => {
 
 test('não grava marca quando a instalação falha', () => {
   assert.throws(() => prepareDependencies(dir, { run: failOn('npm') }), /falhou/)
+  assert.equal(fs.existsSync(path.join(dir, 'node_modules/.balcao-install.json')), false)
   assert.deepEqual(pendingWork(dir), { install: true, generate: true })
 })
 
