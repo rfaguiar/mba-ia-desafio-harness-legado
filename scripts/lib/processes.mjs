@@ -1,0 +1,101 @@
+import { spawn, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { waitFor } from './readiness.mjs'
+
+// O `ps` troca letras acentuadas do caminho por `?` quando o terminal não define um locale UTF-8.
+const PS_LOCALE = process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8'
+
+/**
+ * Inicia um processo em segundo plano, em um grupo próprio, e o registra.
+ * `copy` traz `root` e `stateDir`, como em `loadCopyConfig`.
+ */
+export function startProcess(copy, { name, command, args, cwd, env, fingerprint }) {
+  const logFile = logPath(copy, name)
+  fs.mkdirSync(path.dirname(logFile), { recursive: true })
+  const log = fs.openSync(logFile, 'w')
+  const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', log, log] })
+  fs.closeSync(log)
+  // Sem este ouvinte, um executável ausente derrubaria a subida antes da mensagem de erro dela.
+  child.on('error', (err) => fs.appendFileSync(logFile, `${err.message}\n`))
+  child.unref()
+
+  if (child.pid) updateRegistry(copy, (registry) => ({ ...registry, [name]: { pgid: child.pid, fingerprint } }))
+  return { pgid: child.pid, logFile }
+}
+
+export function logPath(copy, name) {
+  return path.join(copy.stateDir, 'logs', `${name}.log`)
+}
+
+export function registeredProcess(copy, name) {
+  return readRegistry(copy)[name]
+}
+
+/**
+ * Processos vivos do grupo registrado, ou nenhum quando o grupo não é da cópia:
+ * o sistema pode ter dado o número de um processo morto a outro programa.
+ */
+export function findProcesses(copy, name) {
+  const pgid = registeredProcess(copy, name)?.pgid
+  if (!Number.isInteger(pgid) || pgid <= 1) return []
+  const group = listProcesses().filter((candidate) => candidate.pgid === pgid)
+  return group.some(({ command }) => belongsToCopy(copy, command)) ? group : []
+}
+
+/** Pede o término ao grupo, espera e só então força. Processo de fora da cópia nunca recebe sinal. */
+export async function stopProcess(copy, name, { graceMs = 10_000 } = {}) {
+  for (const signal of ['SIGTERM', 'SIGKILL']) {
+    const [member] = findProcesses(copy, name)
+    if (!member) break
+    signalGroup(member.pgid, signal)
+    await waitFor(() => findProcesses(copy, name).length === 0, { timeoutMs: graceMs })
+  }
+  if (findProcesses(copy, name).length > 0) throw new Error(`Não foi possível encerrar o processo ${name}.`)
+  updateRegistry(copy, ({ [name]: _stopped, ...others }) => others)
+}
+
+function signalGroup(pgid, signal) {
+  try {
+    process.kill(-pgid, signal)
+  } catch (err) {
+    if (err.code !== 'ESRCH') throw err
+  }
+}
+
+/** Compara com as pastas de executáveis porque outra cópia pode morar dentro desta, em `.claude/worktrees/`. */
+function belongsToCopy(copy, command) {
+  return ['api', 'web'].some((part) => command.includes(path.join(copy.root, part, 'node_modules') + path.sep))
+}
+
+function listProcesses() {
+  const { stdout, error } = spawnSync('ps', ['-A', '-ww', '-o', 'pid=,pgid=,stat=,command='], {
+    encoding: 'utf8',
+    env: { ...process.env, LC_ALL: PS_LOCALE },
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (error) throw new Error(`Não foi possível listar os processos: ${error.message}`)
+
+  return stdout
+    .split('\n')
+    .map((line) => line.match(/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/))
+    .filter((match) => match && !match[3].startsWith('Z'))
+    .map(([, pid, pgid, , command]) => ({ pid: Number(pid), pgid: Number(pgid), command }))
+}
+
+function registryPath(copy) {
+  return path.join(copy.stateDir, 'processes.json')
+}
+
+function readRegistry(copy) {
+  const file = registryPath(copy)
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
+}
+
+function updateRegistry(copy, change) {
+  const file = registryPath(copy)
+  const registry = change(readRegistry(copy))
+  fs.mkdirSync(copy.stateDir, { recursive: true })
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(registry, null, 2))
+  fs.renameSync(`${file}.tmp`, file)
+}
