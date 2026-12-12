@@ -78,18 +78,25 @@ Ao concluir uma etapa executável definida no `plan.md`, abrir PR para `main`; p
 
 ### Repositório de destino
 
-Todo PR vai para o fork `rfaguiar/mba-ia-desafio-harness-legado`, com base `main`. Nunca abra PR, issue ou push no repositório original, `devfullcycle/mba-ia-desafio-harness-legado`, mesmo que o GitHub ou o `gh` o sugiram como base.
+Todo PR vai para o repositório do `origin`, com base na branch padrão dele. Se ele for um fork, nunca abra PR ou issue, nem dê push, no repositório original (upstream), mesmo que o GitHub ou o `gh` o sugiram como base.
 
-1. Antes do push, confira que `git remote get-url --push origin` aponta para `rfaguiar/mba-ia-desafio-harness-legado`. Se não apontar, pare e reporte.
+1. Descubra o repositório a partir do `origin`, e não do padrão do `gh`. Defina `REPO` de novo em cada shell:
+
+   ```bash
+   REPO=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner -q .nameWithOwner)
+   git remote get-url --push origin
+   ```
+
+   Se `REPO` ficar vazio ou a URL de push for de outro repositório, pare e reporte.
 2. Passe o repositório em todo comando `gh pr` e `gh issue`. No `gh repo view`, ele é o argumento, e no `gh api`, faz parte do caminho.
 
    ```bash
-   gh pr create --repo rfaguiar/mba-ia-desafio-harness-legado --base main --head "$BRANCH" --title "$TITULO" --body-file "$CORPO"
+   gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "$TITULO" --body-file "$CORPO"
    ```
 
-3. Confira que a URL devolvida começa com `https://github.com/rfaguiar/mba-ia-desafio-harness-legado/pull/`. Se não começar, o PR foi aberto no lugar errado: avise o humano na hora, com o link.
+3. Confira que a URL devolvida começa com `https://github.com/$REPO/pull/`. Se não começar, o PR foi aberto no lugar errado: avise o humano na hora, com o link.
 
-Como proteção extra, rode uma vez por clone `gh repo set-default rfaguiar/mba-ia-desafio-harness-legado`. Essa configuração é local e não vai para o Git, então não dispensa o `--repo`.
+Como proteção extra, rode uma vez por clone `gh repo set-default "$REPO"`. Essa configuração é local e não vai para o Git, então não dispensa o `--repo`.
 
 ### Título
 
@@ -167,7 +174,7 @@ O reviewer deve:
 7. registrar `REQUEST_CHANGES` para qualquer achado bloqueante;
 8. aguardar correção do implementador em commit novo, repetição da revisão aplicável e atualização do PR;
 9. quando não houver pendências, checks obrigatórios estiverem verdes e o diff final for autorizável, submeter `APPROVE`;
-10. verificar que o PR está no fork, com base `main`, que está mergeable, não está draft, não contém conflito e respeita as proteções de branch;
+10. verificar que o PR está no repositório do `origin`, com base `main`, que está mergeable, não está draft, não contém conflito e respeita as proteções de branch;
 11. fazer merge por merge commit, atualizar referências locais e registrar a URL/hash resultante;
 12. depois do merge, confirmar que `main` continua verde no CI integrado.
 
@@ -176,7 +183,7 @@ O reviewer pode fazer merge automaticamente somente quando:
 - zero achados bloqueantes Standards e Spec;
 - zero checks obrigatórios falhando ou pendentes sem justificativa;
 - nenhuma mudança posterior à aprovação;
-- o PR está em `rfaguiar/mba-ia-desafio-harness-legado` e a base é `main`;
+- o PR está no repositório do `origin` e a base é `main`;
 - método é merge commit;
 - evaluator final está aprovado quando o PR fecha uma feature ou altera comportamento do contrato;
 - branch protections e identidade do reviewer permitem a operação.

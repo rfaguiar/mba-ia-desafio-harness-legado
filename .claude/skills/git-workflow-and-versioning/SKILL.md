@@ -137,10 +137,14 @@ main (always deployable)
 
 ### Pull Request Target
 
-**Target repository (project rule).** This repository is a fork. Every PR and issue belongs to `rfaguiar/mba-ia-desafio-harness-legado`, never to the original `devfullcycle` repository. `gh` may default to the original, so keep the explicit `--repo` in every `gh pr` and `gh issue` command.
+**Target repository.** Every PR and issue belongs to the repository behind `origin`. When `origin` is a fork, never target the original (upstream) repository: `gh` may default to it, so keep the explicit `--repo "$REPO"` in every `gh pr` and `gh issue` command. Resolve `REPO` from `origin`, again in each new shell, and stop the `gh` step if it comes back empty:
 
 ```bash
-gh pr create --repo rfaguiar/mba-ia-desafio-harness-legado --base main --head <branch> --title "<title>" --body-file <file>
+REPO=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner -q .nameWithOwner)
+```
+
+```bash
+gh pr create --repo "$REPO" --base <default-branch> --head <branch> --title "<title>" --body-file <file>
 ```
 
 ### Branch Naming

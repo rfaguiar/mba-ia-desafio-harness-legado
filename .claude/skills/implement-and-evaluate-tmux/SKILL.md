@@ -189,7 +189,7 @@ Make both executable (`chmod +x`). The skill ships them with the executable bit 
 git worktree add -b feat/F<ID>-<slug> .claude/worktrees/F<ID>-<slug> main
 ```
 
-If the project's default branch is not `main`, substitute. (Determine via `gh repo view rfaguiar/mba-ia-desafio-harness-legado --json defaultBranchRef -q .defaultBranchRef.name`; cache it.)
+If the project's default branch is not `main`, substitute. (Determine via `gh repo view "$(git remote get-url origin)" --json defaultBranchRef -q .defaultBranchRef.name`; cache it.)
 
 4.2 — **Create the tmux session and dashboard window**:
 ```
@@ -430,7 +430,7 @@ In both regimes, `wave-status.md` is the canonical wave-level snapshot (always w
 - Run two waves with the same `<run-id>` — the run-id is timestamp-based and never reused.
 - Modify another feature's `prd_progress.json` entry beyond the selected wave members.
 - Delete a `timeout`-status worktree, even if `clean worktrees` is set. Timeout = debug needed.
-- Let a team open its PR outside the fork `rfaguiar/mba-ia-desafio-harness-legado`. The original `devfullcycle` repository is never a target.
+- Let a team open its PR outside the repository behind `origin`. The original (upstream) repository of a fork is never a target.
 - Open a PR ourselves on a wave-level "all green" check. Each team owns its own PR.
 - Re-implement any logic from `/implement-and-evaluate`. Bug fixes go upstream.
 

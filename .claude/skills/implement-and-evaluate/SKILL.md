@@ -288,9 +288,15 @@ If the final status is `success`, proceed to **Step 7 — PR creation flow**. Fo
 
 Triggered exclusively when Step 6 computed `success`. Goal: open a pull request from the current feature branch to the project's default branch, with the feature integrated against the latest default-branch state.
 
-**Target repository (project rule).** This repository is a fork. Every PR and issue belongs to `rfaguiar/mba-ia-desafio-harness-legado`, never to the original `devfullcycle` repository. `gh` may default to the original, so keep the explicit `--repo` in every `gh pr` and `gh issue` command. Before pushing, confirm that `git remote get-url --push origin` points to that fork; if it does not, skip the push and the PR and finalize with a chat-report warning.
+**Target repository.** Every PR and issue belongs to the repository behind `origin`. When `origin` is a fork, never target the original (upstream) repository: `gh` may default to it, so keep the explicit `--repo "$REPO"` in every `gh pr` and `gh issue` command. Resolve `REPO` from `origin`, again in each new shell, and stop the `gh` step if it comes back empty:
 
-**7.1 — Safety check.** Determine the project's default branch via `gh repo view rfaguiar/mba-ia-desafio-harness-legado --json defaultBranchRef -q .defaultBranchRef.name` (e.g., `main`). If the current branch (`git branch --show-current`) equals the default branch, abort PR creation and finalize with status `success` plus a chat-report warning: `"Cannot open PR from default branch <main> to itself. Re-invoke from a feature branch if you want a PR."`. The work itself is still done; only the PR step is skipped.
+```bash
+REPO=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner -q .nameWithOwner)
+```
+
+Before pushing, confirm that `git remote get-url --push origin` points to that same repository; if it does not, skip the push and the PR and finalize with a chat-report warning.
+
+**7.1 — Safety check.** Determine the project's default branch via `gh repo view "$REPO" --json defaultBranchRef -q .defaultBranchRef.name` (e.g., `main`). If the current branch (`git branch --show-current`) equals the default branch, abort PR creation and finalize with status `success` plus a chat-report warning: `"Cannot open PR from default branch <main> to itself. Re-invoke from a feature branch if you want a PR."`. The work itself is still done; only the PR step is skipped.
 
 **7.2 — Sync with the default branch.** Fetch and merge the latest default branch into the current feature branch. Operates on whatever branch is checked out — works correctly inside a `git worktree`.
 
@@ -349,7 +355,7 @@ If push fails (auth denied, remote rejected, network), finalize with status `suc
 **7.6 — Check for an existing PR.**
 
 ```
-gh pr list --repo rfaguiar/mba-ia-desafio-harness-legado --head <branch> --json url,number --limit 1
+gh pr list --repo "$REPO" --head <branch> --json url,number --limit 1
 ```
 
 If an existing PR is returned: skip creation; record its URL in the chat report ("Existing PR updated: `<url>`"). The previous push (Step 7.5) already updated the PR's diff and triggers any CI bound to it.
@@ -365,7 +371,7 @@ Sources for the placeholders the orchestrator does not already have in memory:
 - **`<2–3 sentence summary>`** — read the target feature's section in the PRD's Section 6 (Functionalities). Pull the first 1–2 sentences of the `Capabilities` block and, if needed, one sentence of `Experience`. Trim aggressively — this is a PR summary, not a spec. If the PRD is not locatable for any reason, fall back to a one-liner: `"Implements F<ID> per its contract; see Acceptance Criteria below."` Do NOT block PR creation on PRD reading.
 - **`<Closes #N>` (optional auto-link)** — query GitHub for an open tracking issue created earlier by `spec-writer`:
   ```
-  gh issue list --repo rfaguiar/mba-ia-desafio-harness-legado --search "[F<ID>] in:title" --state open --json number,url --limit 5
+  gh issue list --repo "$REPO" --search "[F<ID>] in:title" --state open --json number,url --limit 5
   ```
   - Zero matches → omit the `## Closes` section entirely from the body. This is the expected case when the user did not opt into issue creation at spec time.
   - Exactly one match → set `<N>` to that issue's `number` and include the `## Closes` section.
@@ -422,13 +428,13 @@ The `## Closes` section in the template above is **conditional**: emit the secti
 Invoke:
 
 ```
-gh pr create --repo rfaguiar/mba-ia-desafio-harness-legado --base <default-branch> --head <branch> --title "<title>" --body "$(cat <<'EOF'
+gh pr create --repo "$REPO" --base <default-branch> --head <branch> --title "<title>" --body "$(cat <<'EOF'
 <body content above>
 EOF
 )"
 ```
 
-Capture the returned PR URL and confirm it starts with `https://github.com/rfaguiar/mba-ia-desafio-harness-legado/pull/`; if it does not, report the misplaced PR prominently in the chat report. If `gh pr create` fails, finalize with status `success` plus a chat-report warning naming the failure and the manual command to retry.
+Capture the returned PR URL and confirm it starts with `https://github.com/$REPO/pull/`; if it does not, report the misplaced PR prominently in the chat report. If `gh pr create` fails, finalize with status `success` plus a chat-report warning naming the failure and the manual command to retry.
 
 ### Step 8 — Finalize
 
@@ -544,16 +550,16 @@ The orchestrator's annotation is purely for forensic clarity in the JSON. The jo
 - Honor the orchestrator-level overrides exactly (`max N retries`, `no retries`, `unlimited retries`, `pause between cycles`, `keep eval env`, `progress-path=<path>`) and forward everything else into the cycle-0 implementer prompt.
 - Release the lockfile on any termination path, including aborts.
 - Forward `progress-path=<path>` to every sub-skill subagent prompt when received as input, so `implement-feature`, `evaluator`, and `fix-runner` all write to the same `prd_progress.json`. Append orchestrator-level `failure_reason` per **PROGRESS TRACKING** at Step 8 in `exhausted` / `stuck` / `aborted` cases; write `status="pr-blocked"` plus `failure_reason` in the `pr-blocked` case.
-- When Step 6 computes `success`, run Step 7 (PR creation flow): safety-check the current branch is not the default branch, fetch + merge `origin/<default>`, dispatch `fix-runner` Mode B if conflicts arise, re-evaluate after the merge, push the branch, then `gh pr create --repo rfaguiar/mba-ia-desafio-harness-legado` with the canonical title (`feat(F<ID>): <Feature Name>`) and the body template documented in Step 7. Skip Step 7 cleanly (warn in chat report, status stays `success`) when the branch is the default branch, push fails, or `gh pr create` fails — the work is done; only the announcement step couldn't complete.
-- Detect existing PRs via `gh pr list --repo rfaguiar/mba-ia-desafio-harness-legado --head <branch>` before `gh pr create`; if present, push only and report the existing URL.
-- Look up the matching open `[F<ID>]` issue (created by `spec-writer`) via `gh issue list --repo rfaguiar/mba-ia-desafio-harness-legado --search "[F<ID>] in:title" --state open --json number,url --limit 5` immediately before composing the PR body in Step 7.7. When a match exists, inject `## Closes\n\nCloses #<N>` into the body so GitHub auto-closes the issue on merge; when none exists or `gh` fails, omit the section entirely and continue.
+- When Step 6 computes `success`, run Step 7 (PR creation flow): safety-check the current branch is not the default branch, fetch + merge `origin/<default>`, dispatch `fix-runner` Mode B if conflicts arise, re-evaluate after the merge, push the branch, then `gh pr create --repo "$REPO"` with the canonical title (`feat(F<ID>): <Feature Name>`) and the body template documented in Step 7. Skip Step 7 cleanly (warn in chat report, status stays `success`) when the branch is the default branch, push fails, or `gh pr create` fails — the work is done; only the announcement step couldn't complete.
+- Detect existing PRs via `gh pr list --repo "$REPO" --head <branch>` before `gh pr create`; if present, push only and report the existing URL.
+- Look up the matching open `[F<ID>]` issue (created by `spec-writer`) via `gh issue list --repo "$REPO" --search "[F<ID>] in:title" --state open --json number,url --limit 5` immediately before composing the PR body in Step 7.7. When a match exists, inject `## Closes\n\nCloses #<N>` into the body so GitHub auto-closes the issue on merge; when none exists or `gh` fails, omit the section entirely and continue.
 
 **Never:**
 
 - Edit code, contracts, specs, plans, eval-reports, or any prior `orchestration-*.md`. Read-only on the project except for the current run's journal, lockfile, and the target feature's `status` / `failure_reason` / `updated_at` fields in `prd_progress.json` (status writes only in the `pr-blocked` case per **PROGRESS TRACKING**).
 - Override `status` in `prd_progress.json` outside the `pr-blocked` case. Status is otherwise owned by the sub-skills (`implement-feature` / `evaluator` / `fix-runner`); the orchestrator only annotates `failure_reason` in terminal-failure cases.
 - Push or open PRs outside Step 7. No push during the verification loop, no PR opened on `manual-pending` / `stuck` / `exhausted` / `aborted` / `pr-blocked`.
-- Open a PR or issue in, or push to, the original `devfullcycle` repository. The target is always the fork `rfaguiar/mba-ia-desafio-harness-legado`.
+- Open a PR or issue in, or push to, the original (upstream) repository of a fork. The target is always the repository behind `origin`.
 - Force-push (`git push --force` or `--force-with-lease`). Step 7 uses plain `git push` only — the merge approach was chosen specifically to avoid history rewrites that would require force-push.
 - Open a PR from the project's default branch to itself. Step 7's safety check aborts PR creation when the current branch equals the default branch.
 - Modify any feature entry in `prd_progress.json` other than the target feature's. Never modify top-level fields.

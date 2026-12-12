@@ -41,7 +41,7 @@ Fix F03. Eval report at docs/F03-video-upload/eval-report-2026-05-01T14-22-33Z.m
 ### Mode B fields
 
 - **feature** — same resolution as Mode A.
-- **pr** (optional, mutually exclusive with `conflicted-files`) — `<URL|number|branch-name>`. When present, the skill fetches the PR's metadata via `gh pr view --repo rfaguiar/mba-ia-desafio-harness-legado`, requires the current branch to equal the PR's head ref, runs `git merge` of the PR's base ref into the current branch, and resolves whatever conflicts surface. The PR's title and body are kept as context for resolution.
+- **pr** (optional, mutually exclusive with `conflicted-files`) — `<URL|number|branch-name>`. When present, the skill fetches the PR's metadata via `gh pr view --repo "$REPO"`, requires the current branch to equal the PR's head ref, runs `git merge` of the PR's base ref into the current branch, and resolves whatever conflicts surface. The PR's title and body are kept as context for resolution.
 - **conflicted-files** (optional, mutually exclusive with `pr`; required when `pr` is absent) — comma- or whitespace-separated list of paths currently containing `<<<<<<<` / `=======` / `>>>>>>>` markers. Typically obtained via `git diff --name-only --diff-filter=U`.
 - **cycle**, **progress-path** — same as Mode A.
 
@@ -185,7 +185,7 @@ When Step 1 detects Mode B, follow this flow instead of Steps 2–7.
 
 **Initiate the merge if needed.** When `pr=<ref>` was provided:
 
-1. Fetch PR metadata via `gh pr view <ref> --repo rfaguiar/mba-ia-desafio-harness-legado --json baseRefName,headRefName,state,title,body,url`. The PR must live in that fork, never in the original `devfullcycle` repository: abort if the returned `url` points elsewhere. Also abort if `gh` is not authenticated, the PR doesn't exist, or its state isn't `OPEN`.
+1. Resolve the repository from `origin`, not from `gh`'s default: `REPO=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner -q .nameWithOwner)`. In the same shell, fetch PR metadata via `gh pr view <ref> --repo "$REPO" --json baseRefName,headRefName,state,title,body,url`. The PR must live in that repository, never in the original (upstream) repository of a fork: abort if `REPO` is empty or the returned `url` points elsewhere. Also abort if `gh` is not authenticated, the PR doesn't exist, or its state isn't `OPEN`.
 2. Verify the current branch equals the PR's `headRefName`. If not, abort with `"PR head is <X>; current branch is <Y> — refusing to switch branches"`.
 3. Verify the working tree is clean. If dirty, abort with the offending paths in the reason.
 4. `git fetch origin <baseRefName>` and `git merge origin/<baseRefName>`.

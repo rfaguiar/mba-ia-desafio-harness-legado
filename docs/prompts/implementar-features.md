@@ -27,7 +27,7 @@ Não peça confirmação. Decida, registre a decisão no diário e siga. Rodar e
 
 - fazer merge, ativar auto-merge ou aprovar PR;
 - dar push na `main`, usar force-push, `--no-verify`, squash ou reescrever commit já enviado;
-- abrir PR ou issue, ou dar push, no repositório original (`devfullcycle`);
+- abrir PR ou issue, ou dar push, no repositório original de um fork (upstream);
 - encerrar processo, container ou porta que esta execução não iniciou;
 - pôr no Git `.env`, segredo ou `.claude/settings.local.json`;
 - enfraquecer teste, gate ou contrato para obter um resultado verde.
@@ -100,14 +100,14 @@ Os subagentes podem não conseguir abrir outros subagentes. Por isso a sessão p
 
 1. `git fetch origin` e leia PRD, progresso e os três arquivos de cada feature selecionada.
 2. Confira a máquina: Linux ou macOS (no Windows, WSL com o repositório no sistema de arquivos do Linux), Node.js na versão mínima da spec, Docker em execução, `gh auth status` válido.
-3. Fixe o repositório e use `--repo "$REPO"` em **todo** comando `gh pr`. O destino é sempre este fork, e o padrão do `gh` pode ser o original. Defina `REPO` de novo em cada shell:
+3. Fixe o repositório e use `--repo "$REPO"` em **todo** comando `gh pr`. O destino é sempre o repositório do `origin`; num fork, o padrão do `gh` pode ser o original. Defina `REPO` de novo em cada shell:
 
    ```bash
-   REPO=rfaguiar/mba-ia-desafio-harness-legado
+   REPO=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner -q .nameWithOwner)
    git remote get-url --push origin
    ```
 
-   Se o `origin` não apontar para `$REPO`, pare: o push iria para o lugar errado.
+   Se `REPO` ficar vazio ou a URL de push for de outro repositório, pare: o push ou o PR iria para o lugar errado.
 
 4. Para cada feature, confira:
    - os três arquivos existem; senão, pare-a e indique `docs/prompts/criar-specs.md`;
