@@ -82,3 +82,8 @@ test('informa a porta da API mesmo quando ela é a padrão do HTTP', () => {
 test('informa o banco sem credenciais', () => {
   assert.equal(loadCopyConfig(root).database, 'localhost:5432/balcao')
 })
+
+test('informa a porta que o container publica, e não a de DATABASE_URL', () => {
+  fs.writeFileSync(envFile, 'DATABASE_URL=postgresql://usuario:segredo@localhost:6000/balcao\n')
+  assert.equal(loadCopyConfig(root).db.port, '5432')
+})

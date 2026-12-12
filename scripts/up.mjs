@@ -1,5 +1,5 @@
 import path from 'node:path'
-import { compose, run, succeeds } from './lib/commands.mjs'
+import { compose, isContainerRunning, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { stopProcess } from './lib/processes.mjs'
@@ -27,7 +27,9 @@ function checkMachine() {
   }
 }
 
-function prepareDatabase(config) {
+async function prepareDatabase(config) {
+  // O Docker Desktop no WSL não acusa a porta ocupada, e as migrations iriam para o banco de outro programa.
+  if (!isContainerRunning(config.root, 'db')) await assertPortFree({ name: 'db', port: config.db.port })
   compose(config.root, ['up', '-d', '--wait', 'db'])
   const bin = path.join(config.api.dir, 'node_modules/.bin')
   const options = { cwd: config.api.dir, env: processEnv(config.api.settings) }
@@ -82,7 +84,7 @@ async function up() {
   await prepareAllDependencies(config, services)
 
   step('Preparando o banco')
-  prepareDatabase(config)
+  await prepareDatabase(config)
 
   step('Subindo API, worker e front')
   await startServices(config, services)

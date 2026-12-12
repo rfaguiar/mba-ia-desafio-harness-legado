@@ -7,6 +7,8 @@ export const COPY_ROOT = fs.realpathSync(fileURLToPath(new URL('../..', import.m
 
 // Porta fixa em web/vite.config.ts.
 const WEB_PORT = '5173'
+// Porta publicada em docker-compose.yml.
+const DB_PORT = '5432'
 
 export function ensureEnvFile(root) {
   const envFile = path.join(root, 'api/.env')
@@ -23,6 +25,7 @@ export function loadCopyConfig(root = COPY_ROOT) {
   return {
     root,
     stateDir: path.join(root, '.balcao'),
+    db: { port: DB_PORT },
     database: describeDatabase(settings.DATABASE_URL),
     uploadDir: settings.UPLOAD_DIR,
     api: { dir: apiDir, port: settings.PORT, url: apiUrl, settings },
