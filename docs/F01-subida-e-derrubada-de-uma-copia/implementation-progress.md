@@ -72,6 +72,7 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | 1 | `fix-runner` | Achados da revisão corrigidos; `npm test` 42/42, API 33/33 | `38004b7` a `05b1b86` |
 | 1 | `code-review` das correções | 1 importante e 2 menores | Ver "Revisão das correções" |
 | 1 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios; blackbox 51/51 | `eval-report-2026-12-12T19-10-53Z.md`, sobre `05b1b86` |
+| 1 | Correção da limpeza dos testes | `npm test` 42/42, também no Node 22.12 em container. Só arquivos de teste mudaram desde `05b1b86`; por isso o relatório continua valendo | `3e4736e` |
 
 ### Decisões e desvios
 
@@ -106,12 +107,12 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | Achado | Decisão |
 |---|---|
 | API ou worker que quebra ao iniciar ainda espera 60 s, porque o observador do `tsx watch` continua vivo. No front, a falha aparece em segundos | Mantido. É o limite da spec (PT-03), e o observador vivo é o que faz a recarga funcionar quando o código é corrigido. A subida sai com código 1 e mostra o log |
-| O `afterEach` de `down.test.mjs` e `services.test.mjs` depende de `stopProcess`, como no erro de agente 1 | Corrigir |
+| O `afterEach` de `down.test.mjs` e `services.test.mjs` depende de `stopProcess`, como no erro de agente 1 | Corrigido em `3e4736e` |
 | Diário sem o ciclo 1 | Corrigido no commit deste registro |
 
 ### Não verificado
 
-macOS; Docker Engine nativo, sem Docker Desktop; Node abaixo de 22.12 real (só simulado); máquina sem cache do npm; subida real com `PORT=80`; `npm run test:integration` da API.
+macOS; Docker Engine nativo, sem Docker Desktop; Node abaixo do mínimo real (só simulado); máquina sem cache do npm; subida real com `PORT=80`; `npm run test:integration` da API.
 
 ### Erros de agente
 
@@ -121,5 +122,5 @@ macOS; Docker Engine nativo, sem Docker Desktop; Node abaixo de 22.12 real (só 
 | 2 | Ciclo 0 | `readiness.test.mjs` conferia o resultado antes de fechar o servidor. Na fase vermelha a porta ficou aberta e `npm test` travou por 120 s | O teste fecha o servidor antes das conferências | `ae9dbb7` |
 | 3 | Ciclo 0 | O agente montou um comando que mataria o worker pelo nome (`pgrep -f triage-worker`), o que poderia atingir outra cópia. As permissões negaram, e nada foi encerrado | Nenhuma até aqui | - |
 | 4 | Ciclo 1 | O corpo do commit `b4d354f` afirma uma causa falsa (porta aleatória). A sonda e o commit foram encadeados, e a saída não foi lida antes. O certo era `ERR_SOCKET_BAD_PORT` | Nenhuma. A errata está no corpo de `888ea4d` | - |
-| 5 | Ciclo 1 | O erro 1 se repetiu em `down.test.mjs` e `services.test.mjs`: a limpeza voltou a depender de `stopProcess` | Pendente neste ciclo | - |
+| 5 | Ciclo 1 | O erro 1 se repetiu em `down.test.mjs` e `services.test.mjs`: a limpeza voltou a depender de `stopProcess` | Um auxiliar único, `scripts/lib/test-processes.mjs`, observa todo `spawn` do teste e encerra os grupos sem passar por `stopProcess`. Os três arquivos de teste o usam | `3e4736e` |
 | 6 | Avaliação do ciclo 1 | O avaliador removeu um container de teste sem `-v` e deixou um volume anônimo. Achou pela lista inicial e apagou | Nenhuma | - |
