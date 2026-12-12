@@ -66,11 +66,45 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
+| 0 | `implement-feature` | 4 de 4 fases; `npm test` 31/31, API 33/33, blackbox 51/51 | `7dbfa73` a `ae9dbb7` |
+| 0 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios | `eval-report-2026-12-12T18-43-53Z.md`, sobre `ae9dbb7` |
+| 0 | `code-review` | Standards: 1 importante e 10 menores. Spec: 1 importante e 2 menores. Nenhum bloqueante | Ver "Revisão do diff" |
 
 ### Decisões e desvios
 
 - O diário da F01 foi copiado da pasta principal para a worktree e continua aqui.
+- Cinco arquivos além do `Component Overview`: `scripts/lib/commands.mjs`, `services.mjs`, `attachments.mjs`, `attachments.test.mjs` e `readiness.test.mjs`.
+- O reconhecimento de processo exige `<raiz>/api/node_modules/` ou `<raiz>/web/node_modules/` na linha de comando. A pasta principal é prefixo das worktrees em `.claude/worktrees/`, e só a raiz confundiria as duas.
+- API e worker só contam como prontos com o observador do `tsx` e o script filho vivos.
+- Chave vazia em `api/.env` também usa o valor de `api/.env.example`. Um `UPLOAD_DIR` vazio apontaria o `--wipe` para `api/`.
+- `NODE_ENV` do terminal não chega aos processos da cópia, e `COMPOSE_PROJECT_NAME` não chega ao Docker Compose.
+- Os passos 6 e 7 do plano saíram num commit só (`d086222`), porque a saída da subida cita `npm run down`.
+- A `code-simplifier` foi carregada uma vez, no início. Não houve uma passada separada antes de cada commit, como o guia pede.
+
+### Revisão do diff
+
+| Achado | Decisão |
+|---|---|
+| Porta 5432 ocupada por outro Postgres: a subida pode migrar e semear um banco alheio (visto pelo avaliador no Docker Desktop com WSL) | Corrigir. O passo 10 do plano pede cobrir porta ocupada, sem limitar a porta |
+| `ps` que sai com erro é lido como "nada vivo" | Corrigir |
+| Processo que morre ao iniciar só é relatado após 60 s | Corrigir |
+| Porta 80 vira texto vazio na conferência | Corrigir |
+| Um processo que não encerra impede derrubar os demais | Corrigir |
+| Nomes dos serviços repetidos em `down.mjs` | Corrigir |
+| Testes: espera sem conferência, prazo curto após o SIGKILL, marca conferida só de forma indireta, `isUpToDate` e `assertPortFree` sem teste | Corrigir |
+| Progresso e relatório fora dos commits | Corrigido no commit deste registro |
+| Passos 6 e 7 num commit só | Mantido: separar exigiria reescrever o histórico |
+| Mínimo do Node em `up.mjs` e em `engines` | Recusado: ler o `package.json` em tempo de execução custa mais do que a repetição de um número |
+| Dois clones em pastas de mesmo nome dividem o projeto do Compose e o volume; `--wipe` em um apaga o banco do outro | Fica para a F02, que define o banco por cópia. Até lá, só uma cópia fica no ar por vez |
+
+### Não verificado pelo implementador
+
+macOS; Node abaixo de 22.12 real (só simulado); máquina sem cache do npm; portas 5432 e 5173 ocupadas por programa de fora; `npm run test:integration` da API.
 
 ### Erros de agente
 
-Nenhum até aqui.
+| # | Quando | O que aconteceu | Mudança no harness | Commit |
+|---|---|---|---|---|
+| 1 | Ciclo 0 | O `afterEach` de `processes.test.mjs` dependia de `stopProcess`, a função sob teste. Com ela quebrada, 7 processos de teste ficaram vivos e foram encerrados à mão | O `afterEach` encerra direto os grupos que o teste iniciou | `4c13f48` |
+| 2 | Ciclo 0 | `readiness.test.mjs` conferia o resultado antes de fechar o servidor. Na fase vermelha a porta ficou aberta e `npm test` travou por 120 s | O teste fecha o servidor antes das conferências | `ae9dbb7` |
+| 3 | Ciclo 0 | O agente montou um comando que mataria o worker pelo nome (`pgrep -f triage-worker`), o que poderia atingir outra cópia. As permissões negaram, e nada foi encerrado | Nenhuma até aqui | - |

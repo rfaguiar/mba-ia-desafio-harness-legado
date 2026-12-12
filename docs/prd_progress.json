@@ -8,13 +8,13 @@
       "priority": 1,
       "wave": 1,
       "dependencies": [],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-12T12:55:06Z",
-      "completed_at": null
+      "report_path": "docs/F01-subida-e-derrubada-de-uma-copia/eval-report-2026-12-12T18-43-53Z.md",
+      "started_at": "2026-12-12T18:21:22Z",
+      "updated_at": "2026-12-12T18:48:25Z",
+      "completed_at": "2026-12-12T18:48:25Z"
     },
     "F02": {
       "name": "Cópias isoladas ao mesmo tempo",
