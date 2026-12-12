@@ -9,6 +9,12 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: na primeira inicialização, a imagem sobe um servidor temporário que só atende por socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "balcao", "-d", "balcao"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
 
 volumes:
   pgdata:
