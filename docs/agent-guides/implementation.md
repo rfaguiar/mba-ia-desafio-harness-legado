@@ -9,7 +9,7 @@ Carregue este guia quando a tarefa criar ou alterar código, schema, migrations,
 | `tdd` | Loop red → green nos seams públicos. |
 | `clean-arch` | DDD tático e Clean Architecture. |
 | `code-simplifier` | Refinamento pós-green sem alterar comportamento. |
-| Skill da tecnologia | Fastify, Prisma, PostgreSQL, Next.js, React, Docker, E2E ou tipos conforme a superfície. |
+| Skill da tecnologia | Prisma, Docker, E2E ou tipos conforme a superfície. |
 | `implement-feature` | Execução a partir do triple quando solicitado. |
 
 Não existe skill DDD separada neste repositório; `clean-arch` é a autoridade de DDD tático disponível.

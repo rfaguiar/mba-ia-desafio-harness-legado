@@ -39,7 +39,7 @@ A `spec-writer` conduz o trabalho. As demais são consulta técnica: carregue s�
 Limites dessas skills:
 - As pastas fixas do PRD prevalecem sobre a estrutura da `clean-arch`. Nada é movido nem renomeado.
 - Nenhuma troca a stack nem traz requisito novo.
-- `fastify-best-practices` e `next-best-practices` não se aplicam. `implement-feature`, `evaluator`, `fix-runner`, `implement-and-evaluate` e `implement-and-evaluate-tmux` são das etapas seguintes.
+- `implement-feature`, `evaluator`, `fix-runner`, `implement-and-evaluate` e `implement-and-evaluate-tmux` são das etapas seguintes.
 
 ## Onde este prompt muda a spec-writer
 
