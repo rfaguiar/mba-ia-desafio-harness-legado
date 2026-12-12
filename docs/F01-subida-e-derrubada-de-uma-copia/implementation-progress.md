@@ -69,11 +69,15 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | 0 | `implement-feature` | 4 de 4 fases; `npm test` 31/31, API 33/33, blackbox 51/51 | `7dbfa73` a `ae9dbb7` |
 | 0 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios | `eval-report-2026-12-12T18-43-53Z.md`, sobre `ae9dbb7` |
 | 0 | `code-review` | Standards: 1 importante e 10 menores. Spec: 1 importante e 2 menores. Nenhum bloqueante | Ver "Revisão do diff" |
+| 1 | `fix-runner` | Achados da revisão corrigidos; `npm test` 42/42, API 33/33 | `38004b7` a `05b1b86` |
+| 1 | `code-review` das correções | 1 importante e 2 menores | Ver "Revisão das correções" |
+| 1 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios; blackbox 51/51 | `eval-report-2026-12-12T19-10-53Z.md`, sobre `05b1b86` |
 
 ### Decisões e desvios
 
 - O diário da F01 foi copiado da pasta principal para a worktree e continua aqui.
-- Cinco arquivos além do `Component Overview`: `scripts/lib/commands.mjs`, `services.mjs`, `attachments.mjs`, `attachments.test.mjs` e `readiness.test.mjs`.
+- O `--wipe` só apaga banco, anexos e `.balcao` quando todos os processos da cópia encerraram.
+- Sete arquivos além do `Component Overview`: `scripts/lib/commands.mjs`, `services.mjs`, `attachments.mjs`, `attachments.test.mjs`, `readiness.test.mjs`, `services.test.mjs` e `scripts/down.test.mjs`.
 - O reconhecimento de processo exige `<raiz>/api/node_modules/` ou `<raiz>/web/node_modules/` na linha de comando. A pasta principal é prefixo das worktrees em `.claude/worktrees/`, e só a raiz confundiria as duas.
 - API e worker só contam como prontos com o observador do `tsx` e o script filho vivos.
 - Chave vazia em `api/.env` também usa o valor de `api/.env.example`. Um `UPLOAD_DIR` vazio apontaria o `--wipe` para `api/`.
@@ -97,9 +101,17 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | Mínimo do Node em `up.mjs` e em `engines` | Recusado: ler o `package.json` em tempo de execução custa mais do que a repetição de um número |
 | Dois clones em pastas de mesmo nome dividem o projeto do Compose e o volume; `--wipe` em um apaga o banco do outro | Fica para a F02, que define o banco por cópia. Até lá, só uma cópia fica no ar por vez |
 
-### Não verificado pelo implementador
+### Revisão das correções
 
-macOS; Node abaixo de 22.12 real (só simulado); máquina sem cache do npm; portas 5432 e 5173 ocupadas por programa de fora; `npm run test:integration` da API.
+| Achado | Decisão |
+|---|---|
+| API ou worker que quebra ao iniciar ainda espera 60 s, porque o observador do `tsx watch` continua vivo. No front, a falha aparece em segundos | Mantido. É o limite da spec (PT-03), e o observador vivo é o que faz a recarga funcionar quando o código é corrigido. A subida sai com código 1 e mostra o log |
+| O `afterEach` de `down.test.mjs` e `services.test.mjs` depende de `stopProcess`, como no erro de agente 1 | Corrigir |
+| Diário sem o ciclo 1 | Corrigido no commit deste registro |
+
+### Não verificado
+
+macOS; Docker Engine nativo, sem Docker Desktop; Node abaixo de 22.12 real (só simulado); máquina sem cache do npm; subida real com `PORT=80`; `npm run test:integration` da API.
 
 ### Erros de agente
 
@@ -108,3 +120,6 @@ macOS; Node abaixo de 22.12 real (só simulado); máquina sem cache do npm; port
 | 1 | Ciclo 0 | O `afterEach` de `processes.test.mjs` dependia de `stopProcess`, a função sob teste. Com ela quebrada, 7 processos de teste ficaram vivos e foram encerrados à mão | O `afterEach` encerra direto os grupos que o teste iniciou | `4c13f48` |
 | 2 | Ciclo 0 | `readiness.test.mjs` conferia o resultado antes de fechar o servidor. Na fase vermelha a porta ficou aberta e `npm test` travou por 120 s | O teste fecha o servidor antes das conferências | `ae9dbb7` |
 | 3 | Ciclo 0 | O agente montou um comando que mataria o worker pelo nome (`pgrep -f triage-worker`), o que poderia atingir outra cópia. As permissões negaram, e nada foi encerrado | Nenhuma até aqui | - |
+| 4 | Ciclo 1 | O corpo do commit `b4d354f` afirma uma causa falsa (porta aleatória). A sonda e o commit foram encadeados, e a saída não foi lida antes. O certo era `ERR_SOCKET_BAD_PORT` | Nenhuma. A errata está no corpo de `888ea4d` | - |
+| 5 | Ciclo 1 | O erro 1 se repetiu em `down.test.mjs` e `services.test.mjs`: a limpeza voltou a depender de `stopProcess` | Pendente neste ciclo | - |
+| 6 | Avaliação do ciclo 1 | O avaliador removeu um container de teste sem `-v` e deixou um volume anônimo. Achou pela lista inicial e apagou | Nenhuma | - |
