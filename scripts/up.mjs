@@ -2,6 +2,8 @@ import path from 'node:path'
 import { compose, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { prepareDependencies } from './lib/dependencies.mjs'
+import { stopProcess } from './lib/processes.mjs'
+import { describeServices, startService, waitUntilReady } from './lib/services.mjs'
 
 const MIN_NODE = [22, 12]
 
@@ -33,7 +35,27 @@ function prepareDatabase(config) {
   run(path.join(bin, 'tsx'), ['prisma/seed.ts'], options)
 }
 
-function up() {
+async function startServices(config) {
+  const services = describeServices(config)
+  for (const service of services) {
+    await stopProcess(config, service.name)
+    startService(config, service)
+  }
+  for (const service of services) await waitUntilReady(config, service)
+}
+
+function printCopy({ api, web, database, uploadDir }) {
+  console.log(`
+Cópia no ar:
+  API:    ${api.url}
+  Front:  ${web.url}
+  Banco:  ${database}
+  Anexos: ${uploadDir}
+
+Para encerrar: npm run down`)
+}
+
+async function up() {
   step('Conferindo a máquina')
   checkMachine()
 
@@ -48,10 +70,14 @@ function up() {
 
   step('Preparando o banco')
   prepareDatabase(config)
+
+  step('Subindo API, worker e front')
+  await startServices(config)
+  printCopy(config)
 }
 
 try {
-  up()
+  await up()
 } catch (err) {
   console.error(`\nA subida parou: ${err.message}`)
   process.exitCode = 1

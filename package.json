@@ -7,6 +7,7 @@
   },
   "scripts": {
     "up": "node scripts/up.mjs",
+    "down": "node scripts/down.mjs",
     "test": "node --test \"scripts/**/*.test.mjs\""
   }
 }
