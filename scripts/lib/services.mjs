@@ -2,10 +2,12 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { processEnv } from './copy-config.mjs'
-import { findProcesses, logPath, startProcess } from './processes.mjs'
+import { findProcesses, logPath, registeredProcess, startProcess } from './processes.mjs'
 import { logContains, responds, waitFor } from './readiness.mjs'
 
 const READY_TIMEOUT_MS = 60_000
+// Folga para uma recarga em curso ou para a API reabrir a conexão com o banco.
+const HEALTHY_TIMEOUT_MS = 5_000
 const LOG_TAIL_LINES = 20
 
 /** Os três processos da cópia, na ordem em que sobem, e como saber se cada um está pronto. */
@@ -32,6 +34,13 @@ export function describeServices(config) {
       responds: () => responds(web.url),
     },
   ]
+}
+
+/** Vale quando o processo está no ar, pronto e com a configuração atual, e a subida pode mantê-lo. */
+export async function isUpToDate(config, service) {
+  if (findProcesses(config, service.name).length === 0) return false
+  if (registeredProcess(config, service.name).fingerprint !== fingerprintOf(service)) return false
+  return waitFor(() => isReady(config, service), { timeoutMs: HEALTHY_TIMEOUT_MS })
 }
 
 export function startService(config, service) {

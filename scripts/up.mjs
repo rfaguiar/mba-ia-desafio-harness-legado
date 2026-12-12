@@ -1,9 +1,9 @@
 import path from 'node:path'
 import { compose, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
-import { prepareDependencies } from './lib/dependencies.mjs'
+import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { stopProcess } from './lib/processes.mjs'
-import { describeServices, startService, waitUntilReady } from './lib/services.mjs'
+import { describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
 
 const MIN_NODE = [22, 12]
 
@@ -35,13 +35,26 @@ function prepareDatabase(config) {
   run(path.join(bin, 'tsx'), ['prisma/seed.ts'], options)
 }
 
-async function startServices(config) {
-  const services = describeServices(config)
-  for (const service of services) {
-    await stopProcess(config, service.name)
-    startService(config, service)
+/** Reinstalar apaga node_modules, então quem roda a partir dele para antes e volta com os demais. */
+async function prepareAllDependencies(config, services) {
+  for (const part of [config.api, config.web]) {
+    const { install, generate } = pendingWork(part.dir)
+    if (!install && !generate) continue
+    for (const service of services) {
+      if (service.part === part) await stopProcess(config, service.name)
+    }
+    prepareDependencies(part.dir, { env: processEnv(part.settings) })
   }
-  for (const service of services) await waitUntilReady(config, service)
+}
+
+async function startServices(config, services) {
+  const outdated = []
+  for (const service of services) {
+    if (!(await isUpToDate(config, service))) outdated.push(service)
+  }
+  for (const service of outdated) await stopProcess(config, service.name)
+  for (const service of outdated) startService(config, service)
+  for (const service of outdated) await waitUntilReady(config, service)
 }
 
 function printCopy({ api, web, database, uploadDir }) {
@@ -62,17 +75,16 @@ async function up() {
   step('Preparando a configuração')
   ensureEnvFile(COPY_ROOT)
   const config = loadCopyConfig()
+  const services = describeServices(config)
 
   step('Conferindo as dependências')
-  for (const { dir, settings } of [config.api, config.web]) {
-    prepareDependencies(dir, { env: processEnv(settings) })
-  }
+  await prepareAllDependencies(config, services)
 
   step('Preparando o banco')
   prepareDatabase(config)
 
   step('Subindo API, worker e front')
-  await startServices(config)
+  await startServices(config, services)
   printCopy(config)
 }
 
