@@ -76,6 +76,9 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | 2 | Copilot, 1ª revisão (PR #3, sobre `17d3ca3`) | 3 comentários, os 3 procedem | Ver "Revisão do Copilot" |
 | 2 | `fix-runner` | Comentários corrigidos; `npm test` 47/47, API 33/33 | `3698c8a` e `ece0dbf` |
 | 2 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios; blackbox 51/51 | `eval-report-2026-12-12T19-34-20Z.md`, sobre `ece0dbf` |
+| 3 | Copilot, 2ª revisão (sobre `3494bf1`) | 1 comentário, procede | Ver "Revisão do Copilot" |
+| 3 | `fix-runner` | Comentário corrigido; `npm test` 50/50, API 33/33 | `50dcf8f` |
+| 3 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios; blackbox 51/51 | `eval-report-2026-12-12T20-01-15Z.md`, sobre `50dcf8f` |
 
 ### Decisões e desvios
 
@@ -121,12 +124,15 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | 1ª | `stopProcess` apagava o registro quando o processo identificável saía antes de um filho que ignora o SIGTERM | Corrigido em `3698c8a` |
 | 1ª | Com o container no ar, a subida repetida podia migrar um banco alheio na 5432 | Corrigido em `ece0dbf` |
 | 1ª | `DATABASE_URL` para outro servidor era aceito | Corrigido em `ece0dbf` |
+| 2ª | `DATABASE_URL` inválida impedia a derrubada | Corrigido em `50dcf8f`. A subida também a recusa, sem mostrar o valor |
 
 **Limite que fica:** se todos os processos que trazem o caminho da cópia morrerem por fora antes da derrubada, um filho restante sem esse caminho não é reconhecido. Segue a regra da spec, e nada do Balcão deixa um processo assim.
 
+**Não tratados, por exigirem mexer em arquivo versionado ou não terem sido pedidos:** a derrubada falha sem `api/.env.example`; `PORT` inválida não é validada na subida; trocar `UPLOAD_DIR` com a cópia no ar faz o `--wipe` olhar só a pasta nova.
+
 ### Navegador nas avaliações
 
-No ciclo 2, o login como `cliente@balcao.dev` fez o Chrome automatizado parar de receber mouse e teclado. O avaliador isolou a causa na checagem de senha vazada do Chrome, e não no Balcão. Contorno, só no navegador de teste: `AGENT_BROWSER_ARGS='--host-resolver-rules=MAP passwordsleakcheck-pa.googleapis.com 127.0.0.1'`.
+Nos ciclos 2 e 3, o login como `cliente@balcao.dev` fez o Chrome automatizado parar de receber mouse e teclado. O avaliador isolou a causa na checagem de senha vazada do Chrome, e não no Balcão. Contorno, só no navegador de teste: `AGENT_BROWSER_ARGS='--host-resolver-rules=MAP passwordsleakcheck-pa.googleapis.com 127.0.0.1'`.
 
 ### Não verificado
 
@@ -143,3 +149,4 @@ macOS; Docker Engine nativo, sem Docker Desktop; Node abaixo do mínimo real (s�
 | 5 | Ciclo 1 | O erro 1 se repetiu em `down.test.mjs` e `services.test.mjs`: a limpeza voltou a depender de `stopProcess` | Um auxiliar único, `scripts/lib/test-processes.mjs`, observa todo `spawn` do teste e encerra os grupos sem passar por `stopProcess`. Os três arquivos de teste o usam | `3e4736e` |
 | 6 | Avaliação do ciclo 1 | O avaliador removeu um container de teste sem `-v` e deixou um volume anônimo. Achou pela lista inicial e apagou | Nenhuma | - |
 | 7 | Avaliação do ciclo 2 | O script do avaliador descartou a saída dos cliques e seguiu sem a navegação ter acontecido. A execução foi invalidada e refeita em clone novo | Nenhuma | - |
+| 8 | Avaliação do ciclo 3 | O filtro de processos do avaliador casou com o próprio shell, e o `kill` recebeu palavras que não eram PID. O `kill` as rejeitou, e nada de fora foi atingido | Nenhuma | - |
