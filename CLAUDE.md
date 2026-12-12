@@ -155,6 +155,7 @@ Leia o guia somente quando houver correspondência:
 - Use Conventional Commits: `<type>(F<ID>): <ação e motivo curtos>`.
 - Não faça commit direto em `main`; use `feature/*`, `fix/*` ou `merge/*` e integre por PR.
 - Ao concluir cada etapa pronta para integração, crie PR descritivo e acione um agente revisor autônomo e separado para revisar, aprovar e fazer merge na `main`; nunca autoaprove no contexto do implementador.
+- Abra todo PR no fork `rfaguiar/mba-ia-desafio-harness-legado`, com base `main`. **Nunca** abra PR, issue ou push no repositório original (`devfullcycle`). Passe `--repo rfaguiar/mba-ia-desafio-harness-legado` em todo `gh pr` e `gh issue`: num fork, o padrão do `gh` pode ser o original.
 - Não use `--no-verify`, amend para ocultar correção, squash da wave, mock em produção ou segredo.
 - Paralelize quando o grafo permitir e as features forem independentes; Foundation e dependências são sempre seriadas.
 - Atualize `docs/prd_progress.json` e o `implementation-progress.md` da feature em cada slice.

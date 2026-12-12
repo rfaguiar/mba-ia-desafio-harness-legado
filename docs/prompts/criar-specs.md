@@ -142,6 +142,7 @@ O `evaluator` roda cada comando de `Quality gates` antes dos itens e, se um falh
 
 - Crie apenas os três arquivos na pasta da feature. Não altere PRD, `prd_progress.json`, código nem outros documentos.
 - Não implemente nada e não faça commit.
+- Não abra PR nem issue. Quando isso acontecer em outra etapa, o destino é sempre o fork `rfaguiar/mba-ia-desafio-harness-legado`, nunca o original (`devfullcycle`).
 - Não suba o ambiente nem instale dependências sem me perguntar.
 
 ## Entrega

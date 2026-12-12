@@ -298,12 +298,14 @@ After Step 5 saves the three files successfully, decide whether to open a GitHub
 - If absent (single-feature mode) → ask the user: `"Create a GitHub issue for F<ID> <Feature Name>? (y/n)"`. Proceed to 6.2 only on `y` / `yes` / `sim`. Any other answer (or `n`) skips creation entirely; jump to Step 7.
 - If absent (Batch Mode) → the orchestrator already asked once in B.4 and propagated the decision. Sub-agent treats the absence-here as "don't create" because the orchestrator only forwards `create-issue` when the user opted in. Skip to Step 7.
 
+**Target repository (project rule).** This repository is a fork. Every PR and issue belongs to `rfaguiar/mba-ia-desafio-harness-legado`, never to the original `devfullcycle` repository. `gh` may default to the original, so keep the explicit `--repo` in every `gh pr` and `gh issue` command.
+
 **6.2 — Detect existing open issue.**
 
 Search GitHub for an existing open issue whose title starts with `[F<ID>]`:
 
 ```
-gh issue list --search "[F<ID>] in:title" --state open --json number,url --limit 5
+gh issue list --repo rfaguiar/mba-ia-desafio-harness-legado --search "[F<ID>] in:title" --state open --json number,url --limit 5
 ```
 
 - **One open match** → skip creation. Record the existing URL for Step 7's output.
@@ -367,7 +369,7 @@ Implements **F<ID>: <Feature Name>**.
 **6.4 — Create the issue.**
 
 ```
-gh issue create --title "<title>" --body "$(cat <<'EOF'
+gh issue create --repo rfaguiar/mba-ia-desafio-harness-legado --title "<title>" --body "$(cat <<'EOF'
 <body content>
 EOF
 )"
@@ -375,7 +377,7 @@ EOF
 
 Capture the returned issue URL. Do NOT add labels, assignees, milestones, or projects — none are set by default. Teams that want them configure GitHub repo defaults or apply manually after creation.
 
-**6.5 — Failure handling.** If `gh` exits non-zero (auth, network, gh not installed, repo not connected), do NOT abort the run. The three files are already saved — that is the skill's primary deliverable. Record under `Soft-fails`: `"issue not created: <gh stderr excerpt>; run manually: gh issue create --title \"<title>\" --body-file <path-to-body>.md"`. Continue to Step 7.
+**6.5 — Failure handling.** If `gh` exits non-zero (auth, network, gh not installed, repo not connected), do NOT abort the run. The three files are already saved — that is the skill's primary deliverable. Record under `Soft-fails`: `"issue not created: <gh stderr excerpt>; run manually: gh issue create --repo rfaguiar/mba-ia-desafio-harness-legado --title \"<title>\" --body-file <path-to-body>.md"`. Continue to Step 7.
 
 ### Step 7: Output Result
 
@@ -541,7 +543,7 @@ All other spec-writer rules (PRD-driven content, codebase pattern adherence, SPE
 - Apply the contract hard coverage gate before saving: if any in-scope PRD Section 9 AC has zero covering items, abort all three files
 - Bound contract Prerequisites by this feature's PRD Section 8 dependency closure: every declared resource (Persistent state, Static inputs, Configuration, Runtime services, External dependencies) is satisfiable from the feature itself or one of its declared dependencies. When an in-scope AC needs infrastructure that only a sibling feature outside the closure would normally produce, apply the **Preparation Pattern** (declare an F-internal stub/override/flag and require this feature to deliver it as part of its own scope) instead of referencing the sibling feature's real-world state
 - Apply Step 6 (Issue Creation) according to the documented flag/prompt logic — when the `create-issue` flag is present, create the issue without prompting; when it is absent in interactive single-feature mode, ask once before creating; when it is absent in Batch Mode, treat absence as "do not create" (the orchestrator already resolved the question in B.4)
-- Detect existing open issues via `gh issue list --search "[F<ID>] in:title" --state open --json number,url --limit 5` before creating a new one — if any match exists, skip creation and reuse the first match's URL in the spec-writer output
+- Detect existing open issues via `gh issue list --repo rfaguiar/mba-ia-desafio-harness-legado --search "[F<ID>] in:title" --state open --json number,url --limit 5` before creating a new one — if any match exists, skip creation and reuse the first match's URL in the spec-writer output
 - Treat `gh` failures during Step 6 as soft-fails — record under the spec-writer's `Soft-fails` output and continue; the spec files are already saved at Step 5 and must not be rolled back
 
 **Never:**

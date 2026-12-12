@@ -27,7 +27,7 @@ Não peça confirmação. Decida, registre a decisão no diário e siga. Rodar e
 
 - fazer merge, ativar auto-merge ou aprovar PR;
 - dar push na `main`, usar force-push, `--no-verify`, squash ou reescrever commit já enviado;
-- abrir PR no repositório original (`devfullcycle`);
+- abrir PR ou issue, ou dar push, no repositório original (`devfullcycle`);
 - encerrar processo, container ou porta que esta execução não iniciou;
 - pôr no Git `.env`, segredo ou `.claude/settings.local.json`;
 - enfraquecer teste, gate ou contrato para obter um resultado verde.
@@ -100,11 +100,14 @@ Os subagentes podem não conseguir abrir outros subagentes. Por isso a sessão p
 
 1. `git fetch origin` e leia PRD, progresso e os três arquivos de cada feature selecionada.
 2. Confira a máquina: Linux ou macOS (no Windows, WSL com o repositório no sistema de arquivos do Linux), Node.js na versão mínima da spec, Docker em execução, `gh auth status` válido.
-3. Fixe o repositório e use `--repo "$REPO"` em **todo** comando `gh pr`. Este repositório é um fork, e o padrão do `gh` pode ser o original:
+3. Fixe o repositório e use `--repo "$REPO"` em **todo** comando `gh pr`. O destino é sempre este fork, e o padrão do `gh` pode ser o original. Defina `REPO` de novo em cada shell:
 
    ```bash
-   REPO=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner -q .nameWithOwner)
+   REPO=rfaguiar/mba-ia-desafio-harness-legado
+   git remote get-url --push origin
    ```
+
+   Se o `origin` não apontar para `$REPO`, pare: o push iria para o lugar errado.
 
 4. Para cada feature, confira:
    - os três arquivos existem; senão, pare-a e indique `docs/prompts/criar-specs.md`;
@@ -171,7 +174,7 @@ git push -u origin "$BRANCH"
 gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "feat(F<ID>): <resultado>" --body-file "$CORPO"
 ```
 
-Se já existir um PR aberto da branch, atualize-o. Escreva a descrição com as seções do guia de Git: contexto, o que mudou, critérios e contrato, validação, plano de integração e fora do escopo. Inclua:
+Confira que a URL devolvida começa com `https://github.com/$REPO/pull/`. Se já existir um PR aberto da branch nesse repositório, atualize-o. Escreva a descrição com as seções do guia de Git: contexto, o que mudou, critérios e contrato, validação, plano de integração e fora do escopo. Inclua:
 
 - cada critério `AC` e `INT` com os itens do contrato que o cobrem e o resultado;
 - desvios da spec, premissas e o que não foi verificado;

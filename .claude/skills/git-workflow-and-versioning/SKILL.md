@@ -135,6 +135,14 @@ main (always deployable)
 - Delete branches after merge
 - Prefer feature flags over long-lived branches for incomplete features
 
+### Pull Request Target
+
+**Target repository (project rule).** This repository is a fork. Every PR and issue belongs to `rfaguiar/mba-ia-desafio-harness-legado`, never to the original `devfullcycle` repository. `gh` may default to the original, so keep the explicit `--repo` in every `gh pr` and `gh issue` command.
+
+```bash
+gh pr create --repo rfaguiar/mba-ia-desafio-harness-legado --base main --head <branch> --title "<title>" --body-file <file>
+```
+
 ### Branch Naming
 
 ```
