@@ -1,0 +1,58 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import util from 'node:util'
+import { fileURLToPath } from 'node:url'
+
+export const COPY_ROOT = fs.realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
+
+// Porta fixa em web/vite.config.ts.
+const WEB_URL = 'http://localhost:5173'
+
+export function ensureEnvFile(root) {
+  const envFile = path.join(root, 'api/.env')
+  if (!fs.existsSync(envFile)) fs.copyFileSync(path.join(root, 'api/.env.example'), envFile)
+}
+
+/** Única origem de endereços, banco, pasta de anexos e ambiente dos processos da cópia. */
+export function loadCopyConfig(root = COPY_ROOT) {
+  const apiDir = path.join(root, 'api')
+  const settings = readSettings(apiDir)
+  settings.UPLOAD_DIR = path.resolve(apiDir, settings.UPLOAD_DIR)
+  const apiUrl = `http://localhost:${settings.PORT}`
+
+  return {
+    root,
+    stateDir: path.join(root, '.balcao'),
+    database: describeDatabase(settings.DATABASE_URL),
+    uploadDir: settings.UPLOAD_DIR,
+    api: { dir: apiDir, url: apiUrl, settings },
+    web: { dir: path.join(root, 'web'), url: WEB_URL, settings: { VITE_API_URL: apiUrl } },
+  }
+}
+
+/** Ambiente de um processo da cópia: os valores dela prevalecem sobre os do terminal. */
+export function processEnv(settings, terminalEnv = process.env) {
+  const env = { ...terminalEnv }
+  delete env.NODE_ENV
+  return { ...env, ...settings }
+}
+
+function readSettings(apiDir) {
+  const settings = readEnvFile(path.join(apiDir, '.env.example'))
+  const envFile = path.join(apiDir, '.env')
+  if (!fs.existsSync(envFile)) return settings
+
+  for (const [key, value] of Object.entries(readEnvFile(envFile))) {
+    if (value !== '' || !(key in settings)) settings[key] = value
+  }
+  return settings
+}
+
+function readEnvFile(file) {
+  return util.parseEnv(fs.readFileSync(file, 'utf8'))
+}
+
+function describeDatabase(databaseUrl) {
+  const { hostname, port, pathname } = new URL(databaseUrl)
+  return `${hostname}:${port || 5432}${pathname}`
+}

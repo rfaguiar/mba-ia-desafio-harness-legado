@@ -1,0 +1,11 @@
+{
+  "name": "balcao",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "test": "node --test \"scripts/**/*.test.mjs\""
+  }
+}
