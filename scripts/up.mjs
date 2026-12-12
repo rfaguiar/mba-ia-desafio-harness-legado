@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { compose, isContainerRunning, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
+import { assertContainerDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { stopProcess } from './lib/processes.mjs'
 import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
@@ -31,6 +32,7 @@ async function prepareDatabase(config) {
   // O Docker Desktop no WSL não acusa a porta ocupada, e as migrations iriam para o banco de outro programa.
   if (!isContainerRunning(config.root, 'db')) await assertPortFree({ name: 'db', port: config.db.port })
   compose(config.root, ['up', '-d', '--wait', 'db'])
+  assertContainerDatabase(config)
   const bin = path.join(config.api.dir, 'node_modules/.bin')
   const options = { cwd: config.api.dir, env: processEnv(config.api.settings) }
   run(path.join(bin, 'prisma'), ['migrate', 'deploy'], options)
