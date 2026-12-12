@@ -9,11 +9,11 @@
       "wave": 1,
       "dependencies": [],
       "status": "done",
-      "cycles": 0,
+      "cycles": 1,
       "failure_reason": null,
       "report_path": "docs/F01-subida-e-derrubada-de-uma-copia/eval-report-2026-12-12T18-43-53Z.md",
       "started_at": "2026-12-12T18:21:22Z",
-      "updated_at": "2026-12-12T18:48:25Z",
+      "updated_at": "2026-12-12T18:52:15Z",
       "completed_at": "2026-12-12T18:48:25Z"
     },
     "F02": {

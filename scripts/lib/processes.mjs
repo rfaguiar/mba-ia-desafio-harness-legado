@@ -69,12 +69,13 @@ function belongsToCopy(copy, command) {
 }
 
 function listProcesses() {
-  const { stdout, error } = spawnSync('ps', ['-A', '-ww', '-o', 'pid=,pgid=,stat=,command='], {
+  const { stdout, error, status, signal } = spawnSync('ps', ['-A', '-ww', '-o', 'pid=,pgid=,stat=,command='], {
     encoding: 'utf8',
     env: { ...process.env, LC_ALL: PS_LOCALE },
     maxBuffer: 64 * 1024 * 1024,
   })
   if (error) throw new Error(`Não foi possível listar os processos: ${error.message}`)
+  if (status !== 0) throw new Error(`Não foi possível listar os processos: o ps terminou com ${signal ?? status}.`)
 
   return stdout
     .split('\n')

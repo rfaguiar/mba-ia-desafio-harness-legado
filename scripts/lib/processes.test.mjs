@@ -146,3 +146,18 @@ test('ignora identificador inválido no registro', async () => {
     await stopProcess(copy, 'alvo')
   }
 })
+
+test('mantém o registro quando a listagem de processos falha', async () => {
+  start('idle.cjs')
+  const bin = path.join(copy.root, 'bin')
+  fs.mkdirSync(bin)
+  fs.writeFileSync(path.join(bin, 'ps'), '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+  const originalPath = process.env.PATH
+  process.env.PATH = bin
+  try {
+    await assert.rejects(stopProcess(copy, 'alvo'), /listar os processos/)
+  } finally {
+    process.env.PATH = originalPath
+  }
+  assert.equal(findProcesses(copy, 'alvo').length, 1)
+})
