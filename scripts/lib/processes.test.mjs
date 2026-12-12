@@ -14,6 +14,12 @@ const PARENT = `
   ${IDLE}
 `
 const STUBBORN = `process.on('SIGTERM', () => {}); console.log('surdo'); ${IDLE}`
+// O filho roda sem arquivo: o comando dele não traz a pasta da cópia, e só o do pai identifica o grupo.
+const DEAF_CHILD = `
+  const { spawn } = require('node:child_process')
+  spawn(process.execPath, ['-e', ${JSON.stringify(STUBBORN)}], { stdio: 'inherit' })
+  ${IDLE}
+`
 
 let copy
 
@@ -24,6 +30,7 @@ beforeEach(() => {
   fs.writeFileSync(path.join(bin, 'idle.cjs'), IDLE)
   fs.writeFileSync(path.join(bin, 'parent.cjs'), PARENT)
   fs.writeFileSync(path.join(bin, 'stubborn.cjs'), STUBBORN)
+  fs.writeFileSync(path.join(bin, 'deaf-child.cjs'), DEAF_CHILD)
 })
 
 afterEach(cleanUp)
@@ -86,6 +93,14 @@ test('força o término de quem ignora o pedido', async () => {
   assert.ok(await waitFor(() => fs.readFileSync(logFile, 'utf8').includes('surdo'), { timeoutMs: 5000 }))
   await stopProcess(copy, 'alvo', { graceMs: 200 })
   assert.equal(isAlive(pgid), false)
+})
+
+test('força o término do filho que ignora o pedido depois que o pai identificável sai', async () => {
+  const { pgid, logFile } = start('deaf-child.cjs')
+  assert.ok(await waitFor(() => fs.readFileSync(logFile, 'utf8').includes('surdo'), { timeoutMs: 5000 }))
+  const child = (await waitForProcesses(2)).find((pid) => pid !== pgid)
+  await stopProcess(copy, 'alvo', { graceMs: 200 })
+  assert.deepEqual([pgid, child].map(isAlive), [false, false])
 })
 
 test('não encerra processo de fora da cópia', async () => {

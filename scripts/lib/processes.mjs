@@ -54,23 +54,36 @@ export function hasExited(copy, name) {
 function registeredGroup(copy, name) {
   const pgid = registeredProcess(copy, name)?.pgid
   if (!Number.isInteger(pgid) || pgid <= 1) return []
+  return listGroup(pgid)
+}
+
+function listGroup(pgid) {
   return listProcesses().filter((candidate) => candidate.pgid === pgid)
 }
 
-/** Pede o término ao grupo, espera e só então força. Processo de fora da cópia nunca recebe sinal. */
+/**
+ * Pede o término ao grupo, espera e só então força. Processo de fora da cópia nunca recebe sinal.
+ * A origem é conferida uma vez, antes do primeiro sinal: quem a identifica pode sair antes dos demais, e o
+ * sistema não reutiliza o número de um grupo que ainda tem processo vivo.
+ */
 export async function stopProcess(copy, name, { graceMs = 10_000 } = {}) {
+  const [member] = findProcesses(copy, name)
+  if (member && !(await endGroup(member.pgid, graceMs))) {
+    throw new Error(`Não foi possível encerrar o processo ${name}.`)
+  }
+  updateRegistry(copy, ({ [name]: _stopped, ...others }) => others)
+}
+
+async function endGroup(pgid, graceMs) {
   const attempts = [
     ['SIGTERM', graceMs],
     ['SIGKILL', KILL_TIMEOUT_MS],
   ]
   for (const [signal, timeoutMs] of attempts) {
-    const [member] = findProcesses(copy, name)
-    if (!member) break
-    signalGroup(member.pgid, signal)
-    await waitFor(() => findProcesses(copy, name).length === 0, { timeoutMs })
+    signalGroup(pgid, signal)
+    if (await waitFor(() => listGroup(pgid).length === 0, { timeoutMs })) return true
   }
-  if (findProcesses(copy, name).length > 0) throw new Error(`Não foi possível encerrar o processo ${name}.`)
-  updateRegistry(copy, ({ [name]: _stopped, ...others }) => others)
+  return false
 }
 
 function signalGroup(pgid, signal) {
