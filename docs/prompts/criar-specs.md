@@ -31,14 +31,19 @@ A `spec-writer` conduz o trabalho. As demais são consulta técnica: carregue s�
 |---|---|---|
 | F01 | `docker-containerization`, `prisma-orm-setup` | Postgres em container, migração e seed. O projeto fica na versão do Prisma que já usa. |
 | F02 | `docker-containerization`, `e2e-testing-patterns` | Isolamento por cópia e verificação pelo front. |
-| F03, F05 | `clean-arch` (pasta `linters/`) | Exemplos de configuração de regras de dependência e lint. |
-| F04 | `clean-arch` (pasta `references/`) | Separar rotas, serviços e acesso a dados. |
+| F03 | `clean-arch` (pasta `linters/`), `configure-knip` | Exemplos de configuração de regras de dependência e lint; arquivo, export e dependência sem uso (G10). |
+| F05 | `clean-arch` (pasta `linters/`) | Exemplos de configuração de regras de dependência e lint. |
+| F04 | `clean-arch` (pasta `references/`), `working-with-legacy-code` | Separar rotas, serviços e acesso a dados, com o comportamento atual preservado por testes. |
 | F06, F08 | `git-workflow-and-versioning` | Hook, histórico e commits. |
-| F07, F09 | nenhuma | O PRD e o repositório bastam. |
+| F07 | `agents-md`, `writing-for-agents` | `AGENTS.md` enxuto, como índice, com o detalhe em outros arquivos. |
+| F09 | nenhuma | O PRD e o repositório bastam. |
 
 Limites dessas skills:
 - As pastas fixas do PRD prevalecem sobre a estrutura da `clean-arch`. Nada é movido nem renomeado.
 - Nenhuma troca a stack nem traz requisito novo.
+- `configure-knip`: use o Knip pela linha de comando, como dependência com versão fixada, sem o servidor MCP que ela pede. Não use `ignoreExportsUsedInFile` nem `ignore` para calar achados: a G10 cobre também export de tipo.
+- `working-with-legacy-code`: use para fixar o comportamento atual antes de refatorar. O que parecer bug também fica como está.
+- `agents-md`: o limite é 60 linhas, não 100. O `CLAUDE.md` aponta para o `AGENTS.md`; o symlink que ela sugere é só uma das formas, e quem decide é a spec.
 - `implement-feature`, `evaluator`, `fix-runner`, `implement-and-evaluate` e `implement-and-evaluate-tmux` são das etapas seguintes.
 
 ## Onde este prompt muda a spec-writer
