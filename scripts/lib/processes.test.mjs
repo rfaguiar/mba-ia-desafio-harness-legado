@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { findProcesses, startProcess, stopProcess } from './processes.mjs'
 import { waitFor } from './readiness.mjs'
+import { cleanUp, createTestCopy } from './test-processes.mjs'
 
 const IDLE = 'setInterval(() => {}, 1000)'
 const PARENT = `
@@ -16,39 +16,20 @@ const PARENT = `
 const STUBBORN = `process.on('SIGTERM', () => {}); console.log('surdo'); ${IDLE}`
 
 let copy
-let started
 
 beforeEach(() => {
-  copy = createCopy()
-  started = []
-})
-
-afterEach(() => {
-  // Sem passar por stopProcess: um defeito nele não pode deixar processos para trás.
-  for (const pid of started) killGroup(pid)
-  fs.rmSync(copy.root, { recursive: true })
-})
-
-function createCopy() {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'balcao cópia-')))
-  const bin = path.join(root, 'api/node_modules')
+  copy = createTestCopy('balcao cópia-')
+  const bin = path.join(copy.root, 'api/node_modules')
   fs.mkdirSync(bin, { recursive: true })
   fs.writeFileSync(path.join(bin, 'idle.cjs'), IDLE)
   fs.writeFileSync(path.join(bin, 'parent.cjs'), PARENT)
   fs.writeFileSync(path.join(bin, 'stubborn.cjs'), STUBBORN)
-  return { root, stateDir: path.join(root, '.balcao') }
-}
+})
 
-function killGroup(pgid) {
-  try {
-    process.kill(-pgid, 'SIGKILL')
-  } catch (err) {
-    if (err.code !== 'ESRCH') throw err
-  }
-}
+afterEach(cleanUp)
 
 function start(script) {
-  const processInfo = startProcess(copy, {
+  return startProcess(copy, {
     name: 'alvo',
     command: process.execPath,
     args: [path.join(copy.root, 'api/node_modules', script)],
@@ -56,14 +37,10 @@ function start(script) {
     env: process.env,
     fingerprint: 'x',
   })
-  started.push(processInfo.pgid)
-  return processInfo
 }
 
 function startOutsider() {
-  const child = spawn(process.execPath, ['-e', IDLE], { detached: true, stdio: 'ignore' })
-  started.push(child.pid)
-  return child
+  return spawn(process.execPath, ['-e', IDLE], { detached: true, stdio: 'ignore' })
 }
 
 function register(pgid) {
@@ -124,7 +101,6 @@ test('não encerra processo de uma cópia guardada dentro desta', async () => {
   fs.mkdirSync(nested, { recursive: true })
   fs.writeFileSync(path.join(nested, 'idle.cjs'), IDLE)
   const outsider = spawn(process.execPath, [path.join(nested, 'idle.cjs')], { detached: true, stdio: 'ignore' })
-  started.push(outsider.pid)
   register(outsider.pid)
   await stopProcess(copy, 'alvo')
   assert.equal(isAlive(outsider.pid), true)

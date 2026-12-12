@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { findProcesses, startProcess, stopProcess } from './lib/processes.mjs'
+import { findProcesses, startProcess } from './lib/processes.mjs'
+import { cleanUp, createTestCopy } from './lib/test-processes.mjs'
 
 const ATTACHMENT = '3f2b8c1e-5d4a-4b6c-9e7f-0a1b2c3d4e5f.txt'
 
@@ -15,8 +15,8 @@ let uploadDir
 let dockerLog
 
 beforeEach(() => {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'balcao-down-')))
-  copy = { root, stateDir: path.join(root, '.balcao') }
+  copy = createTestCopy('balcao-down-')
+  const { root } = copy
   bin = path.join(root, 'bin')
   uploadDir = path.join(root, 'anexos')
   dockerLog = path.join(root, 'docker.log')
@@ -36,10 +36,7 @@ beforeEach(() => {
   for (const name of ['api', 'worker', 'web']) start(name)
 })
 
-afterEach(async () => {
-  for (const name of ['api', 'worker', 'web']) await stopProcess(copy, name)
-  fs.rmSync(copy.root, { recursive: true })
-})
+afterEach(cleanUp)
 
 function start(name) {
   startProcess(copy, {

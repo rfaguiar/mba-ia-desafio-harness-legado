@@ -1,24 +1,19 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import net from 'node:net'
-import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { stopProcess } from './processes.mjs'
 import { assertPortFree, isUpToDate, startService, waitUntilReady } from './services.mjs'
+import { cleanUp, createTestCopy } from './test-processes.mjs'
 
 let copy
 
 beforeEach(() => {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'balcao-services-')))
-  fs.mkdirSync(path.join(root, 'api/node_modules'), { recursive: true })
-  copy = { root, stateDir: path.join(root, '.balcao') }
+  copy = createTestCopy('balcao-services-')
+  fs.mkdirSync(path.join(copy.root, 'api/node_modules'), { recursive: true })
 })
 
-afterEach(async () => {
-  await stopProcess(copy, 'api')
-  fs.rmSync(copy.root, { recursive: true })
-})
+afterEach(cleanUp)
 
 function createService(source) {
   const script = path.join(copy.root, 'api/node_modules/servico.cjs')
