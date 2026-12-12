@@ -73,11 +73,15 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | 1 | `code-review` das correções | 1 importante e 2 menores | Ver "Revisão das correções" |
 | 1 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios; blackbox 51/51 | `eval-report-2026-12-12T19-10-53Z.md`, sobre `05b1b86` |
 | 1 | Correção da limpeza dos testes | `npm test` 42/42, também no Node 22.12 em container. Só arquivos de teste mudaram desde `05b1b86`; por isso o relatório continua valendo | `3e4736e` |
+| 2 | Copilot, 1ª revisão (PR #3, sobre `17d3ca3`) | 3 comentários, os 3 procedem | Ver "Revisão do Copilot" |
+| 2 | `fix-runner` | Comentários corrigidos; `npm test` 47/47, API 33/33 | `3698c8a` e `ece0dbf` |
+| 2 | `evaluator` | `clean`: 23 de 23 itens, 9 de 9 critérios; blackbox 51/51 | `eval-report-2026-12-12T19-34-20Z.md`, sobre `ece0dbf` |
 
 ### Decisões e desvios
 
 - O diário da F01 foi copiado da pasta principal para a worktree e continua aqui.
 - O `--wipe` só apaga banco, anexos e `.balcao` quando todos os processos da cópia encerraram.
+- Antes de migrar, toda subida confirma que o servidor de `DATABASE_URL` é o do container da cópia, pelo `system_identifier` do Postgres (`scripts/lib/database-server.mjs` e o teste dele). Outra base no mesmo servidor continua aceita.
 - Sete arquivos além do `Component Overview`: `scripts/lib/commands.mjs`, `services.mjs`, `attachments.mjs`, `attachments.test.mjs`, `readiness.test.mjs`, `services.test.mjs` e `scripts/down.test.mjs`.
 - O reconhecimento de processo exige `<raiz>/api/node_modules/` ou `<raiz>/web/node_modules/` na linha de comando. A pasta principal é prefixo das worktrees em `.claude/worktrees/`, e só a raiz confundiria as duas.
 - API e worker só contam como prontos com o observador do `tsx` e o script filho vivos.
@@ -110,6 +114,20 @@ Preparar o WSL, clonar o fork dentro dele e rodar o mesmo prompt com `wave 1` a 
 | O `afterEach` de `down.test.mjs` e `services.test.mjs` depende de `stopProcess`, como no erro de agente 1 | Corrigido em `3e4736e` |
 | Diário sem o ciclo 1 | Corrigido no commit deste registro |
 
+### Revisão do Copilot
+
+| Revisão | Comentário | Decisão |
+|---|---|---|
+| 1ª | `stopProcess` apagava o registro quando o processo identificável saía antes de um filho que ignora o SIGTERM | Corrigido em `3698c8a` |
+| 1ª | Com o container no ar, a subida repetida podia migrar um banco alheio na 5432 | Corrigido em `ece0dbf` |
+| 1ª | `DATABASE_URL` para outro servidor era aceito | Corrigido em `ece0dbf` |
+
+**Limite que fica:** se todos os processos que trazem o caminho da cópia morrerem por fora antes da derrubada, um filho restante sem esse caminho não é reconhecido. Segue a regra da spec, e nada do Balcão deixa um processo assim.
+
+### Navegador nas avaliações
+
+No ciclo 2, o login como `cliente@balcao.dev` fez o Chrome automatizado parar de receber mouse e teclado. O avaliador isolou a causa na checagem de senha vazada do Chrome, e não no Balcão. Contorno, só no navegador de teste: `AGENT_BROWSER_ARGS='--host-resolver-rules=MAP passwordsleakcheck-pa.googleapis.com 127.0.0.1'`.
+
 ### Não verificado
 
 macOS; Docker Engine nativo, sem Docker Desktop; Node abaixo do mínimo real (só simulado); máquina sem cache do npm; subida real com `PORT=80`; `npm run test:integration` da API.
@@ -124,3 +142,4 @@ macOS; Docker Engine nativo, sem Docker Desktop; Node abaixo do mínimo real (s�
 | 4 | Ciclo 1 | O corpo do commit `b4d354f` afirma uma causa falsa (porta aleatória). A sonda e o commit foram encadeados, e a saída não foi lida antes. O certo era `ERR_SOCKET_BAD_PORT` | Nenhuma. A errata está no corpo de `888ea4d` | - |
 | 5 | Ciclo 1 | O erro 1 se repetiu em `down.test.mjs` e `services.test.mjs`: a limpeza voltou a depender de `stopProcess` | Um auxiliar único, `scripts/lib/test-processes.mjs`, observa todo `spawn` do teste e encerra os grupos sem passar por `stopProcess`. Os três arquivos de teste o usam | `3e4736e` |
 | 6 | Avaliação do ciclo 1 | O avaliador removeu um container de teste sem `-v` e deixou um volume anônimo. Achou pela lista inicial e apagou | Nenhuma | - |
+| 7 | Avaliação do ciclo 2 | O script do avaliador descartou a saída dos cliques e seguiu sem a navegação ter acontecido. A execução foi invalidada e refeita em clone novo | Nenhuma | - |
