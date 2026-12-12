@@ -106,7 +106,7 @@ test('encerra filho cujo pai já morreu', async () => {
 
 test('força o término de quem ignora o pedido', async () => {
   const { pgid, logFile } = start('stubborn.cjs')
-  await waitFor(() => fs.readFileSync(logFile, 'utf8').includes('surdo'), { timeoutMs: 5000 })
+  assert.ok(await waitFor(() => fs.readFileSync(logFile, 'utf8').includes('surdo'), { timeoutMs: 5000 }))
   await stopProcess(copy, 'alvo', { graceMs: 200 })
   assert.equal(isAlive(pgid), false)
 })

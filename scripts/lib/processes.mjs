@@ -6,6 +6,8 @@ import { waitFor } from './readiness.mjs'
 // O `ps` troca letras acentuadas do caminho por `?` quando o terminal não define um locale UTF-8.
 const PS_LOCALE = process.platform === 'darwin' ? 'en_US.UTF-8' : 'C.UTF-8'
 
+const KILL_TIMEOUT_MS = 10_000
+
 /**
  * Inicia um processo em segundo plano, em um grupo próprio, e o registra.
  * `copy` traz `root` e `stateDir`, como em `loadCopyConfig`.
@@ -57,11 +59,15 @@ function registeredGroup(copy, name) {
 
 /** Pede o término ao grupo, espera e só então força. Processo de fora da cópia nunca recebe sinal. */
 export async function stopProcess(copy, name, { graceMs = 10_000 } = {}) {
-  for (const signal of ['SIGTERM', 'SIGKILL']) {
+  const attempts = [
+    ['SIGTERM', graceMs],
+    ['SIGKILL', KILL_TIMEOUT_MS],
+  ]
+  for (const [signal, timeoutMs] of attempts) {
     const [member] = findProcesses(copy, name)
     if (!member) break
     signalGroup(member.pgid, signal)
-    await waitFor(() => findProcesses(copy, name).length === 0, { timeoutMs: graceMs })
+    await waitFor(() => findProcesses(copy, name).length === 0, { timeoutMs })
   }
   if (findProcesses(copy, name).length > 0) throw new Error(`Não foi possível encerrar o processo ${name}.`)
   updateRegistry(copy, ({ [name]: _stopped, ...others }) => others)
