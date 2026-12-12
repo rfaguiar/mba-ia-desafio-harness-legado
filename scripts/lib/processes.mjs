@@ -37,10 +37,22 @@ export function registeredProcess(copy, name) {
  * o sistema pode ter dado o número de um processo morto a outro programa.
  */
 export function findProcesses(copy, name) {
+  const group = registeredGroup(copy, name)
+  return group.some(({ command }) => belongsToCopy(copy, command)) ? group : []
+}
+
+/**
+ * Vale quando nada resta do grupo recém-iniciado. Não olha o comando, que ainda pode estar em troca
+ * logo depois do início: o número do grupo já é definitivo.
+ */
+export function hasExited(copy, name) {
+  return registeredGroup(copy, name).length === 0
+}
+
+function registeredGroup(copy, name) {
   const pgid = registeredProcess(copy, name)?.pgid
   if (!Number.isInteger(pgid) || pgid <= 1) return []
-  const group = listProcesses().filter((candidate) => candidate.pgid === pgid)
-  return group.some(({ command }) => belongsToCopy(copy, command)) ? group : []
+  return listProcesses().filter((candidate) => candidate.pgid === pgid)
 }
 
 /** Pede o término ao grupo, espera e só então força. Processo de fora da cópia nunca recebe sinal. */

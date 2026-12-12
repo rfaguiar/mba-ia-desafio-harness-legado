@@ -1,8 +1,9 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import { processEnv } from './copy-config.mjs'
-import { findProcesses, logPath, registeredProcess, startProcess } from './processes.mjs'
+import { findProcesses, hasExited, logPath, registeredProcess, startProcess } from './processes.mjs'
 import { isPortFree, logContains, responds, waitFor } from './readiness.mjs'
 
 const READY_TIMEOUT_MS = 60_000
@@ -68,12 +69,23 @@ export function startService(config, service) {
 }
 
 export async function waitUntilReady(config, service) {
-  if (await waitFor(() => isReady(config, service), { timeoutMs: READY_TIMEOUT_MS })) return
+  let ready = false
+  const settled = await waitFor(
+    async () => {
+      ready = await isReady(config, service)
+      return ready || hasExited(config, service.name)
+    },
+    { timeoutMs: READY_TIMEOUT_MS },
+  )
+  if (ready) return
 
+  // O erro de um executável ausente só chega ao log na próxima volta do event loop.
+  await nextTurn()
+  const reason = settled ? 'encerrou antes de ficar pronto' : `não ficou pronto em ${READY_TIMEOUT_MS / 1000} segundos`
   const logFile = logPath(config, service.name)
   const tail = fs.readFileSync(logFile, 'utf8').trimEnd().split('\n').slice(-LOG_TAIL_LINES).join('\n')
   throw new Error(
-    `o processo ${service.name} não ficou pronto em ${READY_TIMEOUT_MS / 1000} segundos.\n` +
+    `o processo ${service.name} ${reason}.\n` +
       `Log: ${logFile}\n\n${tail}\n\nO que já subiu continua no ar. Use \`npm run down\` para encerrar.`,
   )
 }
