@@ -98,3 +98,18 @@ test('apaga banco, anexos e registro com --wipe quando tudo encerra', () => {
   assert.equal(fs.existsSync(copy.stateDir), false)
   assert.match(fs.readFileSync(dockerLog, 'utf8'), / down --volumes\n$/)
 })
+
+test('encerra tudo, com e sem --wipe, mesmo com DATABASE_URL inválida', () => {
+  fs.writeFileSync(path.join(copy.root, 'api/.env'), 'DATABASE_URL=invalida\n')
+  const { status, stderr } = down()
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(running(), [])
+  assert.match(fs.readFileSync(dockerLog, 'utf8'), / down\n$/)
+  assert.ok(fs.existsSync(path.join(uploadDir, ATTACHMENT)))
+
+  start('api')
+  assert.equal(down('--wipe').status, 0)
+  assert.deepEqual(running(), [])
+  assert.match(fs.readFileSync(dockerLog, 'utf8'), / down --volumes\n$/)
+  assert.equal(fs.existsSync(uploadDir), false)
+})

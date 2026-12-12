@@ -38,6 +38,15 @@ export function loadCopyConfig(root = COPY_ROOT) {
   }
 }
 
+/** A subida chama antes de qualquer mudança. A mensagem não traz o valor, que pode ter a senha do banco. */
+export function assertDatabaseUrl({ database }) {
+  if (database !== null) return
+  throw new Error(
+    'DATABASE_URL em api/.env não é uma URL válida do Postgres. Nada foi alterado. ' +
+      'Corrija o valor, no formato de api/.env.example, e rode `npm run up` de novo.',
+  )
+}
+
 /** Ambiente de um processo da cópia: os valores dela prevalecem sobre os do terminal. */
 export function processEnv(settings, terminalEnv = process.env) {
   const env = { ...terminalEnv }
@@ -60,7 +69,10 @@ function readEnvFile(file) {
   return util.parseEnv(fs.readFileSync(file, 'utf8'))
 }
 
+/** Nulo quando a URL é inválida: a derrubada não usa o banco e precisa funcionar mesmo assim. */
 function describeDatabase(databaseUrl) {
-  const { hostname, port, pathname } = new URL(databaseUrl)
+  if (!URL.canParse(databaseUrl)) return null
+  const { protocol, hostname, port, pathname } = new URL(databaseUrl)
+  if (!['postgresql:', 'postgres:'].includes(protocol) || hostname === '') return null
   return `${hostname}:${port || 5432}${pathname}`
 }

@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { compose, isContainerRunning, run, succeeds } from './lib/commands.mjs'
-import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
+import { assertDatabaseUrl, COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { assertContainerDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { stopProcess } from './lib/processes.mjs'
@@ -80,6 +80,7 @@ async function up() {
   step('Preparando a configuração')
   ensureEnvFile(COPY_ROOT)
   const config = loadCopyConfig()
+  assertDatabaseUrl(config)
   const services = describeServices(config)
 
   step('Conferindo as dependências')

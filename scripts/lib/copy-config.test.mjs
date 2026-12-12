@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { ensureEnvFile, loadCopyConfig, processEnv } from './copy-config.mjs'
+import { assertDatabaseUrl, ensureEnvFile, loadCopyConfig, processEnv } from './copy-config.mjs'
 
 const EXAMPLE = `DATABASE_URL=postgresql://usuario:segredo@localhost:5432/balcao
 AI_MODE=fake
@@ -86,4 +86,23 @@ test('informa o banco sem credenciais', () => {
 test('informa a porta que o container publica, e não a de DATABASE_URL', () => {
   fs.writeFileSync(envFile, 'DATABASE_URL=postgresql://usuario:segredo@localhost:6000/balcao\n')
   assert.equal(loadCopyConfig(root).db.port, '5432')
+})
+
+test('aceita as duas formas de URL do Postgres', () => {
+  for (const scheme of ['postgresql', 'postgres']) {
+    fs.writeFileSync(envFile, `DATABASE_URL=${scheme}://usuario:segredo@localhost:5432/balcao\n`)
+    assertDatabaseUrl(loadCopyConfig(root))
+  }
+})
+
+test('recusa DATABASE_URL inválida sem mostrar o valor', () => {
+  // Ainda é uma URL para o Node, com a senha no lugar do caminho.
+  const withoutScheme = 'usuario:segredo@localhost:5432/balcao'
+  for (const value of ['segredo', withoutScheme, 'postgresql://usuario:segredo@localhost:porta/balcao']) {
+    fs.writeFileSync(envFile, `DATABASE_URL=${value}\n`)
+    assert.throws(
+      () => assertDatabaseUrl(loadCopyConfig(root)),
+      ({ message }) => /DATABASE_URL em api\/\.env/.test(message) && !/usuario|segredo/.test(message),
+    )
+  }
 })
