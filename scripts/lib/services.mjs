@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { processEnv } from './copy-config.mjs'
 import { findProcesses, logPath, registeredProcess, startProcess } from './processes.mjs'
-import { logContains, responds, waitFor } from './readiness.mjs'
+import { isPortFree, logContains, responds, waitFor } from './readiness.mjs'
 
 const READY_TIMEOUT_MS = 60_000
 // Folga para uma recarga em curso ou para a API reabrir a conexão com o banco.
@@ -17,6 +17,7 @@ export function describeServices(config) {
     {
       name: 'api',
       ...watchedScript(api, 'src/main.ts'),
+      url: api.url,
       responds: () => responds(`${api.url}/api/health`),
     },
     {
@@ -31,6 +32,7 @@ export function describeServices(config) {
       args: [],
       script: localBin(web, 'vite'),
       processCount: 1,
+      url: web.url,
       responds: () => responds(web.url),
     },
   ]
@@ -41,6 +43,17 @@ export async function isUpToDate(config, service) {
   if (findProcesses(config, service.name).length === 0) return false
   if (registeredProcess(config, service.name).fingerprint !== fingerprintOf(service)) return false
   return waitFor(() => isReady(config, service), { timeoutMs: HEALTHY_TIMEOUT_MS })
+}
+
+/** Precisa vir antes de iniciar: outra API no mesmo endereço também passaria no teste de prontidão. */
+export async function assertPortFree({ name, url }) {
+  if (!url) return
+  const { port } = new URL(url)
+  if (await isPortFree(port)) return
+  throw new Error(
+    `a porta ${port}, do processo ${name}, está ocupada por um programa que não é desta cópia. ` +
+      'Nada de fora foi encerrado. Libere a porta e rode `npm run up` de novo.',
+  )
 }
 
 export function startService(config, service) {

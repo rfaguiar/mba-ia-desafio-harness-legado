@@ -3,7 +3,7 @@ import { compose, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { stopProcess } from './lib/processes.mjs'
-import { describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
+import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
 
 const MIN_NODE = [22, 12]
 
@@ -53,6 +53,7 @@ async function startServices(config, services) {
     if (!(await isUpToDate(config, service))) outdated.push(service)
   }
   for (const service of outdated) await stopProcess(config, service.name)
+  for (const service of outdated) await assertPortFree(service)
   for (const service of outdated) startService(config, service)
   for (const service of outdated) await waitUntilReady(config, service)
 }
