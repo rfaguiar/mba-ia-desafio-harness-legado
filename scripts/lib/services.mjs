@@ -17,7 +17,7 @@ export function describeServices(config) {
     {
       name: 'api',
       ...watchedScript(api, 'src/main.ts'),
-      url: api.url,
+      port: api.port,
       responds: () => responds(`${api.url}/api/health`),
     },
     {
@@ -32,7 +32,7 @@ export function describeServices(config) {
       args: [],
       script: localBin(web, 'vite'),
       processCount: 1,
-      url: web.url,
+      port: web.port,
       responds: () => responds(web.url),
     },
   ]
@@ -46,12 +46,11 @@ export async function isUpToDate(config, service) {
 }
 
 /** Precisa vir antes de iniciar: outra API no mesmo endereço também passaria no teste de prontidão. */
-export async function assertPortFree({ name, url }) {
-  if (!url) return
-  const { port } = new URL(url)
+export async function assertPortFree({ name, port }) {
+  if (!port) return
   if (await isPortFree(port)) return
   throw new Error(
-    `a porta ${port}, do processo ${name}, está ocupada por um programa que não é desta cópia. ` +
+    `a porta ${port}, do serviço ${name}, está ocupada por um programa que não é desta cópia. ` +
       'Nada de fora foi encerrado. Libere a porta e rode `npm run up` de novo.',
   )
 }

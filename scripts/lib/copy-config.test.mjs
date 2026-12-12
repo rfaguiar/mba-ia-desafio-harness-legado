@@ -74,6 +74,11 @@ test('aponta o front para a API da cópia', () => {
   assert.equal(loadCopyConfig(root).web.settings.VITE_API_URL, 'http://localhost:4500')
 })
 
+test('informa a porta da API mesmo quando ela é a padrão do HTTP', () => {
+  fs.writeFileSync(envFile, 'PORT=80\n')
+  assert.equal(loadCopyConfig(root).api.port, '80')
+})
+
 test('informa o banco sem credenciais', () => {
   assert.equal(loadCopyConfig(root).database, 'localhost:5432/balcao')
 })

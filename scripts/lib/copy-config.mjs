@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 export const COPY_ROOT = fs.realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
 
 // Porta fixa em web/vite.config.ts.
-const WEB_URL = 'http://localhost:5173'
+const WEB_PORT = '5173'
 
 export function ensureEnvFile(root) {
   const envFile = path.join(root, 'api/.env')
@@ -25,8 +25,13 @@ export function loadCopyConfig(root = COPY_ROOT) {
     stateDir: path.join(root, '.balcao'),
     database: describeDatabase(settings.DATABASE_URL),
     uploadDir: settings.UPLOAD_DIR,
-    api: { dir: apiDir, url: apiUrl, settings },
-    web: { dir: path.join(root, 'web'), url: WEB_URL, settings: { VITE_API_URL: apiUrl } },
+    api: { dir: apiDir, port: settings.PORT, url: apiUrl, settings },
+    web: {
+      dir: path.join(root, 'web'),
+      port: WEB_PORT,
+      url: `http://localhost:${WEB_PORT}`,
+      settings: { VITE_API_URL: apiUrl },
+    },
   }
 }
 
