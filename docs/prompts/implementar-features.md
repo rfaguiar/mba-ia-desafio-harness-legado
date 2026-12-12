@@ -74,10 +74,18 @@ Skills técnicas por feature, passadas ao implementador:
 |---|---|
 | F01 | `tdd`, `docker-containerization`, `prisma-orm-setup` (o projeto fica na versão do Prisma que já usa) |
 | F02 | `tdd`, `docker-containerization`, `e2e-testing-patterns` |
-| F03, F05 | `tdd`, `clean-arch` (só `linters/`) |
-| F04 | `tdd`, `clean-arch` (só `references/`), `typescript-advanced-types` |
+| F03 | `tdd`, `clean-arch` (só `linters/`), `configure-knip` |
+| F05 | `tdd`, `clean-arch` (só `linters/`) |
+| F04 | `tdd`, `clean-arch` (só `references/`), `typescript-advanced-types`, `working-with-legacy-code` |
 | F06 | `tdd` |
-| F07, F08, F09 | nenhuma |
+| F07 | `agents-md`, `writing-for-agents` |
+| F08, F09 | nenhuma |
+
+Limites das skills técnicas, passados junto com elas:
+
+- `configure-knip`: use o Knip pela linha de comando, como dependência com versão fixada, sem o servidor MCP que ela pede. Não use `ignoreExportsUsedInFile` nem `ignore` para calar achados: a G10 cobre também export de tipo.
+- `working-with-legacy-code`: use para fixar o comportamento atual antes de refatorar. O que parecer bug também fica como está.
+- `agents-md`: o limite é 60 linhas, não 100. O `CLAUDE.md` aponta para o `AGENTS.md`; o symlink que ela sugere é só uma das formas, e quem decide é a spec.
 
 Não use `implement-and-evaluate-tmux`: ela precisa de um script de isolamento que este projeto não tem, pula as permissões e abre PR por conta própria. Não use skills de Fastify ou Next.js, que não são a stack. Nenhuma skill traz requisito novo.
 
