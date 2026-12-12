@@ -8,18 +8,38 @@ import { stopProcess } from './lib/processes.mjs'
 async function down() {
   const { values } = util.parseArgs({ options: { wipe: { type: 'boolean', default: false } } })
   const config = loadCopyConfig()
-  for (const name of ['web', 'worker', 'api']) await stopProcess(config, name)
+  const failures = await stopAll(config, ['web', 'worker', 'api'])
+  // Um processo ainda no ar usa o banco, os anexos e o registro que a próxima derrubada vai consultar.
+  const wipe = values.wipe && failures.length === 0
 
-  if (!values.wipe) {
-    compose(config.root, ['down'])
-    console.log('\nCópia encerrada. Banco e anexos foram preservados.')
-    return
+  try {
+    compose(config.root, wipe ? ['down', '--volumes'] : ['down'])
+  } catch (err) {
+    failures.push(err.message)
+  }
+  if (failures.length > 0) {
+    if (values.wipe) failures.push('Os anexos foram preservados. Resolva a falha e rode `npm run down -- --wipe` de novo.')
+    throw new Error(failures.join('\n'))
   }
 
-  compose(config.root, ['down', '--volumes'])
-  wipeAttachments(config.uploadDir)
-  fs.rmSync(config.stateDir, { recursive: true, force: true })
-  console.log('\nCópia encerrada. Banco e anexos foram apagados.')
+  if (wipe) {
+    wipeAttachments(config.uploadDir)
+    fs.rmSync(config.stateDir, { recursive: true, force: true })
+  }
+  console.log(`\nCópia encerrada. Banco e anexos foram ${wipe ? 'apagados' : 'preservados'}.`)
+}
+
+/** Tenta todos, mesmo quando um falha, e devolve as falhas. */
+async function stopAll(config, names) {
+  const failures = []
+  for (const name of names) {
+    try {
+      await stopProcess(config, name)
+    } catch (err) {
+      failures.push(`${name}: ${err.message}`)
+    }
+  }
+  return failures
 }
 
 try {
