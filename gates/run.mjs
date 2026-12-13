@@ -8,9 +8,10 @@ import { RULES } from './lib/rules.mjs'
 import { guard } from './lib/tool.mjs'
 import { check as types } from './lib/types.mjs'
 import { check as unitTests } from './lib/unit-tests.mjs'
+import { check as unused } from './lib/unused.mjs'
 
 const ROOT = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)))
-const TOOLS = { types, lint, 'unit-tests': unitTests, imports }
+const TOOLS = { types, lint, 'unit-tests': unitTests, imports, unused }
 const PARTS = ['gates', 'api', 'web']
 
 function requestedRules(args) {

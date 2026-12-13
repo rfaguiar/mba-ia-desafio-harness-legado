@@ -9,4 +9,5 @@ export const RULES = [
   { id: 'G7', tool: 'imports', text: 'O pacote openai só é importado em api/src/integrations/.' },
   { id: 'G8', tool: 'imports', text: 'O front não importa arquivos da API.' },
   { id: 'G9', tool: 'imports', text: 'Não há import circular.' },
+  { id: 'G10', tool: 'unused', text: 'Não há arquivo, export nem dependência sem uso.' },
 ]
