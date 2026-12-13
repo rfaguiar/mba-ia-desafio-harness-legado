@@ -3,11 +3,13 @@ import { guard, requireExplained, runGateTool } from './tool.mjs'
 
 const CONFIG = 'gates/config/eslint.config.mjs'
 const ENV_RULE = 'gates/no-env-outside-config'
+// Vazio de propósito: sem ele, o ESLint aplica um `eslint-suppressions.json` da raiz e esconde violações.
+const SUPPRESSIONS = 'gates/config/eslint-suppressions.json'
 
 /** Uma rodada do ESLint atende as duas regras: a da leitura de ambiente é G5, e o resto é G2. */
 export function check({ root }) {
   return guard(['G2', 'G5'], CONFIG, async () => {
-    const args = ['--config', CONFIG, '--format', 'json', 'api', 'web']
+    const args = ['--config', CONFIG, '--suppressions-location', SUPPRESSIONS, '--format', 'json', 'api', 'web']
     const result = await runGateTool('eslint/bin/eslint.js', args, { cwd: root })
     // Aviso conta como violação, então toda mensagem entra.
     const messages = JSON.parse(result.stdout || '[]').flatMap(({ filePath, messages }) =>

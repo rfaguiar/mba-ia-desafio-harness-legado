@@ -6,8 +6,8 @@ import { createProject } from './project.mjs'
 const CLEAN = { 'api/vitest.integration.config.mts': 'export default {}\n' }
 
 /** Cada chave é um arquivo com uma só forma de violação; a lista precisa ter uma linha por arquivo. */
-function assertEachIsReported(t, rule, files) {
-  const project = createProject({ ...CLEAN, ...files })
+function assertEachIsReported(t, rule, files, extras = {}) {
+  const project = createProject({ ...CLEAN, ...files, ...extras })
   t.after(project.remove)
 
   const { code, list, output } = project.gates(rule)
@@ -44,6 +44,13 @@ test('não deixa comentário esconder violação', (t) => {
     'web/src/sem-checagem.ts': "// @ts-nocheck\nexport const a: number = 'dez'\n",
     'api/src/sem-checagem.js': "// @ts-nocheck\nexport const a = 'dez'\n",
   })
+})
+
+test('não aceita arquivo de supressões', (t) => {
+  const suppressed = { 'api/src/antigo.ts': { '@typescript-eslint/no-explicit-any': { count: 1 } } }
+  assertEachIsReported(t, 'G2', {
+    'api/src/antigo.ts': 'export const a: any = 1\n',
+  }, { 'eslint-suppressions.json': JSON.stringify(suppressed) })
 })
 
 test('proíbe o caminho calculado que as ferramentas não enxergam', (t) => {
