@@ -116,6 +116,15 @@ test('não volta à porta tomada nesta subida, nem quando a cópia a segurava', 
   assert.equal(db, start + 1)
 })
 
+test('não escolhe nem reaproveita a porta que o fetch e os navegadores recusam', async () => {
+  const starts = { api: 4045, web: 4045 }
+  for (const [name, options] of [['api', {}], ['web', { inUse: { web: 4045 } }]]) {
+    save({ [name]: 4045 })
+    const ports = await choosePorts(copy, [name], { starts, range: 20, ...options })
+    assert.ok(ports[name] > 4045, `${name} ficou na porta ${ports[name]}`)
+  }
+})
+
 test('repete a etapa sem a porta tomada, e dá a ela o resultado', async () => {
   const retry = createPortRetry(3)
   const calls = []

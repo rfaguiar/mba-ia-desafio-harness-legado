@@ -6,6 +6,8 @@ import { isPortFree } from './readiness.mjs'
 export const PORT_STARTS = { api: 4000, web: 5173, db: 5432 }
 const PORT_RANGE = 100
 const PORT_ATTEMPTS = 3
+/** Recusadas pelo `fetch` do Node e pelos navegadores ("bad port"). Das faixas acima, só esta. */
+const BLOCKED_PORTS = [4045]
 
 /** A porta de um serviço está com quem não é desta cópia, e a subida pode tentar outra. */
 export class PortTakenError extends Error {
@@ -57,17 +59,18 @@ export function readPorts(stateDir) {
 /**
  * Escolhe e guarda a porta de cada serviço de `names`. A porta de `inUse`, ocupada por esta mesma cópia, é mantida.
  * Depois dela vale a guardada, se estiver livre, e só então a primeira livre da faixa. As de `avoid`, tomadas nesta
- * subida, ficam de fora. Devolve todas as guardadas.
+ * subida, e as bloqueadas ficam de fora. Devolve todas as guardadas.
  */
 export async function choosePorts(copy, names, options = {}) {
   const { inUse = {}, avoid = [], starts = PORT_STARTS, range = PORT_RANGE } = options
   const saved = readPorts(copy.stateDir)
   const others = Object.entries(saved).filter(([name]) => !names.includes(name))
-  const taken = new Set([...others.map(([, port]) => port), ...avoid])
+  const excluded = [...BLOCKED_PORTS, ...avoid]
+  const taken = new Set([...others.map(([, port]) => port), ...excluded])
   const chosen = {}
   for (const name of names) {
     const inRange = Array.from({ length: range }, (_, i) => starts[name] + i)
-    const kept = avoid.includes(inUse[name]) ? undefined : inUse[name]
+    const kept = excluded.includes(inUse[name]) ? undefined : inUse[name]
     chosen[name] = kept ?? (await firstFree([saved[name], ...inRange], taken))
     if (chosen[name] === undefined) {
       throw new Error(`nenhuma porta livre para o serviço ${name} entre ${inRange[0]} e ${inRange.at(-1)}.`)
