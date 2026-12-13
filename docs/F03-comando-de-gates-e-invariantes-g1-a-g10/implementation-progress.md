@@ -24,6 +24,7 @@
 | 3 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 12 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-13`). 9 de 10 critérios | `eval-report-2026-12-13T03-23-00Z.md`, sobre `1d9a14c` |
 | - | Merge de `origin/main` (F02) | Um conflito, em `scripts/lib/copy-config.mjs`; a lista do legado foi de 53 para 50 linhas, porque a F02 tirou três leituras de ambiente do front | `820aede` |
 | 4 | `fix-runner` (autorizado) | `EVAL-AC06-13` corrigido; gates 66/66, kit 19/19 `barrada`; 34 dependências plantadas, todas acusadas | `3569884` e `36366dc` |
+| 4 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 13 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-14`). 9 de 10 critérios | `eval-report-2026-12-13T10-09-32Z.md`, sobre `a677d77` |
 
 ### Desvios e premissas (implementação)
 
@@ -70,6 +71,16 @@
 - Um `peer` opcional vale como usado se um texto do código for igual ao nome dele.
 - `gates/package.json` passa a rodar no máximo dois arquivos de teste em paralelo.
 
+## Segunda parada: o ciclo autorizado terminou reprovado
+
+**Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
+
+**Causa:** `EVAL-AC06-14` (F03-AC06). Se `vite.config` ou `vitest.config` escrever qualquer texto na saída (um `console.log`, o `config()` do dotenv 17), o `JSON.parse` de `runKnip` em `gates/lib/unused.mjs` falha. Todas as linhas G10 da parte somem e sobra `G10 gates/config/knip.<parte>.mjs`. O código de saída continua diferente de zero.
+
+**Correção provável:** separar a resposta do Knip por uma marca na linha, como `gates/lib/aliases.mjs` já faz.
+
+**Para retomar:** um humano autoriza outro ciclo. Depois dele faltam: avaliação, `code-review`, PR e revisão do Copilot. A `main` já está integrada (`820aede`).
+
 ## Parada: orçamento de correção esgotado
 
 **Estado:** `fail`. Sem push e sem PR. Branch e worktree preservadas. `code-review` não foi rodado, porque o contrato não chegou a ser aprovado.
@@ -107,3 +118,6 @@
 | 19 | Ciclo 3 | Na correção do snapshot, a implementação foi escrita antes de ver os testes falharem. Retirada, confirmado o vermelho e reaplicada | Nenhuma | - |
 | 20 | Avaliação do ciclo 3 | O avaliador rodou a suíte dos gates e o kit ao mesmo tempo, contra a instrução, e saturou a máquina; o resultado foi descartado | Nenhuma. Limitar a concorrência do script de teste de `gates/` é o candidato | - |
 | 21 | Avaliação do ciclo 3 | O avaliador usou `down -- --wipe` no clone, onde o contrato pedia só `down`, sem conferir antes a pasta de anexos compartilhada. A limpeza só apaga arquivo com o nome que a API grava | Nenhuma. A F02 dá uma pasta de anexos por cópia | - |
+| 22 | Ciclo 4, achado na avaliação | A G10 lia a saída do Knip inteira como JSON, e um texto escrito por um arquivo de configuração apagava todos os achados da parte. A leitura dos apelidos já se protegia disso | Nenhuma ainda (ciclo não autorizado) | - |
+| 23 | Avaliação do ciclo 4 | Um plantio em lote incluiu um `console.log` em `web/vite.config.ts` e misturou os resultados da rodada; isso levou ao achado, confirmado depois isolado. Também um `tail` com opção inválida e linhas de plantio sem efeito | Nenhuma | - |
+| 24 | Avaliação do ciclo 4 | O avaliador deixou o clone de 700 MB no scratchpad em `/tmp`. O coordenador apagou | Nenhuma | - |
