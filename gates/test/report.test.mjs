@@ -49,6 +49,18 @@ test('não considera quebrada a ferramenta que aponta a violação ao falhar', a
   assert.doesNotThrow(() => requireExplained(result, [{ rule: 'G1', file: 'a.ts' }]))
 })
 
+test('mostra as outras regras quando uma ferramenta quebra', (t) => {
+  const project = createProject({ 'api/src/erro.ts': "export const prazo: number = 'dez'\n" })
+  t.after(project.remove)
+  project.write('gates/config/eslint.config.mjs', 'export default [{{\n')
+
+  const { code, list } = project.gates()
+
+  assert.equal(code, 1)
+  const config = 'gates/config/eslint.config.mjs'
+  for (const line of ['G1 api/src/erro.ts', `G2 ${config}`, `G5 ${config}`]) assert.ok(list.includes(line), line)
+})
+
 test('filtra pelas regras pedidas e recusa regra desconhecida', (t) => {
   const project = createProject({ 'api/src/erro.ts': "export const prazo: number = 'dez'\n" })
   t.after(project.remove)
@@ -60,7 +72,7 @@ test('filtra pelas regras pedidas e recusa regra desconhecida', (t) => {
   const unknown = project.gates('G1', 'G99')
   assert.notEqual(unknown.code, 0)
   assert.match(unknown.output, /G99/)
-  assert.match(unknown.output, /Regras válidas: G1\b/)
+  assert.match(unknown.output, /Regras válidas: G1, G2/)
   assert.deepEqual(unknown.list, [])
 })
 

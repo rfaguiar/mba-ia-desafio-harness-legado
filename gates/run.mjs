@@ -1,13 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { check as lint } from './lib/lint.mjs'
 import { formatList } from './lib/report.mjs'
 import { RULES } from './lib/rules.mjs'
 import { guard } from './lib/tool.mjs'
 import { check as types } from './lib/types.mjs'
 
 const ROOT = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)))
-const TOOLS = { types }
+const TOOLS = { types, lint }
 const PARTS = ['gates', 'api', 'web']
 
 function requestedRules(args) {
