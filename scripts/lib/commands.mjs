@@ -14,15 +14,18 @@ export function succeeds(command, args) {
   return spawnSync(command, args, { stdio: 'ignore' }).status === 0
 }
 
-/** Docker Compose da cópia, sem deixar o terminal trocar o projeto. */
-export function compose(root, args, options = {}) {
-  const env = { ...process.env }
-  delete env.COMPOSE_PROJECT_NAME
-  return run('docker', ['compose', '-f', 'docker-compose.yml', ...args], { cwd: root, env, ...options })
+/** Docker Compose da cópia: o projeto e a porta dela prevalecem sobre os do terminal. */
+export function compose({ root, composeProject, db }, args, options = {}) {
+  const env = { ...process.env, BALCAO_DB_PORT: db.port }
+  return run('docker', ['compose', '-p', composeProject, '-f', 'docker-compose.yml', ...args], {
+    cwd: root,
+    env,
+    ...options,
+  })
 }
 
-export function isContainerRunning(root, service) {
-  const output = compose(root, ['ps', '--status', 'running', '-q', service], {
+export function isContainerRunning(copy, service) {
+  const output = compose(copy, ['ps', '--status', 'running', '-q', service], {
     stdio: ['ignore', 'pipe', 'inherit'],
     encoding: 'utf8',
   })

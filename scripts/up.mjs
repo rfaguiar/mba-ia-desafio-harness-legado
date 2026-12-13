@@ -30,8 +30,8 @@ function checkMachine() {
 
 async function prepareDatabase(config) {
   // O Docker Desktop no WSL não acusa a porta ocupada, e as migrations iriam para o banco de outro programa.
-  if (!isContainerRunning(config.root, 'db')) await assertPortFree({ name: 'db', port: config.db.port })
-  compose(config.root, ['up', '-d', '--wait', 'db'])
+  if (!isContainerRunning(config, 'db')) await assertPortFree({ name: 'db', port: config.db.port })
+  compose(config, ['up', '-d', '--wait', 'db'])
   assertContainerDatabase(config)
   const bin = path.join(config.api.dir, 'node_modules/.bin')
   const options = { cwd: config.api.dir, env: processEnv(config.api.settings) }

@@ -60,10 +60,10 @@ function failFirstProcessListing() {
   writeExecutable('ps', `[ -e '${failed}' ] || { touch '${failed}'; exit 1; }\nexec ${realPs} "$@"`)
 }
 
-function down(...args) {
+function down(args = [], terminal = {}) {
   return spawnSync(process.execPath, [path.join(copy.root, 'scripts/down.mjs'), ...args], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+    env: { ...process.env, ...terminal, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
   })
 }
 
@@ -82,7 +82,7 @@ test('encerra o resto quando um processo falha, e relata a falha no fim', () => 
 
 test('não apaga nada com --wipe enquanto um processo continua no ar', () => {
   failFirstProcessListing()
-  const { status, stderr } = down('--wipe')
+  const { status, stderr } = down(['--wipe'])
   assert.equal(status, 1)
   assert.match(stderr, /anexos foram preservados/)
   assert.deepEqual(running(), ['web'])
@@ -91,7 +91,7 @@ test('não apaga nada com --wipe enquanto um processo continua no ar', () => {
 })
 
 test('apaga banco, anexos e registro com --wipe quando tudo encerra', () => {
-  const { status } = down('--wipe')
+  const { status } = down(['--wipe'])
   assert.equal(status, 0)
   assert.deepEqual(running(), [])
   assert.equal(fs.existsSync(uploadDir), false)
@@ -108,8 +108,15 @@ test('encerra tudo, com e sem --wipe, mesmo com DATABASE_URL inválida', () => {
   assert.ok(fs.existsSync(path.join(uploadDir, ATTACHMENT)))
 
   start('api')
-  assert.equal(down('--wipe').status, 0)
+  assert.equal(down(['--wipe']).status, 0)
   assert.deepEqual(running(), [])
   assert.match(fs.readFileSync(dockerLog, 'utf8'), / down --volumes\n$/)
   assert.equal(fs.existsSync(uploadDir), false)
+})
+
+test('usa o projeto e a porta da cópia, mesmo com outros no terminal', () => {
+  writeExecutable('docker', `echo "$BALCAO_DB_PORT $@" >> '${dockerLog}'`)
+  const { status, stderr } = down([], { COMPOSE_PROJECT_NAME: 'outro', BALCAO_DB_PORT: '6999' })
+  assert.equal(status, 0, stderr)
+  assert.match(fs.readFileSync(dockerLog, 'utf8'), /^5432 compose -p balcao-[0-9a-f]{12} -f docker-compose.yml down\n$/)
 })

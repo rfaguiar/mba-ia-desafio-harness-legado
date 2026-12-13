@@ -106,3 +106,28 @@ test('recusa DATABASE_URL inválida sem mostrar o valor', () => {
     )
   }
 })
+
+function createRoot(dir) {
+  fs.mkdirSync(path.join(dir, 'api'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'api/.env.example'), EXAMPLE)
+  return dir
+}
+
+test('deriva o mesmo projeto do Compose para o mesmo caminho, mesmo por um atalho', () => {
+  const link = `${root}-atalho`
+  fs.symlinkSync(root, link)
+  try {
+    const project = loadCopyConfig(root).composeProject
+    assert.match(project, /^balcao-[0-9a-f]{12}$/)
+    assert.equal(loadCopyConfig(root).composeProject, project)
+    assert.equal(loadCopyConfig(link).composeProject, project)
+  } finally {
+    fs.rmSync(link)
+  }
+})
+
+test('separa os projetos de pastas de mesmo nome', () => {
+  const first = createRoot(path.join(root, 'um/balcao'))
+  const second = createRoot(path.join(root, 'outro/balcao'))
+  assert.notEqual(loadCopyConfig(first).composeProject, loadCopyConfig(second).composeProject)
+})

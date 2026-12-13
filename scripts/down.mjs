@@ -14,7 +14,7 @@ async function down() {
   const wipe = values.wipe && failures.length === 0
 
   try {
-    compose(config.root, wipe ? ['down', '--volumes'] : ['down'])
+    compose(config, wipe ? ['down', '--volumes'] : ['down'])
   } catch (err) {
     failures.push(err.message)
   }

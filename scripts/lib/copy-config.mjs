@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import util from 'node:util'
@@ -24,6 +25,7 @@ export function loadCopyConfig(root = COPY_ROOT) {
 
   return {
     root,
+    composeProject: composeProjectOf(root),
     stateDir: path.join(root, '.balcao'),
     db: { port: DB_PORT },
     database: describeDatabase(settings.DATABASE_URL),
@@ -36,6 +38,12 @@ export function loadCopyConfig(root = COPY_ROOT) {
       settings: { VITE_API_URL: apiUrl },
     },
   }
+}
+
+/** Do caminho real, porque o Compose usaria o nome da pasta, e dois clones de mesmo nome dividiriam o banco. */
+function composeProjectOf(root) {
+  const hash = crypto.createHash('sha256').update(fs.realpathSync(root)).digest('hex')
+  return `balcao-${hash.slice(0, 12)}`
 }
 
 /** A subida chama antes de qualquer mudança. A mensagem não traz o valor, que pode ter a senha do banco. */

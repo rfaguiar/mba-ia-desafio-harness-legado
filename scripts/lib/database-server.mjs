@@ -35,9 +35,9 @@ export function assertSameServer({ database, db }, { containerId, urlId }) {
   )
 }
 
-function readFromContainer({ root }) {
+function readFromContainer(config) {
   const psql = `psql -U "$POSTGRES_USER" -d postgres -Atc "${QUERY}"`
-  return compose(root, ['exec', '-T', 'db', 'sh', '-c', psql], {
+  return compose(config, ['exec', '-T', 'db', 'sh', '-c', psql], {
     stdio: ['ignore', 'pipe', 'inherit'],
     encoding: 'utf8',
   }).trim()
