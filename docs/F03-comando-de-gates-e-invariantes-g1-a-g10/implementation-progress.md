@@ -17,6 +17,7 @@
 | 0 | `implement-feature` | 5 de 5 fases; `npm test` 51/51, API 33/33, gates 31/31, kit 19/19 `barrada`, 27 itens plantados | `79f253a` a `561e4f4` |
 | 0 | `evaluator` | `fail`: 30 de 30 itens do contrato; 8 plantios próprios do avaliador escaparam (F03-AC06 e AC08). 8 de 10 critérios | `eval-report-2026-12-13T00-31-31Z.md`, sobre `31bb2e8` |
 | 1 | `fix-runner` | Os 8 achados corrigidos; gates 47/47, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `4e048d6` a `3a5c1e5` |
+| 1 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 8 casos anteriores; 2 plantios novos escaparam (apelido de caminho do front na G8 e na G9). 8 de 10 critérios | `eval-report-2026-12-13T01-06-23Z.md`, sobre `079c0c0` |
 
 ### Desvios e premissas (implementação)
 
@@ -47,3 +48,5 @@
 | 8 | Ciclo 0, achado na avaliação | A implementação deixava escapar formas que o PRD cobre (marcação em qualquer comentário, `export * as`, dependência opcional e `peer`, `require` indireto, leitura de ambiente por outra via, erro fora dos testes sem o arquivo, pasta `node_modules` em `src`) | Regras e testes novos em `gates/` | `4e048d6` a `0aca0d7` |
 | 9 | Ciclo 1 | As primeiras versões commitadas não filtravam `api/dist` na conferência de referências, e um comentário com `;` contornava o pré-filtro de `export * as`. Sem teste que pegasse | Nenhuma (correção sem teste novo) | `3a5c1e5` |
 | 10 | Ciclo 1 | Um comando encadeado passou de 180 s com `docs/prd_progress.json` revertido; o arquivo ficou alguns minutos sem a mudança e foi devolvido | Nenhuma | - |
+| 11 | Ciclo 1, achado na avaliação | O `fix-runner` seguiu os apelidos do `tsconfig` da API, mas não os do front na G9 nem em todas as formas da G8, e deu o item EVAL-AC06-03 ("apelido") como fechado | Correção e testes no ciclo 2 | a registrar |
+| 12 | Avaliação do ciclo 1 | O script do avaliador cortava o primeiro caractere da primeira linha da lista e produziu falhas falsas; os itens foram rodados de novo. Alguns plantios dele também tinham erro próprio | Nenhuma | - |

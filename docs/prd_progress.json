@@ -40,10 +40,10 @@
       ],
       "status": "fail",
       "cycles": 1,
-      "failure_reason": "30 itens do contrato PASS, mas AC06/AC08 falham: 8 formas escapam (EVAL-AC06-01..08); primeira: `// @public` esconde export sem uso (G10)",
-      "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-13T00-31-31Z.md",
+      "failure_reason": "2 item(s) failed (AC06, AC08); first: EVAL-AC06-09 — ciclo no front por apelido (@/) sem linha G9; EVAL-AC06-10 — front importa a API por apelido sem linha G8",
+      "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-13T01-06-23Z.md",
       "started_at": "2026-12-13T00:02:18Z",
-      "updated_at": "2026-12-13T00:44:57Z",
+      "updated_at": "2026-12-13T01:29:20Z",
       "completed_at": null
     },
     "F04": {
