@@ -16,6 +16,7 @@
 |---|---|---|---|
 | 0 | `implement-feature` | 5 de 5 fases; `npm test` 51/51, API 33/33, gates 31/31, kit 19/19 `barrada`, 27 itens plantados | `79f253a` a `561e4f4` |
 | 0 | `evaluator` | `fail`: 30 de 30 itens do contrato; 8 plantios próprios do avaliador escaparam (F03-AC06 e AC08). 8 de 10 critérios | `eval-report-2026-12-13T00-31-31Z.md`, sobre `31bb2e8` |
+| 1 | `fix-runner` | Os 8 achados corrigidos; gates 47/47, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `4e048d6` a `3a5c1e5` |
 
 ### Desvios e premissas (implementação)
 
@@ -25,6 +26,12 @@
 - G2: parâmetro começado por `_` não é acusado.
 - G6 cobre também `express-serve-static-core`, e a G4, `.prisma/client`.
 - G3 usa os reporters `default` e `json`.
+
+### Desvios e premissas (ciclo 1)
+
+- Os limites PT-06 e PT-07 da spec foram fechados sem editar a spec, porque o PRD cobre os dois: `import.meta.glob`, `new URL` e `require` indireto geram a linha da regra de import, e arquivo sem referência que não é código, em `api/src` e `web/src`, é G10. Um `README.md` ou `.gitkeep` dentro de `src` seria acusado; só `.DS_Store` é exceção.
+- G5 ficou mais estrita: entregar `process` ou `import.meta` inteiro é violação, mesmo sem ler `env`.
+- Limites que restam: caminho montado por pedaços; `eval` e `new Function`; `onUnhandledError` no `vitest.config`; arquivo sem uso em `web/public` ou fora de `src` que não é código.
 
 ### Erros de agente
 
@@ -37,3 +44,6 @@
 | 5 | Ciclo 0 | Uma edição automática deixou duas opções na mesma linha de `tsconfig.api.json`, e o commit saiu assim (`79f253a`) | Nenhuma. Formatação corrigida em `561e4f4` | - |
 | 6 | Ciclo 0 | O agente só leu o guia de implementação depois dos commits e não leu o README antes de começar | Nenhuma | - |
 | 7 | Avaliação do ciclo 0 | O avaliador apagou com `rm -rf` a pasta de logs `/tmp/kit-gates.*` criada pela própria execução do kit, fora do que a skill permite | Nenhuma | - |
+| 8 | Ciclo 0, achado na avaliação | A implementação deixava escapar formas que o PRD cobre (marcação em qualquer comentário, `export * as`, dependência opcional e `peer`, `require` indireto, leitura de ambiente por outra via, erro fora dos testes sem o arquivo, pasta `node_modules` em `src`) | Regras e testes novos em `gates/` | `4e048d6` a `0aca0d7` |
+| 9 | Ciclo 1 | As primeiras versões commitadas não filtravam `api/dist` na conferência de referências, e um comentário com `;` contornava o pré-filtro de `export * as`. Sem teste que pegasse | Nenhuma (correção sem teste novo) | `3a5c1e5` |
+| 10 | Ciclo 1 | Um comando encadeado passou de 180 s com `docs/prd_progress.json` revertido; o arquivo ficou alguns minutos sem a mudança e foi devolvido | Nenhuma | - |
