@@ -15,6 +15,7 @@
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
 | 0 | `implement-feature` | 5 de 5 fases; `npm test` 51/51, API 33/33, gates 31/31, kit 19/19 `barrada`, 27 itens plantados | `79f253a` a `561e4f4` |
+| 0 | `evaluator` | `fail`: 30 de 30 itens do contrato; 8 plantios próprios do avaliador escaparam (F03-AC06 e AC08). 8 de 10 critérios | `eval-report-2026-12-13T00-31-31Z.md`, sobre `31bb2e8` |
 
 ### Desvios e premissas (implementação)
 
@@ -35,3 +36,4 @@
 | 4 | Ciclo 0 | Três diretórios `/tmp/balcao-gates-*` ficaram para trás na primeira rodada vermelha e foram apagados à mão | Nenhuma | - |
 | 5 | Ciclo 0 | Uma edição automática deixou duas opções na mesma linha de `tsconfig.api.json`, e o commit saiu assim (`79f253a`) | Nenhuma. Formatação corrigida em `561e4f4` | - |
 | 6 | Ciclo 0 | O agente só leu o guia de implementação depois dos commits e não leu o README antes de começar | Nenhuma | - |
+| 7 | Avaliação do ciclo 0 | O avaliador apagou com `rm -rf` a pasta de logs `/tmp/kit-gates.*` criada pela própria execução do kit, fora do que a skill permite | Nenhuma | - |

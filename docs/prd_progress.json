@@ -38,12 +38,12 @@
       "dependencies": [
         "F01"
       ],
-      "status": "implemented",
+      "status": "fail",
       "cycles": 0,
-      "failure_reason": null,
-      "report_path": null,
+      "failure_reason": "30 itens do contrato PASS, mas AC06/AC08 falham: 8 formas escapam (EVAL-AC06-01..08); primeira: `// @public` esconde export sem uso (G10)",
+      "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-13T00-31-31Z.md",
       "started_at": "2026-12-13T00:02:18Z",
-      "updated_at": "2026-12-13T00:29:52Z",
+      "updated_at": "2026-12-13T00:43:41Z",
       "completed_at": null
     },
     "F04": {
