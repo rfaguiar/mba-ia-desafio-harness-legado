@@ -1,14 +1,14 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import util from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { PORT_STARTS, readPorts } from './ports.mjs'
 
 export const COPY_ROOT = fs.realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
 
-// Porta fixa em web/vite.config.ts.
-const WEB_PORT = '5173'
-// Porta publicada em docker-compose.yml.
-const DB_PORT = '5432'
+// O que separa uma cópia da outra. Um valor em api/.env juntaria duas cópias, por exemplo num arquivo copiado.
+const ISOLATION_KEYS = ['PORT', 'DATABASE_URL', 'UPLOAD_DIR', 'WEB_ORIGIN']
 
 export function ensureEnvFile(root) {
   const envFile = path.join(root, 'api/.env')
@@ -18,34 +18,58 @@ export function ensureEnvFile(root) {
 /** Única origem de endereços, banco, pasta de anexos e ambiente dos processos da cópia. */
 export function loadCopyConfig(root = COPY_ROOT) {
   const apiDir = path.join(root, 'api')
-  const settings = readSettings(apiDir)
-  settings.UPLOAD_DIR = path.resolve(apiDir, settings.UPLOAD_DIR)
-  const apiUrl = `http://localhost:${settings.PORT}`
+  const stateDir = path.join(root, '.balcao')
+  const example = readEnvFile(path.join(apiDir, '.env.example'))
+  const local = readLocalSettings(apiDir)
+  // Antes da primeira escolha, valem as portas iniciais.
+  const ports = { ...PORT_STARTS, ...readPorts(stateDir) }
+
+  const apiUrl = `http://localhost:${ports.api}`
+  const webUrl = `http://localhost:${ports.web}`
+  const databaseUrl = new URL(example.DATABASE_URL)
+  databaseUrl.port = ports.db
+  const isolation = {
+    PORT: String(ports.api),
+    DATABASE_URL: databaseUrl.href,
+    UPLOAD_DIR: path.join(stateDir, 'uploads'),
+    WEB_ORIGIN: webUrl,
+  }
 
   return {
     root,
-    stateDir: path.join(root, '.balcao'),
-    db: { port: DB_PORT },
-    database: describeDatabase(settings.DATABASE_URL),
-    uploadDir: settings.UPLOAD_DIR,
-    api: { dir: apiDir, port: settings.PORT, url: apiUrl, settings },
-    web: {
-      dir: path.join(root, 'web'),
-      port: WEB_PORT,
-      url: `http://localhost:${WEB_PORT}`,
-      settings: { VITE_API_URL: apiUrl },
-    },
+    composeProject: composeProjectOf(root),
+    stateDir,
+    db: { port: String(ports.db) },
+    database: `${databaseUrl.host}${databaseUrl.pathname}`,
+    uploadDir: isolation.UPLOAD_DIR,
+    ignoredKeys: ignoredKeys({ local, example, isolation }),
+    api: { dir: apiDir, port: isolation.PORT, url: apiUrl, settings: { ...example, ...local, ...isolation } },
+    web: { dir: path.join(root, 'web'), port: String(ports.web), url: webUrl, settings: { VITE_API_URL: apiUrl } },
     gates: { dir: path.join(root, 'gates'), settings: {} },
   }
 }
 
-/** A subida chama antes de qualquer mudança. A mensagem não traz o valor, que pode ter a senha do banco. */
-export function assertDatabaseUrl({ database }) {
-  if (database !== null) return
-  throw new Error(
-    'DATABASE_URL em api/.env não é uma URL válida do Postgres. Nada foi alterado. ' +
-      'Corrija o valor, no formato de api/.env.example, e rode `npm run up` de novo.',
-  )
+/** Do caminho real, porque o Compose usaria o nome da pasta, e dois clones de mesmo nome dividiriam o banco. */
+function composeProjectOf(root) {
+  const hash = crypto.createHash('sha256').update(fs.realpathSync(root)).digest('hex')
+  return `balcao-${hash.slice(0, 12)}`
+}
+
+/** Chaves preenchidas em api/.env. A vazia vale como ausente, e fica o exemplo. */
+function readLocalSettings(apiDir) {
+  const envFile = path.join(apiDir, '.env')
+  if (!fs.existsSync(envFile)) return {}
+  return Object.fromEntries(Object.entries(readEnvFile(envFile)).filter(([, value]) => value !== ''))
+}
+
+/**
+ * Chaves de api/.env que a cópia não usou. O arquivo igual ao exemplo não gera aviso. Num arquivo alterado, entra
+ * também o valor igual ao exemplo, porque a cópia de onde ele veio pode estar nas portas iniciais.
+ */
+function ignoredKeys({ local, example, isolation }) {
+  const present = ISOLATION_KEYS.filter((key) => key in local)
+  if (present.every((key) => local[key] === example[key])) return []
+  return present.filter((key) => local[key] !== isolation[key])
 }
 
 /** Ambiente de um processo da cópia: os valores dela prevalecem sobre os do terminal. */
@@ -55,25 +79,6 @@ export function processEnv(settings, terminalEnv = process.env) {
   return { ...env, ...settings }
 }
 
-function readSettings(apiDir) {
-  const settings = readEnvFile(path.join(apiDir, '.env.example'))
-  const envFile = path.join(apiDir, '.env')
-  if (!fs.existsSync(envFile)) return settings
-
-  for (const [key, value] of Object.entries(readEnvFile(envFile))) {
-    if (value !== '' || !(key in settings)) settings[key] = value
-  }
-  return settings
-}
-
 function readEnvFile(file) {
   return util.parseEnv(fs.readFileSync(file, 'utf8'))
-}
-
-/** Nulo quando a URL é inválida: a derrubada não usa o banco e precisa funcionar mesmo assim. */
-function describeDatabase(databaseUrl) {
-  if (!URL.canParse(databaseUrl)) return null
-  const { protocol, hostname, port, pathname } = new URL(databaseUrl)
-  if (!['postgresql:', 'postgres:'].includes(protocol) || hostname === '') return null
-  return `${hostname}:${port || 5432}${pathname}`
 }

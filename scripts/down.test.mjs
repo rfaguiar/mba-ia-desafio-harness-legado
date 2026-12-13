@@ -18,7 +18,7 @@ beforeEach(() => {
   copy = createTestCopy('balcao-down-')
   const { root } = copy
   bin = path.join(root, 'bin')
-  uploadDir = path.join(root, 'anexos')
+  uploadDir = path.join(root, '.balcao/uploads')
   dockerLog = path.join(root, 'docker.log')
 
   fs.cpSync(fileURLToPath(new URL('.', import.meta.url)), path.join(root, 'scripts'), { recursive: true })
@@ -26,9 +26,9 @@ beforeEach(() => {
   fs.writeFileSync(path.join(root, 'api/node_modules/idle.cjs'), 'setInterval(() => {}, 1000)')
   fs.writeFileSync(
     path.join(root, 'api/.env.example'),
-    `DATABASE_URL=postgresql://localhost:5432/balcao\nPORT=4000\nUPLOAD_DIR=${uploadDir}\n`,
+    'DATABASE_URL=postgresql://localhost:5432/balcao\nPORT=4000\nUPLOAD_DIR=/tmp/balcao/uploads\n',
   )
-  fs.mkdirSync(uploadDir)
+  fs.mkdirSync(uploadDir, { recursive: true })
   fs.writeFileSync(path.join(uploadDir, ATTACHMENT), 'anexo')
   fs.mkdirSync(bin)
   writeExecutable('docker', `echo "$@" >> '${dockerLog}'`)
@@ -60,10 +60,10 @@ function failFirstProcessListing() {
   writeExecutable('ps', `[ -e '${failed}' ] || { touch '${failed}'; exit 1; }\nexec ${realPs} "$@"`)
 }
 
-function down(...args) {
+function down(args = [], terminal = {}) {
   return spawnSync(process.execPath, [path.join(copy.root, 'scripts/down.mjs'), ...args], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+    env: { ...process.env, ...terminal, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
   })
 }
 
@@ -82,7 +82,7 @@ test('encerra o resto quando um processo falha, e relata a falha no fim', () => 
 
 test('não apaga nada com --wipe enquanto um processo continua no ar', () => {
   failFirstProcessListing()
-  const { status, stderr } = down('--wipe')
+  const { status, stderr } = down(['--wipe'])
   assert.equal(status, 1)
   assert.match(stderr, /anexos foram preservados/)
   assert.deepEqual(running(), ['web'])
@@ -90,8 +90,8 @@ test('não apaga nada com --wipe enquanto um processo continua no ar', () => {
   assert.match(fs.readFileSync(dockerLog, 'utf8'), / down\n$/)
 })
 
-test('apaga banco, anexos e registro com --wipe quando tudo encerra', () => {
-  const { status } = down('--wipe')
+test('apaga tudo da cópia com --wipe quando tudo encerra', () => {
+  const { status } = down(['--wipe'])
   assert.equal(status, 0)
   assert.deepEqual(running(), [])
   assert.equal(fs.existsSync(uploadDir), false)
@@ -99,7 +99,8 @@ test('apaga banco, anexos e registro com --wipe quando tudo encerra', () => {
   assert.match(fs.readFileSync(dockerLog, 'utf8'), / down --volumes\n$/)
 })
 
-test('encerra tudo, com e sem --wipe, mesmo com DATABASE_URL inválida', () => {
+test('encerra sem ports.json e com .env inválido, com e sem --wipe', () => {
+  assert.equal(fs.existsSync(path.join(copy.stateDir, 'ports.json')), false)
   fs.writeFileSync(path.join(copy.root, 'api/.env'), 'DATABASE_URL=invalida\n')
   const { status, stderr } = down()
   assert.equal(status, 0, stderr)
@@ -108,8 +109,15 @@ test('encerra tudo, com e sem --wipe, mesmo com DATABASE_URL inválida', () => {
   assert.ok(fs.existsSync(path.join(uploadDir, ATTACHMENT)))
 
   start('api')
-  assert.equal(down('--wipe').status, 0)
+  assert.equal(down(['--wipe']).status, 0)
   assert.deepEqual(running(), [])
   assert.match(fs.readFileSync(dockerLog, 'utf8'), / down --volumes\n$/)
   assert.equal(fs.existsSync(uploadDir), false)
+})
+
+test('usa o projeto e a porta da cópia, mesmo com outros no terminal', () => {
+  writeExecutable('docker', `echo "$BALCAO_DB_PORT $@" >> '${dockerLog}'`)
+  const { status, stderr } = down([], { COMPOSE_PROJECT_NAME: 'outro', BALCAO_DB_PORT: '6999' })
+  assert.equal(status, 0, stderr)
+  assert.match(fs.readFileSync(dockerLog, 'utf8'), /^5432 compose -p balcao-[0-9a-f]{12} -f docker-compose.yml down\n$/)
 })
