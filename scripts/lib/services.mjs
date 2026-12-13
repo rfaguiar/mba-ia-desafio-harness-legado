@@ -5,7 +5,7 @@ import { setImmediate as nextTurn } from 'node:timers/promises'
 import { processEnv } from './copy-config.mjs'
 import { PortTakenError } from './ports.mjs'
 import { findProcesses, hasExited, logPath, registeredProcess, startProcess } from './processes.mjs'
-import { isPortFree, logContains, responds, waitFor } from './readiness.mjs'
+import { isPortFree, logContains, readLog, responds, waitFor } from './readiness.mjs'
 
 const READY_TIMEOUT_MS = 60_000
 // Folga para uma recarga em curso ou para a API reabrir a conexão com o banco.
@@ -53,8 +53,7 @@ async function announcesAndResponds(copy, name, announcement, url) {
 function lostPort(copy, { name, port }) {
   if (!port) return false
   const taken = new RegExp(`EADDRINUSE: address already in use \\S*:${port}\\b|Port ${port} is already in use`)
-  const logFile = logPath(copy, name)
-  return fs.existsSync(logFile) && taken.test(fs.readFileSync(logFile, 'utf8'))
+  return taken.test(readLog(logPath(copy, name)))
 }
 
 /** Vale quando o processo está no ar, pronto e com a configuração atual, e a subida pode mantê-lo. */

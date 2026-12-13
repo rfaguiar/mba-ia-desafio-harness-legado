@@ -90,6 +90,8 @@ test('inicia o front na porta da cópia', () => {
 const TAKEN_LOGS = [
   'Error: listen EADDRINUSE: address already in use :::4001',
   'Error: Port 4001 is already in use',
+  // Como sai quando o terminal força as cores.
+  'Error: Port \u001b[1m4001\u001b[22m is already in use',
 ]
 
 // Sob o `tsx watch`, a API morre e o processo que observa continua vivo.
