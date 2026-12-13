@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { assertPortFree, isUpToDate, startService, waitUntilReady } from './services.mjs'
+import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './services.mjs'
 import { cleanUp, createTestCopy } from './test-processes.mjs'
 
 let copy
@@ -74,4 +74,11 @@ test('mantém o serviço no ar só enquanto a configuração é a mesma', async 
   assert.equal(await isUpToDate(copy, service), true)
   const changed = { ...service, part: { ...service.part, settings: { PORT: '4500' } } }
   assert.equal(await isUpToDate(copy, changed), false)
+})
+
+test('inicia o front na porta da cópia', () => {
+  const part = { dir: copy.root, settings: {} }
+  const config = { api: { ...part, url: 'http://localhost:4001', port: '4001' }, web: { ...part, url: 'http://localhost:5174', port: '5174' } }
+  const front = describeServices(config).find(({ name }) => name === 'web')
+  assert.deepEqual(front.args, ['--port', '5174'])
 })

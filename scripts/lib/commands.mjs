@@ -31,3 +31,13 @@ export function isContainerRunning(copy, service) {
   })
   return output.trim() !== ''
 }
+
+/** Porta do host em que o container no ar publica `port`, ou `undefined` quando ele não está no ar. */
+export function publishedPort(copy, service, port) {
+  if (!isContainerRunning(copy, service)) return undefined
+  const address = compose(copy, ['port', service, String(port)], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    encoding: 'utf8',
+  })
+  return Number(address.trim().split(':').at(-1))
+}

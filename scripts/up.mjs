@@ -1,9 +1,10 @@
 import path from 'node:path'
-import { compose, isContainerRunning, run, succeeds } from './lib/commands.mjs'
+import { compose, publishedPort, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { assertContainerDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
-import { stopProcess } from './lib/processes.mjs'
+import { choosePorts, readPorts } from './lib/ports.mjs'
+import { findProcesses, stopProcess } from './lib/processes.mjs'
 import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
 
 const MIN_NODE = [22, 12]
@@ -28,21 +29,27 @@ function checkMachine() {
   }
 }
 
-/** Só os nomes: DATABASE_URL tem a senha do banco. */
-function warnIgnoredKeys({ ignoredKeys }) {
-  if (ignoredKeys.length === 0) return
-  console.log(`Aviso: foram ignorados os valores de ${ignoredKeys.join(', ')} em api/.env. Cada cópia usa os seus.`)
+/** Escolhe e guarda as portas de `names`, e devolve a configuração com elas. */
+async function withPorts(config, names, inUse) {
+  await choosePorts(config, names, { inUse })
+  return loadCopyConfig()
 }
 
-async function prepareDatabase(config) {
-  // O Docker Desktop no WSL não acusa a porta ocupada, e as migrations iriam para o banco de outro programa.
-  if (!isContainerRunning(config, 'db')) await assertPortFree({ name: 'db', port: config.db.port })
+async function prepareDatabase(initial) {
+  // Com o banco no ar, vale a porta que o Docker informa, para o container não ser recriado.
+  const config = await withPorts(initial, ['db'], { db: publishedPort(initial, 'db', 5432) })
   compose(config, ['up', '-d', '--wait', 'db'])
   assertContainerDatabase(config)
   const bin = path.join(config.api.dir, 'node_modules/.bin')
   const options = { cwd: config.api.dir, env: processEnv(config.api.settings) }
   run(path.join(bin, 'prisma'), ['migrate', 'deploy'], options)
   run(path.join(bin, 'tsx'), ['prisma/seed.ts'], options)
+}
+
+/** Só os nomes: DATABASE_URL tem a senha do banco. */
+function warnIgnoredKeys({ ignoredKeys }) {
+  if (ignoredKeys.length === 0) return
+  console.log(`Aviso: foram ignorados os valores de ${ignoredKeys.join(', ')} em api/.env. Cada cópia usa os seus.`)
 }
 
 /** Reinstalar apaga node_modules, então quem roda a partir dele para antes e volta com os demais. */
@@ -57,7 +64,13 @@ async function prepareAllDependencies(config, services) {
   }
 }
 
-async function startServices(config, services) {
+async function startServices(initial) {
+  const saved = readPorts(initial.stateDir)
+  const running = ['api', 'web'].filter((name) => findProcesses(initial, name).length > 0)
+  // As duas juntas, porque cada processo precisa do endereço do outro.
+  const inUse = Object.fromEntries(running.map((name) => [name, saved[name]]))
+  const config = await withPorts(initial, ['api', 'web'], inUse)
+  const services = describeServices(config)
   const outdated = []
   for (const service of services) {
     if (!(await isUpToDate(config, service))) outdated.push(service)
@@ -66,6 +79,7 @@ async function startServices(config, services) {
   for (const service of outdated) await assertPortFree(service)
   for (const service of outdated) startService(config, service)
   for (const service of outdated) await waitUntilReady(config, service)
+  return config
 }
 
 function printCopy({ api, web, database, uploadDir }) {
@@ -86,18 +100,18 @@ async function up() {
   step('Preparando a configuração')
   ensureEnvFile(COPY_ROOT)
   const config = loadCopyConfig()
-  warnIgnoredKeys(config)
-  const services = describeServices(config)
 
   step('Conferindo as dependências')
-  await prepareAllDependencies(config, services)
+  await prepareAllDependencies(config, describeServices(config))
 
   step('Preparando o banco')
   await prepareDatabase(config)
 
   step('Subindo API, worker e front')
-  await startServices(config, services)
-  printCopy(config)
+  const copy = await startServices(config)
+  // Só depois das portas escolhidas se sabe o que vale na cópia.
+  warnIgnoredKeys(copy)
+  printCopy(copy)
 }
 
 try {

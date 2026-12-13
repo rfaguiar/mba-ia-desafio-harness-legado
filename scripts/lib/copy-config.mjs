@@ -3,14 +3,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import util from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { PORT_STARTS, readPorts } from './ports.mjs'
 
 export const COPY_ROOT = fs.realpathSync(fileURLToPath(new URL('../..', import.meta.url)))
 
-const API_PORT = '4000'
-// Porta fixa em web/vite.config.ts.
-const WEB_PORT = '5173'
-// Porta padrão publicada em docker-compose.yml.
-const DB_PORT = '5432'
 // O que separa uma cópia da outra. Um valor em api/.env juntaria duas cópias, por exemplo num arquivo copiado.
 const ISOLATION_KEYS = ['PORT', 'DATABASE_URL', 'UPLOAD_DIR', 'WEB_ORIGIN']
 
@@ -25,13 +21,15 @@ export function loadCopyConfig(root = COPY_ROOT) {
   const stateDir = path.join(root, '.balcao')
   const example = readEnvFile(path.join(apiDir, '.env.example'))
   const local = readLocalSettings(apiDir)
+  // Antes da primeira escolha, valem as portas iniciais.
+  const ports = { ...PORT_STARTS, ...readPorts(stateDir) }
 
-  const apiUrl = `http://localhost:${API_PORT}`
-  const webUrl = `http://localhost:${WEB_PORT}`
+  const apiUrl = `http://localhost:${ports.api}`
+  const webUrl = `http://localhost:${ports.web}`
   const databaseUrl = new URL(example.DATABASE_URL)
-  databaseUrl.port = DB_PORT
+  databaseUrl.port = ports.db
   const isolation = {
-    PORT: API_PORT,
+    PORT: String(ports.api),
     DATABASE_URL: databaseUrl.href,
     UPLOAD_DIR: path.join(stateDir, 'uploads'),
     WEB_ORIGIN: webUrl,
@@ -41,12 +39,12 @@ export function loadCopyConfig(root = COPY_ROOT) {
     root,
     composeProject: composeProjectOf(root),
     stateDir,
-    db: { port: DB_PORT },
+    db: { port: String(ports.db) },
     database: `${databaseUrl.host}${databaseUrl.pathname}`,
     uploadDir: isolation.UPLOAD_DIR,
     ignoredKeys: ignoredKeys({ local, example, isolation }),
-    api: { dir: apiDir, port: API_PORT, url: apiUrl, settings: { ...example, ...local, ...isolation } },
-    web: { dir: path.join(root, 'web'), port: WEB_PORT, url: webUrl, settings: { VITE_API_URL: apiUrl } },
+    api: { dir: apiDir, port: isolation.PORT, url: apiUrl, settings: { ...example, ...local, ...isolation } },
+    web: { dir: path.join(root, 'web'), port: String(ports.web), url: webUrl, settings: { VITE_API_URL: apiUrl } },
   }
 }
 

@@ -133,3 +133,28 @@ test('separa os projetos de pastas de mesmo nome', () => {
   const second = createRoot(path.join(root, 'outro/balcao'))
   assert.notEqual(loadCopyConfig(first).composeProject, loadCopyConfig(second).composeProject)
 })
+
+function savePorts(ports) {
+  fs.mkdirSync(path.join(root, '.balcao'), { recursive: true })
+  fs.writeFileSync(path.join(root, '.balcao/ports.json'), JSON.stringify(ports))
+}
+
+test('monta os endereços com as portas da cópia', () => {
+  savePorts({ api: 4001, web: 5174, db: 5433 })
+  const config = loadCopyConfig(root)
+  assert.equal(config.api.url, 'http://localhost:4001')
+  assert.equal(config.web.url, 'http://localhost:5174')
+  assert.equal(config.database, 'localhost:5433/balcao')
+  assert.deepEqual([config.api.port, config.web.port, config.db.port], ['4001', '5174', '5433'])
+  assert.equal(config.api.settings.PORT, '4001')
+  assert.equal(config.api.settings.DATABASE_URL, 'postgresql://usuario:segredo@localhost:5433/balcao')
+  assert.equal(config.web.settings.VITE_API_URL, 'http://localhost:4001')
+  assert.equal(config.api.settings.WEB_ORIGIN, 'http://localhost:5174')
+})
+
+// A cópia de onde o arquivo veio está nas portas iniciais, que são também os valores do exemplo.
+test('avisa sobre os três valores de um .env vindo da primeira cópia', () => {
+  savePorts({ api: 4001, web: 5174, db: 5433 })
+  fs.writeFileSync(envFile, EXAMPLE.replace('/tmp/balcao/uploads', '/copia-a/.balcao/uploads'))
+  assert.deepEqual(loadCopyConfig(root).ignoredKeys, ['PORT', 'DATABASE_URL', 'UPLOAD_DIR'])
+})

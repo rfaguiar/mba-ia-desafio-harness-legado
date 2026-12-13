@@ -30,7 +30,8 @@ export function describeServices(config) {
       name: 'web',
       part: web,
       command: localBin(web, 'vite'),
-      args: [],
+      // Prevalece sobre a porta de web/vite.config.ts. Com `strictPort`, o Vite falha em vez de trocar de porta.
+      args: ['--port', web.port],
       script: localBin(web, 'vite'),
       processCount: 1,
       port: web.port,
