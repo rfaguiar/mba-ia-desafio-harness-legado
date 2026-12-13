@@ -21,6 +21,7 @@
 | 2 | `fix-runner` | Os 2 achados e 2 falsos positivos corrigidos; gates 54/54, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `cf807cf` e `05f9422` |
 | 2 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 10 casos anteriores; 2 plantios novos na G10 falharam (snapshot acusado; export sem uso em arquivo de entrada passa). 8 de 10 critérios | `eval-report-2026-12-13T02-04-14Z.md`, sobre `18244dc` |
 | 3 | `fix-runner` | Os 2 achados e uma varredura das formas irmãs; gates 61/61, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `0c66a37` a `0baa305` |
+| 3 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 12 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-13`). 9 de 10 critérios | `eval-report-2026-12-13T03-23-00Z.md`, sobre `1d9a14c` |
 
 ### Desvios e premissas (implementação)
 
@@ -51,6 +52,18 @@
 - `vi.mock` com fábrica para camada proibida não é acusado, porque não carrega o módulo real.
 - Limites: nome de arquivo montado por concatenação é acusado; a regra de nome interpolado pode aceitar um órfão que case o padrão.
 
+## Parada: orçamento de correção esgotado
+
+**Estado:** `fail`. Sem push e sem PR. Branch e worktree preservadas. `code-review` não foi rodado, porque o contrato não chegou a ser aprovado.
+
+**Causa:** os três ciclos terminaram com item reprovado. Resta `EVAL-AC06-13` (F03-AC06): uma dependência sem uso que é `peerDependency` de um pacote instalado não é acusada na G10. Exemplos: `ws` e `jsdom` em `api/`; `sass`, `less` e `esbuild` em `web/`. O Knip conta todo `peer` como usado, e `gates/lib/manifest.mjs` não cobre o caso.
+
+**O que passa:** os 30 itens do contrato em todas as quatro avaliações, o kit com 19 de 19 `barrada` e 9 dos 10 critérios.
+
+**Para retomar:** um humano autoriza um ciclo a mais. O ponto de partida é `gates/lib/manifest.mjs` e o relatório `eval-report-2026-12-13T03-23-00Z.md`. Depois dele faltam: avaliação, `code-review`, integração com `origin/main`, PR e revisão do Copilot.
+
+**Achado fora do critério, a tratar na retomada:** `npm test --prefix gates` com a concorrência padrão esgota a memória numa máquina de 6 GB (load acima de 100). Com `--test-concurrency=1`, passa 61/61.
+
 ### Erros de agente
 
 | # | Quando | O que aconteceu | Mudança no harness | Commit |
@@ -74,3 +87,5 @@
 | 17 | Avaliação do ciclo 2 | Um `mkdir` de pasta existente interrompeu a cadeia e o CLI-GATES-07 rodou na worktree sem o `up`; o resultado foi descartado e refeito. Logs com nomes genéricos gravados na raiz do scratchpad | Nenhuma | - |
 | 18 | Ciclo 3 | Um comando `suíte \| grep \| head && git commit` devolveu 0 com 6 testes falhando, e `0c66a37` entrou sem suíte verde comprovada. As falhas eram de carga (sondagens em paralelo); a repetição passou 57/57 | Nenhuma ainda. A F06 (hook de commit) pode cobrir | - |
 | 19 | Ciclo 3 | Na correção do snapshot, a implementação foi escrita antes de ver os testes falharem. Retirada, confirmado o vermelho e reaplicada | Nenhuma | - |
+| 20 | Avaliação do ciclo 3 | O avaliador rodou a suíte dos gates e o kit ao mesmo tempo, contra a instrução, e saturou a máquina; o resultado foi descartado | Nenhuma. Limitar a concorrência do script de teste de `gates/` é o candidato | - |
+| 21 | Avaliação do ciclo 3 | O avaliador usou `down -- --wipe` no clone, onde o contrato pedia só `down`, sem conferir antes a pasta de anexos compartilhada. A limpeza só apaga arquivo com o nome que a API grava | Nenhuma. A F02 dá uma pasta de anexos por cópia | - |
