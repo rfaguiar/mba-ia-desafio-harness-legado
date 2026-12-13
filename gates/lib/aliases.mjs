@@ -1,0 +1,108 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+import { runTool } from './tool.mjs'
+import { MARK } from './vite-aliases.mjs'
+
+const PARTS = ['api', 'web']
+const TSCONFIG = /^[tj]sconfig(\.[\w-]+)*\.json$/
+const VITE_CONFIG = /^vite(st)?(\.[\w-]+)*\.config\.[cm]?[jt]s$/
+export const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.d.ts', '.json', '.css', '.scss', '.sass', '.less']
+const VITE_LOADER = fileURLToPath(new URL('./vite-aliases.mjs', import.meta.url))
+const loading = new Map()
+
+const isFile = (root, file) => fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile()
+
+/** O arquivo que um caminho sem extensão, ou de pasta, carrega. */
+export function findFile(root, stem) {
+  const stems = [stem, `${stem}/index`, stem.replace(/\.[cm]?jsx?$/, '')]
+  return stems.flatMap((base) => EXTENSIONS.map((extension) => base + extension)).find((file) => isFile(root, file))
+}
+
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** `paths` e `baseUrl` de um tsconfig, já com o `extends`, no mesmo formato do apelido do Vite. */
+function typescriptSet(file) {
+  const host = { ...ts.sys, readDirectory: () => [] }
+  const { config = {} } = ts.readConfigFile(file, ts.sys.readFile)
+  const parsed = ts.parseJsonConfigFileContent(config, host, path.dirname(file), {}, file)
+  const { paths = {}, baseUrl, pathsBasePath } = parsed.options
+  // O padrão de prefixo mais longo vence, como no compilador.
+  const patterns = Object.keys(paths).sort((a, b) => b.split('*')[0].length - a.split('*')[0].length)
+  const entries = patterns.map((pattern) => ({
+    find: [`^${pattern.split('*').map(escape).join('(.*)')}$`, ''],
+    to: paths[pattern].map((target) => path.resolve(baseUrl ?? pathsBasePath, target).replace('*', '$1')),
+  }))
+  if (baseUrl) entries.push({ find: ['^(.*)$', ''], to: [`${baseUrl}/$1`] })
+  const references = (parsed.projectReferences ?? []).map(({ path: target }) =>
+    fs.statSync(target, { throwIfNoEntry: false })?.isDirectory() ? path.join(target, 'tsconfig.json') : target,
+  )
+  return { set: { typescript: true, entries }, references }
+}
+
+function typescriptSets(directory) {
+  const pending = fs.readdirSync(directory).filter((name) => TSCONFIG.test(name)).map((name) => path.join(directory, name))
+  const sets = new Map()
+  while (pending.length > 0) {
+    const file = pending.pop()
+    if (sets.has(file) || !fs.existsSync(file)) continue
+    const { set, references } = typescriptSet(file)
+    sets.set(file, set)
+    pending.push(...references)
+  }
+  return [...sets.values()].filter(({ entries }) => entries.length > 0)
+}
+
+async function viteSets(directory) {
+  const configs = fs.readdirSync(directory).filter((name) => VITE_CONFIG.test(name))
+  if (configs.length === 0) return []
+  const { code, stdout, stderr } = await runTool(process.execPath, [VITE_LOADER, ...configs], { cwd: directory })
+  const found = stdout.split('\n').find((line) => line.startsWith(MARK))
+  if (!found) throw new Error(`O Vite não leu a configuração (código ${code}).\n${stderr || stdout}`)
+  return JSON.parse(found.slice(MARK.length))
+}
+
+async function load(root) {
+  const sets = PARTS.map(async (part) => {
+    const directory = path.join(root, part)
+    // O Vite vem antes, porque é o apelido dele que vale em execução.
+    return [part, [...(await viteSets(directory)), ...typescriptSets(directory)]]
+  })
+  return { root, ...Object.fromEntries(await Promise.all(sets)) }
+}
+
+/** Os apelidos de caminho de cada parte, lidos uma vez só. O resultado passa para outro processo como JSON. */
+export function loadAliases(root) {
+  if (!loading.has(root)) loading.set(root, load(root))
+  return loading.get(root)
+}
+
+/**
+ * Para onde o texto escrito no arquivo `from` leva por apelido: caminhos a partir da raiz, ainda sem
+ * extensão, ou o nome de um pacote. Cada configuração responde por si, e valem as respostas de todas.
+ */
+export function aliasTargets(aliases, from, written) {
+  const specifier = written.replace(/(?<=.)[?#].*$/, '')
+  // Um texto que começa por interpolação não diz para onde vai.
+  const sets = specifier.startsWith('*') ? [] : (aliases[from.split('/')[0]] ?? [])
+  const targets = sets.flatMap((set) => {
+    if (set.typescript && /^[./]/.test(specifier)) return []
+    for (const { find, to } of set.entries) {
+      const pattern = Array.isArray(find) ? new RegExp(...find) : null
+      const prefixed = () => specifier === find || specifier.startsWith(`${find.replace(/\/$/, '')}/`)
+      if (!(pattern ? pattern.test(specifier) : prefixed())) continue
+      return to.map((value) => located(aliases.root, set.root, from, specifier.replace(pattern ?? find, value)))
+    }
+    return []
+  })
+  return [...new Set(targets)]
+}
+
+function located(root, viteRoot, from, value) {
+  if (value.startsWith(`${root}/`)) return path.posix.normalize(value.slice(root.length + 1))
+  // `/src` no Vite é a raiz do front, e não a do disco.
+  if (value.startsWith('/')) return path.posix.join(path.posix.relative(root, viteRoot ?? root), value)
+  if (value.startsWith('.')) return path.posix.join(path.posix.dirname(from), value)
+  return value
+}

@@ -23,8 +23,6 @@ module.exports = {
     // Sem as duas opções, os imports só de tipo, inclusive os de JSDoc, somem do grafo.
     tsPreCompilationDeps: true,
     detectJSDocImports: true,
-    // Os apelidos de caminho da API também levam ao módulo.
-    tsConfig: { fileName: 'api/tsconfig.json' },
     // Só as dependências instaladas: uma pasta `node_modules` dentro de src/ é código do projeto.
     doNotFollow: { path: '^((api|web|gates)/)?node_modules/' },
     exclude: { path: '^(api|web)/dist/' },

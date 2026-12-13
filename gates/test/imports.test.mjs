@@ -198,3 +198,107 @@ test('segue o apelido de caminho do tsconfig da API', (t) => {
 
   assert.deepEqual(list, ['G4 api/src/http/apelido.ts'])
 })
+
+const json = (value) => `${JSON.stringify(value)}\n`
+const sorted = (lines) => [...lines].sort()
+
+test('segue o apelido do Vite em cada forma: G8 e G9', (t) => {
+  const inApi = "fileURLToPath(new URL('../api/src/domain', import.meta.url))"
+  const project = createProject({
+    ...TARGETS,
+    'web/vite.config.ts': [
+      "import { fileURLToPath, URL } from 'node:url'",
+      'export default ({ command }: { command: string }) => ({',
+      '  resolve: { alias: [',
+      `    { find: /^#dom\\/(.*)$/, replacement: ${inApi} + '/$1' },`,
+      `    { find: 'dominio', replacement: ${inApi} },`,
+      `    ...(command === 'build' ? [{ find: 'so-no-build', replacement: ${inApi} }] : []),`,
+      "    { find: '@', replacement: '/src' },",
+      '  ] },',
+      '})',
+      '',
+    ].join('\n'),
+    'web/src/regex.ts': "import { X } from '#dom/papel'\nexport const a = X\n",
+    'web/src/prefixo.ts': "import type { X } from 'dominio/papel'\nexport type A = X\n",
+    'web/src/no-build.ts': "export * from 'so-no-build/papel'\n",
+    'web/src/utils/ca.ts': "import { b } from '@/utils/cb'\nexport const a = (): number => b()\n",
+    'web/src/utils/cb.ts': "import { a } from '@/utils/ca'\nexport const b = (): number => a()\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G8', 'G9')
+
+  const reaching = ['web/src/no-build.ts', 'web/src/prefixo.ts', 'web/src/regex.ts', 'web/vite.config.ts']
+  const expected = [...reaching.map((file) => `G8 ${file}`), 'G9 web/src/utils/ca.ts', 'G9 web/src/utils/cb.ts']
+  assert.deepEqual(list, expected, output)
+})
+
+test('segue o apelido do tsconfig do front, com extends e references: G8 e G9', (t) => {
+  const importers = {
+    'web/src/valor.ts': "import { X } from '~/api/src/domain/papel'\nexport const a = X\n",
+    'web/src/tipo.ts': "import type { X } from '~/api/src/domain/papel'\nexport type A = X\n",
+    'web/src/curto.ts': "export type { X } from '@dom/papel'\n",
+    'web/src/dinamico.ts': "export const a = import('@dom/papel')\n",
+    'web/src/jsdoc.js': "/** @type {import('@dom/papel').X} */\nexport let a\n",
+    'web/src/sem-paths.ts': "export * from 'api/src/domain/papel'\n",
+  }
+  const project = createProject({
+    ...TARGETS,
+    'web/tsconfig.json': json({ extends: './base.json', files: [], references: [{ path: './tsconfig.app.json' }] }),
+    'web/base.json': json({ compilerOptions: { paths: { '~/*': ['../*'] } } }),
+    'web/tsconfig.app.json': json({ compilerOptions: { baseUrl: '..', paths: { '@dom/*': ['api/src/domain/*'] } } }),
+    ...importers,
+    'web/src/volta-1.ts': "import 'web/src/volta-2'\n",
+    'web/src/volta-2.ts': "import '~/web/src/volta-1'\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G8', 'G9')
+
+  const expected = [...Object.keys(importers).map((file) => `G8 ${file}`), 'G9 web/src/volta-1.ts', 'G9 web/src/volta-2.ts']
+  assert.deepEqual(list.filter((line) => !line.endsWith('.json')), sorted(expected), output)
+})
+
+test('segue o apelido do Vite da API: G4, G6, G7 e G9', (t) => {
+  const project = createProject({
+    ...TARGETS,
+    'api/vitest.config.mts': [
+      "import { fileURLToPath } from 'node:url'",
+      "const src = fileURLToPath(new URL('./src', import.meta.url))",
+      "export default { resolve: { alias: { '@': src } }, test: { alias: [{ find: 'ia', replacement: 'openai' }] } }",
+      '',
+    ].join('\n'),
+    'api/src/http/usa.ts': "import '@/repositories/dados'\n",
+    'api/src/services/usa.ts': "import '@/http/erro'\n",
+    'api/src/jobs/usa.ts': "import 'ia'\n",
+    'api/src/domain/um.ts': "import '@/domain/dois'\n",
+    'api/src/domain/dois.ts': "export * from '@/domain/um'\n",
+    'api/src/http/indireto.js': "export const a = module.require('@/repositories/dados')\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G4', 'G6', 'G7', 'G9')
+
+  const expected = [
+    'G4 api/src/http/indireto.js',
+    'G4 api/src/http/usa.ts',
+    'G6 api/src/services/usa.ts',
+    'G7 api/src/jobs/usa.ts',
+    'G9 api/src/domain/dois.ts',
+    'G9 api/src/domain/um.ts',
+  ]
+  assert.deepEqual(list, expected, output)
+})
+
+test('não toma por apelido o texto montado em execução nem o caminho que não é arquivo', (t) => {
+  const project = createProject({
+    ...TARGETS,
+    'web/tsconfig.json': json({ compilerOptions: { baseUrl: '..' } }),
+    'web/src/rotas.ts': "export const f = (a: string, b: string) => [`${a}/${b}`, 'api/src', 'api/tickets']\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G8')
+
+  assert.deepEqual(list, [], output)
+})
