@@ -64,12 +64,6 @@ test('ignora variável solta no terminal', () => {
   assert.equal(env.PATH, '/bin')
 })
 
-test('liga front e API da mesma cópia', () => {
-  const config = loadCopyConfig(root)
-  assert.equal(config.web.settings.VITE_API_URL, 'http://localhost:4000')
-  assert.equal(config.api.settings.WEB_ORIGIN, 'http://localhost:5173')
-})
-
 test('informa o banco sem credenciais', () => {
   assert.equal(loadCopyConfig(root).database, 'localhost:5432/balcao')
 })
@@ -148,6 +142,11 @@ test('monta os endereços com as portas da cópia', () => {
   assert.deepEqual([config.api.port, config.web.port, config.db.port], ['4001', '5174', '5433'])
   assert.equal(config.api.settings.PORT, '4001')
   assert.equal(config.api.settings.DATABASE_URL, 'postgresql://usuario:segredo@localhost:5433/balcao')
+})
+
+test('liga front e API da mesma cópia', () => {
+  savePorts({ api: 4001, web: 5174, db: 5433 })
+  const config = loadCopyConfig(root)
   assert.equal(config.web.settings.VITE_API_URL, 'http://localhost:4001')
   assert.equal(config.api.settings.WEB_ORIGIN, 'http://localhost:5174')
 })

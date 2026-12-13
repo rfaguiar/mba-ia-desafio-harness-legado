@@ -99,7 +99,8 @@ test('apaga tudo da cópia com --wipe quando tudo encerra', () => {
   assert.match(fs.readFileSync(dockerLog, 'utf8'), / down --volumes\n$/)
 })
 
-test('encerra tudo, com e sem --wipe, mesmo com DATABASE_URL inválida', () => {
+test('encerra sem ports.json e com .env inválido, com e sem --wipe', () => {
+  assert.equal(fs.existsSync(path.join(copy.stateDir, 'ports.json')), false)
   fs.writeFileSync(path.join(copy.root, 'api/.env'), 'DATABASE_URL=invalida\n')
   const { status, stderr } = down()
   assert.equal(status, 0, stderr)
