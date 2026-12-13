@@ -24,11 +24,11 @@
         "F01"
       ],
       "status": "done",
-      "cycles": 1,
+      "cycles": 2,
       "failure_reason": null,
       "report_path": "docs/F02-copias-isoladas-ao-mesmo-tempo/eval-report-2026-12-13T08-56-04Z.md",
       "started_at": "2026-12-13T03:26:12Z",
-      "updated_at": "2026-12-13T09:09:22Z",
+      "updated_at": "2026-12-13T09:17:11Z",
       "completed_at": "2026-12-13T09:09:22Z"
     },
     "F03": {

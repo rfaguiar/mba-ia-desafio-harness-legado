@@ -19,6 +19,8 @@
 | 0 | `code-review` | Standards: 1 violação menor de processo e 7 cheiros (1 importante). Spec: 4 menores. Nenhum bloqueante | Ver "Revisão do diff" |
 | 1 | `fix-runner` | Quatro achados corrigidos; `npm test` 76/76, API 35/35 | `23a3e33` a `ec8cea4` |
 | 1 | `evaluator` | `clean`: 24 de 24 itens, 11 de 11 critérios; `npm test` 76/76, API 35/35; caixa-preta do base 51/51 em cada cópia | `eval-report-2026-12-13T08-56-04Z.md`, sobre `fe95425` |
+| 2 | Copilot, 1ª revisão (PR #4, sobre `8ff9ae9`) | 2 comentários, os 2 procedem | Ver "Revisão do Copilot" |
+| 2 | `fix-runner` | Comentários corrigidos; `npm test` 77/77, API 35/35 | `12551b3` e `e01e4f9` |
 
 ### Desvios e premissas (implementação)
 
@@ -46,6 +48,13 @@
 
 - Um programa que não seja Postgres e tome a porta do banco bem no meio da subida agora a faz parar (P1001), em vez de levar a outra porta. Nenhum banco é alterado. Outro Postgres continua levando a outra porta.
 
+### Revisão do Copilot
+
+| Revisão | Comentário | Decisão |
+|---|---|---|
+| 1ª | `readPorts` aceitava porta fora de 1–65535 e a subida quebrava com `ERR_SOCKET_BAD_PORT` | Corrigido em `12551b3` |
+| 1ª | A busca podia escolher a 4045, que o `fetch` e os navegadores recusam | Corrigido em `e01e4f9`. A porta não é escolhida nem reaproveitada |
+
 ### Interrupção
 
 A segunda avaliação parou no limite de uso da sessão e foi retomada no mesmo agente. Antes da interrupção ele só tinha lido arquivos.
@@ -63,3 +72,4 @@ A segunda avaliação parou no limite de uso da sessão e foi retomada no mesmo 
 | 7 | Ciclo 1 | Uma espera por `pg_isready` encadeada com `&&` devolveu erro e a subida não rodou; percebido pelo log ausente e repetido | Nenhuma | - |
 | 8 | Ciclo 1 | O `npm install` que o `CLAUDE.md` manda rodar reescreveu os dois lockfiles; restaurados antes do commit | Nenhuma aqui. Candidato para a F07: trocar a regra por `npm ci` ou deixar a instalação para a subida | - |
 | 9 | Avaliação do ciclo 1 | O avaliador esperou por um texto que já existia na tela anterior e seguiu antes da navegação; percebido no retrato da página e refeito | Nenhuma | - |
+| 10 | Ciclo 0, achado na revisão do Copilot | A implementação viu que a 4045 é bloqueada e só registrou como não verificado, sem tratar. Também aceitava porta fora do intervalo no `ports.json` | Testes em `scripts/lib/ports.test.mjs` | `12551b3`, `e01e4f9` |
