@@ -32,17 +32,32 @@ test('acusa teste que falha, não carrega, é pulado ou não roda', (t) => {
   assert.deepEqual(list, Object.keys(planted).map((file) => `G3 ${file}`).sort())
 })
 
-test('acusa erro fora dos testes', (t) => {
-  const project = createProject({
-    'api/src/solta.test.ts': source("it('passa', () => { Promise.reject(new Error('rejeição solta')) })"),
-  })
+test('acusa o erro fora dos testes no arquivo que o causou', (t) => {
+  const planted = {
+    'api/src/solta.test.ts': source("it('passa', () => { void Promise.reject(new Error('rejeição solta')); expect(1).toBe(1) })"),
+    'api/src/depois.test.ts': source("it('passa', async () => { setTimeout(() => { throw new Error('estouro tardio') }); await new Promise((r) => setTimeout(r, 20)) })"),
+  }
+  const project = createProject({ ...planted, 'api/src/falha.test.ts': source("it('falha', () => expect(1).toBe(2))") })
   t.after(project.remove)
 
   const { code, list, output } = project.gates('G3')
 
-  assert.equal(code, 1)
-  assert.deepEqual(list, ['G3 api/vitest.config.mts'])
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, ['G3 api/src/depois.test.ts', 'G3 api/src/falha.test.ts', 'G3 api/src/solta.test.ts'])
   assert.match(output, /rejeição solta/)
+  assert.match(output, /estouro tardio/)
+})
+
+test('acusa o erro fora dos testes que a configuração manda ignorar', (t) => {
+  const project = createProject({
+    'api/src/solta.test.ts': source("it('passa', () => { void Promise.reject(new Error('rejeição solta')) })"),
+  })
+  t.after(project.remove)
+  project.write('api/vitest.config.mts', 'export default { test: { dangerouslyIgnoreUnhandledErrors: true } }\n')
+
+  const { list } = project.gates('G3')
+
+  assert.deepEqual(list, ['G3 api/src/solta.test.ts'])
 })
 
 test('não deixa arquivo no repositório', (t) => {

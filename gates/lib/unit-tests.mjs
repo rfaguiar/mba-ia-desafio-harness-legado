@@ -1,10 +1,12 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { listSources } from './sources.mjs'
 import { guard, requireExplained, runTool } from './tool.mjs'
 
 const CONFIG = 'api/vitest.config.mts'
+const ERRORS_REPORTER = fileURLToPath(new URL('unhandled-errors.mjs', import.meta.url))
 
 /** A G3 pede que os testes rodem e passem, então cada arquivo do padrão precisa aparecer e passar no relatório. */
 export function check({ root }) {
@@ -15,9 +17,12 @@ export function check({ root }) {
     try {
       const reportFile = path.join(temporary, 'report.json')
       const vitest = path.join(api, 'node_modules/vitest/vitest.mjs')
-      // O reporter padrão é o que mostra os erros de fora dos testes.
-      const args = [vitest, 'run', '--reporter=default', '--reporter=json', `--outputFile.json=${reportFile}`]
-      const result = await runTool(process.execPath, args, { cwd: api })
+      const errorsFile = path.join(temporary, 'errors.json')
+      // O reporter padrão é o que mostra os erros de fora dos testes, e o dos gates diz de que arquivo eles vêm.
+      const reporters = ['default', 'json', ERRORS_REPORTER].map((reporter) => `--reporter=${reporter}`)
+      const args = [vitest, 'run', ...reporters, `--outputFile.json=${reportFile}`]
+      const env = { ...process.env, BALCAO_G3_ERRORS: errorsFile }
+      const result = await runTool(process.execPath, args, { cwd: api, env })
 
       const ran = readReport(root, reportFile)
       // Os arquivos do padrão fixo `api/src/**\/*.test.ts`, sem depender da configuração do Vitest.
@@ -26,9 +31,10 @@ export function check({ root }) {
         const problem = problemOf(ran.get(file))
         return problem ? [{ file, problem }] : []
       })
-      const violations = failed.map(({ file }) => ({ rule: 'G3', file }))
+      const problems = [...failed, ...unhandled(root, errorsFile)]
+      const violations = problems.map(({ file }) => ({ rule: 'G3', file }))
       requireExplained(result, violations)
-      return { violations, details: failed.map(({ file, problem }) => `${file}: ${problem}`).join('\n') }
+      return { violations, details: problems.map(({ file, problem }) => `${file}: ${problem}`).join('\n') }
     } finally {
       fs.rmSync(temporary, { recursive: true, force: true })
     }
@@ -40,6 +46,15 @@ function readReport(root, reportFile) {
   if (!fs.existsSync(reportFile)) return new Map()
   const { testResults } = JSON.parse(fs.readFileSync(reportFile, 'utf8'))
   return new Map(testResults.map((result) => [path.relative(root, result.name), result]))
+}
+
+/** Cada erro de fora dos testes vale mesmo com outras falhas. Sem arquivo conhecido, aponta a configuração. */
+function unhandled(root, errorsFile) {
+  if (!fs.existsSync(errorsFile)) return []
+  return JSON.parse(fs.readFileSync(errorsFile, 'utf8')).map(({ file, message }) => ({
+    file: file ? path.relative(root, file) : CONFIG,
+    problem: `erro fora dos testes: ${message}`,
+  }))
 }
 
 function problemOf(result) {
