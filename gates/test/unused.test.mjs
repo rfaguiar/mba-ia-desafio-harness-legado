@@ -332,6 +332,16 @@ test('acusa export sem uso nos arquivos que os plugins da ferramenta registram c
 test('aceita o export que a ferramenta consome por convenção', (t) => {
   const { code, list, output } = listOf(t, {
     ...packages(),
+    'api/package.json': json({
+      name: 'api',
+      private: true,
+      scripts: { test: 'vitest run', 'test:integration': 'vitest run --config vitest.integration.config.mts' },
+      devDependencies: { vitest: '*', prettier: '*' },
+    }),
+    'api/.prettierrc.mjs': "import 'prettier'\nexport default {}\n",
+    'api/src/barril.ts': "export * from './fonte'\n",
+    'api/src/__mocks__/barril.ts': 'export const ler = () => 3\n',
+    'api/src/barril.test.ts': "import { it } from 'vitest'\nimport { ler } from './barril'\nit('usa', () => ler)\n",
     'api/vitest.config.mts':
       "export default { test: { include: ['src/**/*.test.ts'], globalSetup: './src/preparo-global.ts' } }\n",
     'web/vite.config.ts': "import react from '@vitejs/plugin-react'\nexport default { plugins: [react()] }\n",

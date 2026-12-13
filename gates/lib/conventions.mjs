@@ -7,17 +7,21 @@ import { parseSource } from './parse.mjs'
 import { listSources } from './sources.mjs'
 
 // Só na raiz da parte, onde a ferramenta procura a própria configuração.
-const TOOL_CONFIG = /^[^/]+\.(config|workspace|projects)\.[cm]?[jt]s$/
+const TOOL_CONFIG = /^([^/]+\.(config|workspace|projects)|\.[\w-]+rc)\.[cm]?[jt]s$/
 // O que a ferramenta chama num arquivo que a configuração cita pelo caminho, como o `globalSetup`.
 const CALLED_BY_PATH = ['default', 'setup', 'teardown']
 const MOCKS = /(^|\/)__mocks__\//
 
 const parse = (root, file) => parseSource(fs.readFileSync(path.join(root, file), 'utf8'), file)
 
+// Com `export * from`, os nomes estão em outro módulo, e qualquer um vale.
+const ANY_NAME = '*'
+
 /** Os nomes que o módulo exporta, incluídos os de tipo. */
 function exportedNames(root, file) {
   const statements = parse(root, file)?.ast.body ?? []
   return statements.flatMap((node) => {
+    if (node.type === 'ExportAllDeclaration') return [node.exported?.name ?? ANY_NAME]
     if (node.type === 'ExportDefaultDeclaration') return ['default']
     if (node.type !== 'ExportNamedDeclaration') return []
     const { declaration, specifiers } = node
@@ -66,7 +70,10 @@ function mocked(root, part, file) {
   const [folder, rest] = file.split(/__mocks__\/(.*)/)
   const name = rest.replace(/\.[cm]?[jt]sx?$/, '')
   const sibling = findFile(root, `${folder}${name}`)
-  if (sibling) return (exported) => exportedNames(root, sibling).includes(exported)
+  if (sibling) {
+    const names = exportedNames(root, sibling)
+    return (exported) => names.includes(exported) || names.includes(ANY_NAME)
+  }
   const installed = fs.existsSync(path.join(root, part, 'node_modules', name, 'package.json'))
   return () => installed
 }
