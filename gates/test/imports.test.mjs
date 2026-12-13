@@ -302,3 +302,26 @@ test('não toma por apelido o texto montado em execução nem o caminho que não
 
   assert.deepEqual(list, [], output)
 })
+
+test('acusa o módulo da camada proibida que o Vitest carrega de verdade', (t) => {
+  const load = (call, path) => `import { vi } from 'vitest'\nexport const a = vi.${call}('${path}')\n`
+  const project = createProject({
+    ...TARGETS,
+    'api/src/http/real.test.ts': load('importActual', '../repositories/dados'),
+    'api/src/http/automatico.test.ts': load('importMock', '@prisma/client'),
+    'api/src/services/real.test.ts': load('importActual', '../http/erro'),
+    'api/src/services/ia.test.ts': load('importActual', 'openai'),
+    'api/src/http/trocado.test.ts': "import { vi } from 'vitest'\nvi.mock('../repositories/dados', () => ({}))\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G4', 'G6', 'G7')
+
+  const expected = [
+    'G4 api/src/http/automatico.test.ts',
+    'G4 api/src/http/real.test.ts',
+    'G6 api/src/services/real.test.ts',
+    'G7 api/src/services/ia.test.ts',
+  ]
+  assert.deepEqual(list, expected, output)
+})

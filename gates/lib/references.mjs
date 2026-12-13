@@ -32,7 +32,22 @@ function loaded(root, aliases, from, literal) {
   return [direct, ...aliased].filter(Boolean)
 }
 
-/** O que as regras não veem como import: módulo declarado, tipo global e uso do `require` por outra via. */
+// Chamadas do Vitest que carregam o módulo real, sem passar por um import.
+const VITEST_LOADS = ['importActual', 'importMock']
+
+/** O texto fixo que a chamada manda o Vitest carregar, ou undefined. */
+function loadedByVitest({ type, callee, arguments: args }) {
+  if (type !== 'CallExpression' || callee.object?.name !== 'vi' || !VITEST_LOADS.includes(callee.property.name)) return
+  const [first] = args
+  const fixed = first?.type === 'TemplateLiteral' && first.expressions.length === 0
+  const written = fixed ? first.quasis[0].value.cooked : first?.value
+  return typeof written === 'string' ? written : undefined
+}
+
+/**
+ * O que as regras não veem como import: módulo declarado ou carregado pelo Vitest, tipo global e uso do `require`
+ * por outra via.
+ */
 function inspect(parsed) {
   const found = { indirect: false, declared: [], express: false }
   const references = new Set(requireReferences(parsed.scopeManager.globalScope))
@@ -40,6 +55,8 @@ function inspect(parsed) {
     if (references.has(node)) found.indirect ||= isIndirectReference(node, parent)
     if (isLoaderMember(node) || (node.type === 'Identifier' && node.name === 'createRequire')) found.indirect = true
     if (node.type === 'TSModuleDeclaration' && node.id.type === 'Literal') found.declared.push(node.id.value)
+    const loaded = loadedByVitest(node)
+    if (loaded) found.declared.push(loaded)
     if (node.type === 'TSQualifiedName' && node.left.name === 'Express') found.express = true
   })
   return found
