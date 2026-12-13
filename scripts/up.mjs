@@ -6,7 +6,7 @@ import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { stopProcess } from './lib/processes.mjs'
 import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
 
-const MIN_NODE = [22, 12]
+const MIN_NODE = [22, 13]
 
 function step(message) {
   console.log(`\n> ${message}`)
@@ -41,7 +41,7 @@ async function prepareDatabase(config) {
 
 /** Reinstalar apaga node_modules, então quem roda a partir dele para antes e volta com os demais. */
 async function prepareAllDependencies(config, services) {
-  for (const part of [config.api, config.web]) {
+  for (const part of [config.api, config.web, config.gates]) {
     const { install, generate } = pendingWork(part.dir)
     if (!install && !generate) continue
     for (const service of services) {

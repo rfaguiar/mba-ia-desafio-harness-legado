@@ -1,0 +1,10 @@
+{
+  "extends": "../../web/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../web/node_modules/@types", "../../web/node_modules"],
+    "allowJs": true,
+    "checkJs": true,
+    "skipLibCheck": false
+  },
+  "include": ["../../web/src/**/*"]
+}

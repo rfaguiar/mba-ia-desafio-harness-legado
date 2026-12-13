@@ -106,3 +106,7 @@ test('recusa DATABASE_URL inválida sem mostrar o valor', () => {
     )
   }
 })
+
+test('lista as ferramentas dos gates como parte com dependências', () => {
+  assert.equal(loadCopyConfig(root).gates.dir, path.join(root, 'gates'))
+})

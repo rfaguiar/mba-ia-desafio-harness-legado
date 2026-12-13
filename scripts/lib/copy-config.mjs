@@ -35,6 +35,7 @@ export function loadCopyConfig(root = COPY_ROOT) {
       url: `http://localhost:${WEB_PORT}`,
       settings: { VITE_API_URL: apiUrl },
     },
+    gates: { dir: path.join(root, 'gates'), settings: {} },
   }
 }
 

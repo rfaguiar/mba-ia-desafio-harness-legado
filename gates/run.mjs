@@ -1,0 +1,64 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { formatList } from './lib/report.mjs'
+import { RULES } from './lib/rules.mjs'
+import { guard } from './lib/tool.mjs'
+import { check as types } from './lib/types.mjs'
+
+const ROOT = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)))
+const TOOLS = { types }
+const PARTS = ['gates', 'api', 'web']
+
+function requestedRules(args) {
+  const valid = RULES.map((rule) => rule.id)
+  const unknown = args.filter((id) => !valid.includes(id))
+  if (unknown.length > 0) {
+    throw new Error(`Regra desconhecida: ${unknown.join(', ')}. Regras válidas: ${valid.join(', ')}.`)
+  }
+  return args.length > 0 ? RULES.filter((rule) => args.includes(rule.id)) : RULES
+}
+
+function assertInstalled() {
+  const missing = PARTS.map((part) => `${part}/node_modules`).filter((dir) => !fs.existsSync(path.join(ROOT, dir)))
+  if (missing.length > 0) {
+    throw new Error(`Faltam dependências instaladas: ${missing.join(', ')}. Rode \`npm run up\` e tente de novo.`)
+  }
+}
+
+/** Roda ao mesmo tempo as ferramentas das regras pedidas, e nenhuma falha interrompe as outras. */
+async function runTools(rules) {
+  const names = [...new Set(rules.map((rule) => rule.tool))]
+  return Promise.all(
+    names.map((name) => {
+      const ids = rules.filter((rule) => rule.tool === name).map((rule) => rule.id)
+      return guard(ids, `gates/lib/${name}.mjs`, () => TOOLS[name]({ root: ROOT }))
+    }),
+  )
+}
+
+async function main(args) {
+  const rules = requestedRules(args)
+  assertInstalled()
+
+  const results = await runTools(rules)
+  for (const { details } of results) {
+    if (details) console.log(details)
+  }
+
+  const ids = new Set(rules.map((rule) => rule.id))
+  const violations = results.flatMap((result) => result.violations).filter(({ rule }) => ids.has(rule))
+  if (violations.length === 0) {
+    console.log(`\nNenhuma violação nas regras verificadas: ${[...ids].join(', ')}.`)
+    return
+  }
+  console.log(`\nViolações:\n${formatList(violations).join('\n')}`)
+  process.exitCode = 1
+}
+
+try {
+  await main(process.argv.slice(2))
+} catch (err) {
+  console.error(err.message)
+  process.exitCode = 1
+}

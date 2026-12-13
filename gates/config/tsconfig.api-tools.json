@@ -1,0 +1,12 @@
+{
+  "extends": "../../api/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../api/node_modules/@types"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler"
+  },
+  "include": ["../../api/vitest.config.mts", "../../api/vitest.integration.config.mts"]
+}
