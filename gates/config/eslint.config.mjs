@@ -4,6 +4,8 @@ import ts from 'typescript'
 import tseslint from 'typescript-eslint'
 import { listSources } from '../lib/sources.mjs'
 import noEnvOutsideConfig from './no-env-outside-config.mjs'
+import noIndirectRequire from './no-indirect-require.mjs'
+import noJsdocAny from './no-jsdoc-any.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
 
@@ -34,12 +36,19 @@ function sourceOf(part) {
   return {
     files: [`${part}/src/**`],
     languageOptions: { parserOptions: { programs: [programOf(part)] } },
-    rules: { 'no-restricted-syntax': ['error', ...computedPaths] },
+    rules: { 'no-restricted-syntax': ['error', ...computedPaths], 'gates/no-indirect-require': 'error' },
   }
+}
+
+const ownRules = {
+  'no-env-outside-config': noEnvOutsideConfig,
+  'no-indirect-require': noIndirectRequire,
+  'no-jsdoc-any': noJsdocAny,
 }
 
 export default [
   { ignores: ['api/dist/**', 'web/dist/**'] },
+  { plugins: { gates: { rules: ownRules } } },
   { files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -55,13 +64,12 @@ export default [
     },
   },
   // Nome não declarado em JavaScript já é erro da checagem de tipos.
-  { files: ['**/*.{js,jsx,mjs,cjs}'], rules: { 'no-undef': 'off' } },
+  { files: ['**/*.{js,jsx,mjs,cjs}'], rules: { 'no-undef': 'off', 'gates/no-jsdoc-any': 'error' } },
   sourceOf('api'),
   sourceOf('web'),
   {
     files: ['api/src/**', 'web/src/**'],
     ignores: ['api/src/config/**', 'web/src/config/**'],
-    plugins: { gates: { rules: { 'no-env-outside-config': noEnvOutsideConfig } } },
     rules: { 'gates/no-env-outside-config': 'error' },
   },
 ]

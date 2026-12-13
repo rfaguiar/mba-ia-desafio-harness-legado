@@ -124,3 +124,74 @@ test('lê o ambiente também nos arquivos que o include do compilador deixa de f
 
   assert.deepEqual(list, Object.keys(planted).map((file) => `G5 ${file}`).sort())
 })
+
+test('acusa o ambiente obtido por qualquer via que alcance process ou import.meta', (t) => {
+  assertEachIsReported(t, 'G5', {
+    'api/src/exige.ts': "export const a = require('process').env\n",
+    'api/src/exige-desestrutura.ts': "const { env } = require('node:process')\nexport const a = env\n",
+    'api/src/exige-apelido.js': "const p = require('process')\nexport const a = p.env\n",
+    'api/src/exige-modulo.ts': "export const a = module.require('process').env\n",
+    'api/src/importa-dinamico.ts': "export const f = async () => (await import('node:process')).env\n",
+    'api/src/importa-entao.ts': "export const f = () => import('process').then((m) => m.env)\n",
+    'api/src/resto.ts': 'const { ...tudo } = process\nexport const a = tudo.env\n',
+    'api/src/refletido.ts': "export const a = Reflect.get(process, 'env')\n",
+    'api/src/refletido-global.ts': "export const a = Reflect.get(globalThis, 'process')\n",
+    'api/src/refletido-tipo.ts': "export const f = (p: NodeJS.Process) => Reflect.get(p, 'env')\n",
+    'api/src/entradas.ts': "export const a = Object.entries(process).find(([k]) => k === 'env')\n",
+    'api/src/espalhado.ts': 'export const a = { ...process }\n',
+    'api/src/chave-dinamica.ts': 'export const f = (k: string) => (process as unknown as Record<string, unknown>)[k]\n',
+    'api/src/modulo-refletido.ts': "import p from 'node:process'\nexport const a = Reflect.get(p, 'env')\n",
+    'api/src/modulo-valores.ts': "import * as p from 'process'\nexport const a = Object.values(p)\n",
+    'api/src/reexporta-padrao.ts': "export { default as p } from 'node:process'\n",
+    'api/src/exporta.ts': 'export default process\n',
+    'web/src/refletido.ts': "export const a = Reflect.get(import.meta, 'env')\n",
+    'web/src/resto.ts': 'const { ...tudo } = import.meta\nexport const a = tudo\n',
+    'web/src/valores.ts': 'export const a = Object.values(import.meta)\n',
+  })
+})
+
+test('aceita o uso de process e import.meta que não entrega o ambiente', (t) => {
+  const project = createProject({
+    ...CLEAN,
+    'api/src/uso.ts': [
+      "import { cwd } from 'node:process'",
+      "process.on('SIGINT', () => process.exit(0))",
+      "if (typeof process !== 'undefined') process.stdout.write(process.cwd() + cwd())",
+      'const { argv, pid } = process',
+      'export const a = [argv, pid, process && process.pid]',
+      "export const f = async () => (await import('node:process')).cwd()",
+      "export const g = () => require('node:process').cwd()",
+      '',
+    ].join('\n'),
+    'web/src/uso.ts': "export const a = new URL('./x.svg', import.meta.url)\nif (import.meta.hot) import.meta.hot.accept()\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G5')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('proíbe o require usado por outra via', (t) => {
+  assertEachIsReported(t, 'G2', {
+    'api/src/modulo.js': "export const a = module.require('./x')\n",
+    'api/src/apelido.js': 'export const pedir = require\n',
+    'api/src/call.js': "export const a = require.call(null, './x')\n",
+    'api/src/aplica.js': "export const a = require.apply(null, ['./x'])\n",
+    'api/src/liga.js': "export const a = require.bind(null)\n",
+    'api/src/argumento.js': "export const f = (g) => g(require)\n",
+    'api/src/principal.js': "export const a = require.main.require('./x')\n",
+    'web/src/sequencia.js': "export const a = (0, require)('./x')\n",
+  })
+})
+
+test('acusa any escrito em JSDoc no JavaScript', (t) => {
+  assertEachIsReported(t, 'G2', {
+    'api/src/tipo.js': '/** @type {any} */\nexport let a\n',
+    'api/src/parametro.js': '/** @param {Array<any>} a */\nexport const f = (a) => a\n',
+    'web/src/asterisco.js': '/** @returns {*} */\nexport const f = () => 1\n',
+    'web/src/definicao.jsx': '/** @typedef {{ a: any }} Coisa */\nexport const a = 1\n',
+    'api/solto.mjs': "/** @type {?} */\nexport const a = 1\n",
+  })
+})
