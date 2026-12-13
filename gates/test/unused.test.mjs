@@ -375,3 +375,29 @@ test('aceita o snapshot de um teste que o usa e acusa o órfão', (t) => {
   const orphans = ['apagado', 'sem-matcher'].map((name) => `G10 api/src/__snapshots__/${name}.test.ts.snap`)
   assert.deepEqual(list, orphans, output)
 })
+
+test('aceita o arquivo de nome montado em execução numa pasta citada, e acusa o que fica fora do padrão', (t) => {
+  const { list, output } = listOf(t, {
+    'api/src/fixtures.test.ts': testWith(
+      "import fs from 'node:fs'\nit('a', () => expect(fs.readdirSync(`${__dirname}/__fixtures__`)).toBeDefined())",
+    ),
+    'api/src/main.ts': [
+      "import path from 'node:path'",
+      'const email = (nome: string) => [',
+      "  path.join(__dirname, 'templates', `${nome}.html`),",
+      '  `${__dirname}/textos/${nome}.txt`,',
+      '  path.join(__dirname, `assinaturas/${nome}.html`),',
+      ']',
+      "email('a')",
+      '',
+    ].join('\n'),
+    'api/src/templates/aviso.html': '<p/>\n',
+    'api/src/textos/aviso.txt': 'x\n',
+    'api/src/assinaturas/aviso.html': '<p/>\n',
+    'api/src/__fixtures__/um.json': '{}\n',
+    'api/src/templates/resto.txt': 'x\n',
+    'api/src/outra/resto.html': '<p/>\n',
+  })
+
+  assert.deepEqual(list, ['G10 api/src/outra/resto.html', 'G10 api/src/templates/resto.txt'], output)
+})

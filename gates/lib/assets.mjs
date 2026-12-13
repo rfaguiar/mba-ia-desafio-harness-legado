@@ -39,6 +39,45 @@ function references(aliases, part, from, literal, file) {
   return resolved.some((candidate) => matches(candidate, file))
 }
 
+// Só o código monta nome em execução.
+const LISTS_FOLDER = /\breaddir(Sync)?\b/
+const OWN_FOLDER = /\b__dirname\b|\bimport\.meta\b/
+
+// Uma interpolação no começo, como `${__dirname}/...`, vale a pasta de quem escreve.
+const fromOwnFolder = (literal) => literal.replace(/^\*\//, './')
+
+/** A pasta é a que o texto aponta a partir de quem o escreveu, ou a que termina com ele. */
+function namesFolder(from, literal, folder) {
+  if (literal.includes('*') || literal === '') return false
+  if (path.posix.join(path.posix.dirname(from), literal) === folder) return true
+  return !literal.startsWith('.') && `/${folder}`.endsWith(`/${literal.replace(/\/$/, '')}`)
+}
+
+/**
+ * O nome do arquivo é montado em execução: o código cita a pasta, inteira ou dentro do próprio padrão, e usa um nome
+ * com interpolação, como `${nome}.html`, ou lista a pasta.
+ */
+function readsFromFolder({ from, literals, listsFolder, ownFolder }, file) {
+  if (!SOURCE.test(from)) return false
+  const folder = path.posix.dirname(file)
+  const cited = literals.some((literal) => namesFolder(from, fromOwnFolder(literal), folder))
+  if (listsFolder && cited) return true
+  return literals.some((literal) => {
+    const written = fromOwnFolder(literal)
+    const name = path.posix.basename(written)
+    if (!/\*.*\.\w+$/.test(name) || !globToRegExp(name).test(path.posix.basename(file))) return false
+    const own = written.includes('/') ? path.posix.dirname(written) : null
+    if (own && own !== '.') return !own.includes('*') && namesFolder(from, own, folder)
+    return cited || (ownFolder && folder === path.posix.dirname(from))
+  })
+}
+
+/** O que um arquivo da parte diz sobre outros: os textos e, no código, como ele lê pastas. */
+function referrerOf(root, from) {
+  const code = SOURCE.test(from) ? fs.readFileSync(path.join(root, from), 'utf8') : ''
+  return { from, literals: readLiterals(root, from), listsFolder: LISTS_FOLDER.test(code), ownFolder: OWN_FOLDER.test(code) }
+}
+
 /** Arquivo de src/ que não é código nem folha de estilo, e que nenhum arquivo da parte cita. */
 export function checkAssets(root, part) {
   return guard(['G10'], `${part}/src`, async () => {
@@ -46,9 +85,11 @@ export function checkAssets(root, part) {
     if (assets.length === 0) return { violations: [], details: '' }
     const referrers = listFiles(root, part)
       .filter((file) => REFERRER(file) && !file.startsWith(`${part}/dist/`))
-      .map((from) => ({ from, literals: readLiterals(root, from) }))
+      .map((from) => referrerOf(root, from))
     const aliases = await loadAliases(root)
-    const cites = (file, { from, literals }) => literals.some((literal) => references(aliases, part, from, literal, file))
+    const cites = (file, referrer) =>
+      referrer.literals.some((literal) => references(aliases, part, referrer.from, literal, file)) ||
+      readsFromFolder(referrer, file)
     const used = (file) => isSnapshotInUse(root, file) || referrers.some((referrer) => cites(file, referrer))
     const unused = assets.filter((file) => !used(file))
     return {
