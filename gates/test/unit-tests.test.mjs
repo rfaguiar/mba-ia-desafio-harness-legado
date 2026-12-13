@@ -76,3 +76,26 @@ test('não deixa arquivo no repositório', (t) => {
   assert.deepEqual(list, [])
   assert.deepEqual(files(), before)
 })
+
+test('não grava snapshot, nem deixa o snapshot que falta passar', (t) => {
+  const inline = source("it('inline', () => expect('abc').toMatchInlineSnapshot())")
+  const planted = {
+    'api/src/arquivo.test.ts': source("it('a', () => expect('abc').toMatchSnapshot())"),
+    'api/src/em-linha.test.ts': inline,
+    'api/src/a-parte.test.ts': source("it('a', async () => { await expect('abc').toMatchFileSnapshot('./saida.txt') })"),
+    'api/src/gravado.test.ts': source("it('a', () => expect('abc').toMatchSnapshot())"),
+    'api/src/__snapshots__/gravado.test.ts.snap': '// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html\n\nexports[`a 1`] = `"abc"`;\n',
+  }
+  const project = createProject(planted)
+  t.after(project.remove)
+  const files = () =>
+    fs.readdirSync(project.root, { recursive: true }).filter((file) => !file.includes('node_modules')).sort()
+  const before = files()
+
+  const { list, output } = project.gates('G3')
+
+  const failed = ['a-parte', 'arquivo', 'em-linha'].map((name) => `G3 api/src/${name}.test.ts`)
+  assert.deepEqual(list, failed, output)
+  assert.deepEqual(files(), before)
+  assert.equal(fs.readFileSync(path.join(project.root, 'api/src/em-linha.test.ts'), 'utf8'), inline)
+})

@@ -358,3 +358,20 @@ test('acusa o que sobra num __mocks__', (t) => {
 
   assert.deepEqual(list, ['G10 api/src/__mocks__/fonte.ts', 'G10 api/src/__mocks__/morto.ts'], output)
 })
+
+const testWith = (body) => `import { expect, it } from 'vitest'\n${body}\n`
+
+test('aceita o snapshot de um teste que o usa e acusa o órfão', (t) => {
+  const { list, output } = listOf(t, {
+    'api/src/a.test.ts': testWith("it('a', () => expect(1).toMatchSnapshot())"),
+    'api/src/__snapshots__/a.test.ts.snap': '\n',
+    'api/src/b.test.ts': testWith("it('b', () => expect(() => { throw 1 }).toThrowErrorMatchingSnapshot())"),
+    'api/src/__snapshots__/b.test.ts.snap': '\n',
+    'api/src/sem-matcher.test.ts': testWith("it('c', () => expect(1).toBe(1)) // toMatchSnapshot"),
+    'api/src/__snapshots__/sem-matcher.test.ts.snap': '\n',
+    'api/src/__snapshots__/apagado.test.ts.snap': '\n',
+  })
+
+  const orphans = ['apagado', 'sem-matcher'].map((name) => `G10 api/src/__snapshots__/${name}.test.ts.snap`)
+  assert.deepEqual(list, orphans, output)
+})

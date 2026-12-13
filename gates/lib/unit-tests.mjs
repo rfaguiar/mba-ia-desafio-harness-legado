@@ -20,7 +20,10 @@ export function check({ root }) {
       const errorsFile = path.join(temporary, 'errors.json')
       // O reporter padrão é o que mostra os erros de fora dos testes, e o dos gates diz de que arquivo eles vêm.
       const reporters = ['default', 'json', ERRORS_REPORTER].map((reporter) => `--reporter=${reporter}`)
-      const args = [vitest, 'run', ...reporters, `--outputFile.json=${reportFile}`]
+      // O comando não altera o repositório: sem `--update=none`, o snapshot que falta é gravado, até dentro do teste,
+      // e passa sem comparar nada.
+      const readOnly = ['--update=none', '--coverage.enabled=false', `--attachmentsDir=${path.join(temporary, 'anexos')}`]
+      const args = [vitest, 'run', ...readOnly, ...reporters, `--outputFile.json=${reportFile}`]
       const env = { ...process.env, BALCAO_G3_ERRORS: errorsFile }
       const result = await runTool(process.execPath, args, { cwd: api, env })
 
