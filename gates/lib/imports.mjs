@@ -1,9 +1,15 @@
-import { guard, requireExplained, runGateTool } from './tool.mjs'
+import { checkReferences } from './references.mjs'
+import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 
 const CONFIG = 'gates/config/dependency-cruiser.cjs'
 const RULES = ['G4', 'G6', 'G7', 'G8', 'G9']
 
-export function check({ root }) {
+export async function check({ root }) {
+  const references = guard(['G4', 'G6', 'G7', 'G8'], 'gates/lib/references.mjs', async () => checkReferences(root))
+  return mergeResults(await Promise.all([cruise(root), references]))
+}
+
+function cruise(root) {
   return guard(RULES, CONFIG, async () => {
     const args = ['--config', CONFIG, '--output-type', 'json', 'api', 'web']
     const result = await runGateTool('dependency-cruiser/bin/dependency-cruiser.mjs', args, { cwd: root })

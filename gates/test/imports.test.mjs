@@ -19,6 +19,7 @@ const FORMS = {
 }
 
 const TARGETS = {
+  'api/src/estilo-api.css': '.api {}\n',
   'api/src/repositories/dados.ts': 'export class X {}\n',
   'api/src/http/erro.ts': 'export class X {}\n',
   'api/src/domain/papel.ts': 'export class X {}\n',
@@ -115,4 +116,85 @@ test('cita todos os arquivos do ciclo', (t) => {
 
   assert.equal(code, 1, output)
   assert.deepEqual(list, Object.keys(cycle).map((file) => `G9 ${file}`).sort())
+})
+
+test('acusa o módulo carregado por require indireto: G4, G6 e G7', (t) => {
+  const forms = {
+    modulo: (path) => `export const a = module.require('${path}')\n`,
+    apelido: (path) => `const pedir = require\nexport const a = pedir('${path}')\n`,
+    call: (path) => `export const a = require.call(null, '${path}')\n`,
+    apply: (path) => `export const a = require.apply(null, ['${path}'])\n`,
+    bind: (path) => `export const a = require.bind(null)('${path}')\n`,
+    repassado: (path) => `const usar = (g) => g('${path}')\nexport const a = usar(require)\n`,
+    criado: (path) => `import { createRequire } from 'node:module'\nexport const a = createRequire(__filename)('${path}')\n`,
+  }
+  const plant = (folder, path) =>
+    Object.fromEntries(Object.entries(forms).map(([form, source]) => [`${folder}/${form}.js`, source(path)]))
+
+  assertForbidden(t, 'G4', plant('api/src/http', '../repositories/dados'))
+  assertForbidden(t, 'G4', plant('api/src/http', '@prisma/client'))
+  assertForbidden(t, 'G6', plant('api/src/services', 'express'))
+  assertForbidden(t, 'G6', plant('api/src/services', '../http/erro'))
+  assertForbidden(t, 'G7', plant('api/src/jobs', 'openai'))
+})
+
+test('acusa o vínculo com express e multer que não passa por um import', (t) => {
+  assertForbidden(t, 'G6', {
+    'api/src/services/amplia.ts': "declare module 'express' { interface Request { a: number } }\nexport {}\n",
+    'api/src/services/global.ts': 'export const f = (file: Express.Multer.File) => file\n',
+    'api/src/services/pedido.ts': 'export type A = Express.Request\n',
+    'api/src/services/referencia.ts': '/// <reference types="multer" />\nexport {}\n',
+  })
+})
+
+test('acusa o que o front carrega da API por caminho: G8', (t) => {
+  assertForbidden(t, 'G8', {
+    'web/src/glob.ts': "export const a = import.meta.glob('../../api/src/domain/*.ts', { eager: true })\n",
+    'web/src/glob-lista.ts': "export const a = import.meta.glob(['./x/*.ts', '../../api/src/**/*.ts'])\n",
+    'web/src/glob-base.ts': "export const a = import.meta.glob('./*.ts', { base: '../../api/src/domain' })\n",
+    'web/src/glob-curinga.ts': "export const a = import.meta.glob('../../*/src/domain/*.ts')\n",
+    'web/src/glob-raiz.ts': "export const a = import.meta.glob('/../api/src/domain/*.ts')\n",
+    'web/src/url.ts': "export const a = new URL('../../api/src/domain/papel.ts', import.meta.url)\n",
+    'web/src/url-modelo.ts': 'export const f = (n: string) => new URL(`../../api/src/domain/${n}.ts`, import.meta.url)\n',
+    'web/src/url-soma.ts': "export const f = (n: string) => new URL('../../api/src/domain/' + n, import.meta.url)\n",
+    'web/src/estilo.css': "@import '../../api/src/estilo-api.css';\n",
+    'web/src/fundo.css': '.a { background: url(../../api/src/estilo-api.css); }\n',
+    'web/src/estilo.scss': "@use '../../api/src/estilo-api';\n",
+    'web/index.html': '<script type="module" src="../api/src/domain/papel.ts"></script>\n',
+    'web/vite.config.ts': "export default { resolve: { alias: { '@api': '../api/src' } } }\n",
+    'web/tsconfig.json': '{ "compilerOptions": { "paths": { "@api/*": ["../api/src/*"] } } }\n',
+  })
+})
+
+test('aceita no front o caminho que não alcança a API', (t) => {
+  const project = createProject({
+    ...TARGETS,
+    'web/src/api/cliente.ts': 'export const a = 1\n',
+    'web/src/pages/usa.ts': [
+      "import { a } from '../api/cliente'",
+      "export const rotas = ['/api/tickets', 'api/src', '../../api/tickets']",
+      'export const f = (base: string) => `${base}/api/tickets`',
+      "export const g = [import.meta.glob('../**/*.ts'), new URL('../api/', import.meta.url), a]",
+      '',
+    ].join('\n'),
+    'api/src/http/rota.ts': "export const arquivo = '../repositories/dados'\n",
+    'api/src/services/entrega.ts': "export const modalidade = 'express'\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G4', 'G6', 'G7', 'G8')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('segue o apelido de caminho do tsconfig da API', (t) => {
+  const project = createProject({ ...TARGETS, 'api/src/http/apelido.ts': "import '@repos/dados'\n" })
+  t.after(project.remove)
+  const paths = { '@repos/*': ['src/repositories/*'] }
+  project.write('api/tsconfig.json', JSON.stringify({ compilerOptions: { baseUrl: '.', paths }, include: ['src'] }))
+
+  const { list } = project.gates('G4')
+
+  assert.deepEqual(list, ['G4 api/src/http/apelido.ts'])
 })
