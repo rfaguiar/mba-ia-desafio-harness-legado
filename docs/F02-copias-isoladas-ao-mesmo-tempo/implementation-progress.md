@@ -21,6 +21,7 @@
 | 1 | `evaluator` | `clean`: 24 de 24 itens, 11 de 11 critérios; `npm test` 76/76, API 35/35; caixa-preta do base 51/51 em cada cópia | `eval-report-2026-12-13T08-56-04Z.md`, sobre `fe95425` |
 | 2 | Copilot, 1ª revisão (PR #4, sobre `8ff9ae9`) | 2 comentários, os 2 procedem | Ver "Revisão do Copilot" |
 | 2 | `fix-runner` | Comentários corrigidos; `npm test` 77/77, API 35/35 | `12551b3` e `e01e4f9` |
+| 2 | `evaluator` | `clean`: 24 de 24 itens, 11 de 11 critérios; `npm test` 77/77, API 35/35; caixa-preta do base 51/51 em cada cópia | `eval-report-2026-12-13T09-18-28Z.md`, sobre `ee04dad` |
 
 ### Desvios e premissas (implementação)
 
@@ -73,3 +74,4 @@ A segunda avaliação parou no limite de uso da sessão e foi retomada no mesmo 
 | 8 | Ciclo 1 | O `npm install` que o `CLAUDE.md` manda rodar reescreveu os dois lockfiles; restaurados antes do commit | Nenhuma aqui. Candidato para a F07: trocar a regra por `npm ci` ou deixar a instalação para a subida | - |
 | 9 | Avaliação do ciclo 1 | O avaliador esperou por um texto que já existia na tela anterior e seguiu antes da navegação; percebido no retrato da página e refeito | Nenhuma | - |
 | 10 | Ciclo 0, achado na revisão do Copilot | A implementação viu que a 4045 é bloqueada e só registrou como não verificado, sem tratar. Também aceitava porta fora do intervalo no `ports.json` | Testes em `scripts/lib/ports.test.mjs` | `12551b3`, `e01e4f9` |
+| 11 | Avaliação do ciclo 2 | O avaliador rodou a passagem mecânica da linha de base visual só numa tela; nas demais, só inspecionou as capturas | Nenhuma | - |
