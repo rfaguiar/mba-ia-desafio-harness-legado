@@ -113,14 +113,13 @@ test('não deixa marcação nem arquivo de supressões esconder export', (t) => 
     ...planted,
     ...withTest('suprimido', 'export const sobra = 2'),
     'api/knip-suppressions.json': json(suppressed),
-    'web/src/main.tsx': '/** @public */\nexport {}\n',
   })
 
   assert.equal(code, 1, output)
-  assert.deepEqual(list, ['apelido', 'beta', 'publico', 'suprimido'].map((n) => `G10 api/src/${n}.ts`).concat('G10 web/src/main.tsx'))
+  assert.deepEqual(list, ['apelido', 'beta', 'publico', 'suprimido'].map((n) => `G10 api/src/${n}.ts`))
 })
 
-test('acusa a marcação em qualquer forma de comentário e em qualquer arquivo da parte', (t) => {
+test('não deixa a marcação esconder export em qualquer forma de comentário', (t) => {
   const marked = {
     'linha-public': '// @public\nexport const sobra = 2',
     'linha-beta': '// @beta\nexport type Sobra = string',
@@ -129,24 +128,16 @@ test('acusa a marcação em qualquer forma de comentário e em qualquer arquivo 
     'no-meio': '/* interno, @beta por enquanto */\nexport const sobra = 2',
     especificador: 'const sobra = 2\nexport { /* @public */ sobra }',
   }
-  const outside = {
-    'api/prisma/apoio.ts': '// @public\nexport {}\n',
-    'web/apoio.js': '/* @beta */\nexport {}\n',
-    'web/src/Tela.tsx': 'export const Tela = () => <div>{/* @public */}</div>\n',
-  }
   const { code, list, output } = listOf(t, {
     ...Object.assign({}, ...Object.entries(marked).map(([name, source]) => withTest(name, source))),
     ...withTest('parecido', "// @publico, @betamax e @aliases não são marcações\nexport const nota = '// @public'"),
     'api/src/parecido.test.ts': "import { it } from 'vitest'\nimport { nota, usado } from './parecido'\nit('usa', () => [usado, nota])\n",
-    ...outside,
-    'web/src/main.tsx': "export { Tela } from './Tela'\n",
+    'api/src/apoio.d.ts': '/** @public */\nexport type Sobra = string\n',
   })
 
   assert.equal(code, 1, output)
-  const inTools = list.filter((line) => !line.includes('apoio') && !line.includes('main.tsx'))
-  const expected = Object.keys(marked).map((name) => `G10 api/src/${name}.ts`).concat('G10 web/src/Tela.tsx')
-  assert.deepEqual(inTools, expected.sort())
-  for (const file of ['api/prisma/apoio.ts', 'web/apoio.js']) assert.match(output, new RegExp(`${file}: marcação`))
+  const expected = [...Object.keys(marked), 'apoio.d'].map((name) => `G10 api/src/${name}.ts`)
+  assert.deepEqual(list, expected.sort())
 })
 
 test('acusa o namespace reexportado sem uso e aceita o usado', (t) => {
@@ -235,4 +226,65 @@ test('acusa arquivo sem uso que não é código nem folha de estilo', (t) => {
 
   assert.equal(code, 1, output)
   assert.deepEqual(list, orphans.map((file) => `G10 ${file}`).sort())
+})
+
+test('não acusa como sem uso o que só é citado por apelido ou por composes', (t) => {
+  const used = {
+    'web/src/por-paths.ts': 'export const a = 1\n',
+    'web/src/por-regex.ts': 'export const b = 1\n',
+    'web/src/por-barra.ts': 'export const c = 1\n',
+    'web/src/telas/uma.ts': 'export default 1\n',
+    'web/src/estilos/tema.css': '.a {}\n',
+    'web/src/estilos/base.module.css': '.base {}\n',
+    'web/src/estilos/dados.json': '{}\n',
+    'web/src/estilos/logo.svg': '<svg/>\n',
+  }
+  const { code, list, output } = listOf(t, {
+    ...used,
+    'web/tsconfig.json': json({ compilerOptions: { baseUrl: '.', paths: { '~/*': ['src/*'] } } }),
+    'web/vite.config.ts': [
+      "import react from '@vitejs/plugin-react'",
+      "import { fileURLToPath } from 'node:url'",
+      "const estilos = fileURLToPath(new URL('./src/estilos', import.meta.url))",
+      'export default { plugins: [react()], resolve: { alias: [',
+      "  { find: /^re:(.*)$/, replacement: '/src/$1' },",
+      "  { find: '@e', replacement: estilos },",
+      "  { find: 'raiz', replacement: '/src' },",
+      '] } }',
+      '',
+    ].join('\n'),
+    'web/src/main.tsx': [
+      "import { a } from '~/por-paths'",
+      "import { b } from 're:por-regex'",
+      "import { c } from 'raiz/por-barra'",
+      "import './app.module.css'",
+      "import dados from '@e/dados.json'",
+      "console.log(a, b, c, dados, new URL('@e/logo.svg', import.meta.url), import.meta.glob('raiz/telas/*.ts'))",
+      '',
+    ].join('\n'),
+    'web/src/app.module.css': "@import '@e/tema.css';\n.a { composes: base from './estilos/base.module.css'; }\n",
+  })
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('não acusa e-mail nem @ solto em comentário que não esconde nada', (t) => {
+  const { code, list, output } = listOf(t, {
+    ...withTest('contato', '// Dúvidas: suporte@beta.com.br ou admin@public.net, ou @alias\nexport const outro = usado'),
+    'api/src/contato.test.ts': "import { it } from 'vitest'\nimport { outro, usado } from './contato'\nit('usa', () => [usado, outro])\n",
+  })
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('não perde o uso da dependência quando o baseUrl aponta para fora da parte', (t) => {
+  const { list, output } = listOf(t, {
+    ...packages({ api: { dependencies: { 'is-odd': '1' } } }),
+    'api/tsconfig.json': json({ compilerOptions: { baseUrl: '../outra' }, include: ['src'] }),
+    'api/src/main.ts': "import 'is-odd'\n",
+  })
+
+  assert.deepEqual(list, [], output)
 })

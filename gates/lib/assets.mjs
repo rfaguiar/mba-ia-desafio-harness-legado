@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { aliasTargets, loadAliases } from './aliases.mjs'
 import { globToRegExp, readLiterals } from './literals.mjs'
 import { listFiles, SOURCE, STYLE } from './sources.mjs'
 import { guard } from './tool.mjs'
@@ -7,8 +8,10 @@ import { guard } from './tool.mjs'
 const CHECKED_BY_TOOL = (file) => SOURCE.test(file) || STYLE.test(file) || file.endsWith('/.DS_Store')
 const REFERRER = (file) => SOURCE.test(file) || STYLE.test(file) || file.endsWith('.html')
 
-/** O texto, escrito no arquivo `from` da parte, aponta para o arquivo. */
-function references(part, from, literal, file) {
+const matches = (resolved, file) => (resolved.includes('*') ? globToRegExp(resolved).test(file) : resolved === file)
+
+/** O texto, escrito no arquivo `from` da parte, aponta para o arquivo, direto ou por apelido. */
+function references(aliases, part, from, literal, file) {
   const target = literal.replace(/[?#].*$/, '')
   if (target === '') return false
   const bases = []
@@ -16,10 +19,8 @@ function references(part, from, literal, file) {
   else if (target.startsWith('.') || !SOURCE.test(from)) bases.push(path.posix.dirname(from))
   // Nome solto, como em `path.join(__dirname, 'tabela.json')`.
   if (!/^[./]/.test(target) && !target.includes('*') && file.endsWith(`/${target}`)) return true
-  return bases.some((base) => {
-    const resolved = path.posix.join(base, target)
-    return resolved.includes('*') ? globToRegExp(resolved).test(file) : resolved === file
-  })
+  const resolved = [...bases.map((base) => path.posix.join(base, target)), ...aliasTargets(aliases, from, literal)]
+  return resolved.some((candidate) => matches(candidate, file))
 }
 
 /** Arquivo de src/ que não é código nem folha de estilo, e que nenhum arquivo da parte cita. */
@@ -30,9 +31,9 @@ export function checkAssets(root, part) {
     const referrers = listFiles(root, part)
       .filter((file) => REFERRER(file) && !file.startsWith(`${part}/dist/`))
       .map((from) => ({ from, literals: readLiterals(root, from) }))
-    const unused = assets.filter(
-      (file) => !referrers.some(({ from, literals }) => literals.some((literal) => references(part, from, literal, file))),
-    )
+    const aliases = await loadAliases(root)
+    const cites = (file, { from, literals }) => literals.some((literal) => references(aliases, part, from, literal, file))
+    const unused = assets.filter((file) => !referrers.some((referrer) => cites(file, referrer)))
     return {
       violations: unused.map((file) => ({ rule: 'G10', file })),
       details: unused.map((file) => `${file} sem uso: nenhum código, folha de estilo ou HTML cita o caminho`).join('\n'),
