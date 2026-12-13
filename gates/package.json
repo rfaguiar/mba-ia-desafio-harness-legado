@@ -7,7 +7,7 @@
     "node": ">=22.13"
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.mjs\""
+    "test": "node --test --test-concurrency=2 \"test/**/*.test.mjs\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
