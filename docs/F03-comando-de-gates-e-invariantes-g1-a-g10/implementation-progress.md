@@ -18,6 +18,7 @@
 | 0 | `evaluator` | `fail`: 30 de 30 itens do contrato; 8 plantios próprios do avaliador escaparam (F03-AC06 e AC08). 8 de 10 critérios | `eval-report-2026-12-13T00-31-31Z.md`, sobre `31bb2e8` |
 | 1 | `fix-runner` | Os 8 achados corrigidos; gates 47/47, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `4e048d6` a `3a5c1e5` |
 | 1 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 8 casos anteriores; 2 plantios novos escaparam (apelido de caminho do front na G8 e na G9). 8 de 10 critérios | `eval-report-2026-12-13T01-06-23Z.md`, sobre `079c0c0` |
+| 2 | `fix-runner` | Os 2 achados e 2 falsos positivos corrigidos; gates 54/54, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `cf807cf` e `05f9422` |
 
 ### Desvios e premissas (implementação)
 
@@ -34,6 +35,12 @@
 - G5 ficou mais estrita: entregar `process` ou `import.meta` inteiro é violação, mesmo sem ler `env`.
 - Limites que restam: caminho montado por pedaços; `eval` e `new Function`; `onUnhandledError` no `vitest.config`; arquivo sem uso em `web/public` ou fora de `src` que não é código.
 
+### Desvios e premissas (ciclo 2)
+
+- A spec diz que as marcações `@public`, `@beta` e `@alias` são acusadas como G10. Agora elas são apagadas do que o Knip lê, e quem gera a linha é o export sem uso que escondiam. Marcação que não esconde nada deixa de gerar linha, o que evita acusar um e-mail como `x@beta.com` num comentário. A redação da spec fica desatualizada e não foi editada.
+- Os gates executam os `vite*.config.*` e `vitest*.config.*` das duas partes, pelo `resolveConfig` do Vite, em processo separado, para conhecer os apelidos.
+- Apelidos não seguidos: configuração com outro nome passada por `--config`, `customResolver` e plugin com `resolveId`.
+
 ### Erros de agente
 
 | # | Quando | O que aconteceu | Mudança no harness | Commit |
@@ -48,5 +55,8 @@
 | 8 | Ciclo 0, achado na avaliação | A implementação deixava escapar formas que o PRD cobre (marcação em qualquer comentário, `export * as`, dependência opcional e `peer`, `require` indireto, leitura de ambiente por outra via, erro fora dos testes sem o arquivo, pasta `node_modules` em `src`) | Regras e testes novos em `gates/` | `4e048d6` a `0aca0d7` |
 | 9 | Ciclo 1 | As primeiras versões commitadas não filtravam `api/dist` na conferência de referências, e um comentário com `;` contornava o pré-filtro de `export * as`. Sem teste que pegasse | Nenhuma (correção sem teste novo) | `3a5c1e5` |
 | 10 | Ciclo 1 | Um comando encadeado passou de 180 s com `docs/prd_progress.json` revertido; o arquivo ficou alguns minutos sem a mudança e foi devolvido | Nenhuma | - |
-| 11 | Ciclo 1, achado na avaliação | O `fix-runner` seguiu os apelidos do `tsconfig` da API, mas não os do front na G9 nem em todas as formas da G8, e deu o item EVAL-AC06-03 ("apelido") como fechado | Correção e testes no ciclo 2 | a registrar |
+| 11 | Ciclo 1, achado na avaliação | O `fix-runner` seguiu os apelidos do `tsconfig` da API, mas não os do front na G9 nem em todas as formas da G8, e deu o item EVAL-AC06-03 ("apelido") como fechado | Correção e testes no ciclo 2 | `cf807cf` |
 | 12 | Avaliação do ciclo 1 | O script do avaliador cortava o primeiro caractere da primeira linha da lista e produziu falhas falsas; os itens foram rodados de novo. Alguns plantios dele também tinham erro próprio | Nenhuma | - |
+| 13 | Ciclo 2 | O resolvedor novo aceitava um glob vindo do `baseUrl` sem conferir se casava com algum arquivo. Pego pelo teste antes do commit | Testes com `baseUrl` junto de `resolve.alias`, caso positivo e negativo | `05f9422` |
+| 14 | Ciclo 2 | Com `baseUrl`, um texto interpolado gerava G8 falso e um nome de pacote podia virar caminho inexistente. Os testes escritos não cobriam; achado na releitura | Testes negativos com texto interpolado e `baseUrl` fora da parte | `cf807cf`, `05f9422` |
+| 15 | Ciclo 2 | Um experimento sobre as marcações do Knip rodou sem caso de controle e dizia que tudo era honrado. Refeito com controle antes de decidir | Nenhuma | - |
