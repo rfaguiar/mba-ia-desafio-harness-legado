@@ -52,6 +52,15 @@
 - `vi.mock` com fábrica para camada proibida não é acusado, porque não carrega o módulo real.
 - Limites: nome de arquivo montado por concatenação é acusado; a regra de nome interpolado pode aceitar um órfão que case o padrão.
 
+## Retomada (wave 2, depois do merge da F02)
+
+**Autorização:** o humano fez o merge do PR #4 (`1b1df06`) e autorizou um ciclo de correção a mais (o quarto) para `EVAL-AC06-13`, como recomendado no relatório final.
+
+**Decisões:**
+- Integrar `origin/main` antes da correção, para o conflito com a F02 e o ciclo 4 passarem por uma só avaliação.
+- O ciclo autorizado vale para o item reprovado. Achados do `code-review` e do Copilot seguem os limites próprios do prompt (passos 4.4 e 7).
+- Se a avaliação do ciclo 4 reprovar, a feature para de novo.
+
 ## Parada: orçamento de correção esgotado
 
 **Estado:** `fail`. Sem push e sem PR. Branch e worktree preservadas. `code-review` não foi rodado, porque o contrato não chegou a ser aprovado.
