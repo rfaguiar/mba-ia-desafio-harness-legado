@@ -1,17 +1,14 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { readLiterals } from './literals.mjs'
-import { listSources } from './sources.mjs'
+import { dependencyUse } from './dependency-use.mjs'
 import { guard } from './tool.mjs'
 
 // Seções em que a ferramenta não acusa dependência sem uso.
 const UNREPORTED = ['optionalDependencies', 'peerDependencies']
-// Nomes que ela sempre considera usados. O `typescript` fica de fora: o tsconfig da parte é o uso dele.
-const IGNORED_BY_TOOL = ['knip', '@types/jest', '@types/bun']
-const SECTIONS = ['dependencies', 'devDependencies', ...UNREPORTED]
+export const SECTIONS = ['dependencies', 'devDependencies', ...UNREPORTED]
 
-function readManifest(root, part) {
+export function readManifest(root, part) {
   return JSON.parse(fs.readFileSync(path.join(root, part, 'package.json'), 'utf8'))
 }
 
@@ -41,25 +38,14 @@ async function unusedInSections(root, part, manifest, runKnip) {
   }
 }
 
-/** Os nomes ignorados pela ferramenta que nenhum script nem arquivo da parte cita. */
-function unusedIgnored(root, part, manifest) {
-  const declared = IGNORED_BY_TOOL.filter((name) => SECTIONS.some((section) => manifest[section]?.[name] !== undefined))
-  if (declared.length === 0) return []
-  const scripts = Object.values(manifest.scripts ?? {})
-  const literals = listSources(root, part).flatMap((file) => readLiterals(root, file))
-  return declared.filter((name) => {
-    const command = name.replace('@types/', '')
-    const inScript = scripts.some((script) => script.split(/[^\w@/-]+/).includes(command))
-    return !inScript && !literals.some((literal) => literal === command || literal.startsWith(`${command}/`))
-  })
-}
-
 /** Dependências sem uso que a ferramenta não acusa sozinha. */
 export function checkManifest(root, part, runKnip) {
   const file = `${part}/package.json`
   return guard(['G10'], file, async () => {
     const manifest = readManifest(root, part)
-    const names = [...(await unusedInSections(root, part, manifest, runKnip)), ...unusedIgnored(root, part, manifest)]
+    const use = dependencyUse(root, part, manifest, SECTIONS)
+    const moved = (await unusedInSections(root, part, manifest, runKnip)).filter((name) => !use.usedPeer(name))
+    const names = [...new Set([...moved, ...use.unused()])]
     return {
       violations: names.map((dependency) => ({ rule: 'G10', file, dependency })),
       details: names.map((name) => `${file} dependência sem uso: ${name}`).join('\n'),

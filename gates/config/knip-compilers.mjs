@@ -9,6 +9,9 @@ import { reexportCompilers } from './namespace-reexports.mjs'
 // A ferramenta deixa de acusar o export com uma destas marcações, em qualquer comentário, e não há opção para
 // desligar isso. O fim do nome é o mesmo que ela usa.
 const EXEMPTING_TAG = /@(?=(public|beta|alias)(?![A-Za-z0-9_]))/g
+// Num arquivo TypeScript o compilador ignora o tipo citado em JSDoc, e a ferramenta o conta como uso do pacote.
+const JSDOC_IMPORT = /\bimport(?=\(\s*['"][^'"./])|@import(?=\s[^'"]*['"][^'"./])/g
+const TYPESCRIPT = /\.[cm]?tsx?$/
 const STYLE_IMPORT = /(?:@import\s+(?:url\(\s*)?|(?:\bcomposes|@value)\b[^;{}]*?\bfrom\s+)['"]?([^'")\s;]+)/g
 
 const aliases = JSON.parse(process.env.BALCAO_ALIASES ?? '{}')
@@ -42,7 +45,11 @@ const replace = (code, edits) =>
 function rewriteCode(part, code, file) {
   const parsed = parseSource(code, file)
   if (!parsed) return code.replace(EXEMPTING_TAG, '@_')
-  const edits = parsed.ast.comments.map(({ range }) => [range, code.slice(...range).replace(EXEMPTING_TAG, '@_')])
+  const comment = (text) => {
+    const kept = text.replace(EXEMPTING_TAG, '@_')
+    return TYPESCRIPT.test(file) ? kept.replace(JSDOC_IMPORT, '$&_') : kept
+  }
+  const edits = parsed.ast.comments.map(({ range }) => [range, comment(code.slice(...range))])
   walk(parsed, (node) => {
     const template = node.type === 'TemplateLiteral' && node.expressions.length === 0
     const written = template ? node.quasis[0].value.cooked : node.value
