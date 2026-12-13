@@ -47,7 +47,8 @@ const ownRules = {
 }
 
 export default [
-  { ignores: ['api/dist/**', 'web/dist/**'] },
+  // O ESLint ignora todo `node_modules`, e o que está dentro de src/ é código do projeto.
+  { ignores: ['api/dist/**', 'web/dist/**', '!api/src/**/node_modules/', '!web/src/**/node_modules/'] },
   { plugins: { gates: { rules: ownRules } } },
   { files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'] },
   js.configs.recommended,

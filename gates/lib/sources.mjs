@@ -4,11 +4,14 @@ import path from 'node:path'
 export const SOURCE = /\.[cm]?[jt]sx?$/
 export const STYLE = /\.(css|scss|sass|less)$/
 
+/** Uma pasta `node_modules` dentro de src/ guarda código do projeto, e não dependência instalada. */
+export const isInstalled = (file) => /(^|\/)node_modules\//.test(file) && !/^(api|web)\/src\//.test(file)
+
 /** Todo arquivo da pasta, com caminho a partir da raiz, fora as dependências instaladas. */
 export function listFiles(root, folder) {
   return fs.readdirSync(path.join(root, folder), { withFileTypes: true }).flatMap((entry) => {
     const file = path.posix.join(folder, entry.name)
-    if (entry.isDirectory()) return entry.name === 'node_modules' ? [] : listFiles(root, file)
+    if (entry.isDirectory()) return isInstalled(`${file}/`) ? [] : listFiles(root, file)
     return [file]
   })
 }

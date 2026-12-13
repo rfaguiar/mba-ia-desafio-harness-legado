@@ -25,7 +25,8 @@ module.exports = {
     detectJSDocImports: true,
     // Os apelidos de caminho da API também levam ao módulo.
     tsConfig: { fileName: 'api/tsconfig.json' },
-    doNotFollow: { path: 'node_modules' },
+    // Só as dependências instaladas: uma pasta `node_modules` dentro de src/ é código do projeto.
+    doNotFollow: { path: '^((api|web|gates)/)?node_modules/' },
     exclude: { path: '^(api|web)/dist/' },
   },
 }

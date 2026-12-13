@@ -3,7 +3,7 @@ import path from 'node:path'
 import { checkAssets } from './assets.mjs'
 import { checkManifest, checkOwnConfig } from './manifest.mjs'
 import { parseSource } from './parse.mjs'
-import { listSources } from './sources.mjs'
+import { listFiles, listSources } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 
 const PARTS = ['api', 'web']
@@ -16,7 +16,7 @@ const EXEMPTING_TAG = /@(public|beta|alias)(?![A-Za-z0-9_])/
 
 export async function check({ root }) {
   const manifest = (root, part) => checkManifest(root, part, (directory, include) => runKnip(root, part, directory, include))
-  const checks = [checkPart, checkTags, checkOwnConfig, manifest, checkAssets]
+  const checks = [checkPart, checkTags, checkOwnConfig, manifest, checkAssets, checkHidden]
   return mergeResults(await Promise.all(PARTS.flatMap((part) => checks.map((run) => run(root, part)))))
 }
 
@@ -73,4 +73,15 @@ function isMarked(code, file) {
   if (!EXEMPTING_TAG.test(code)) return false
   const parsed = parseSource(code, file)
   return !parsed || parsed.ast.comments.some(({ value }) => EXEMPTING_TAG.test(value))
+}
+
+/** A ferramenta não entra em pasta `node_modules`, então o que há numa delas dentro de src/ não tem uso conferido. */
+function checkHidden(root, part) {
+  return guard(['G10'], `${part}/src`, async () => {
+    const hidden = listFiles(root, `${part}/src`).filter((file) => file.includes('/node_modules/'))
+    return {
+      violations: hidden.map((file) => ({ rule: 'G10', file })),
+      details: hidden.map((file) => `${file}: pasta node_modules dentro de src/ esconde o arquivo da verificação`).join('\n'),
+    }
+  })
 }

@@ -1,15 +1,12 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { listSources } from './sources.mjs'
+import { isInstalled, listSources } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 
 const TOOL_CONFIGS = ['api/vitest.config.mts', 'api/vitest.integration.config.mts']
 // O compilador não tem saída em JSON.
 const ERROR = /^(.+?)\(\d+,\d+\): error TS\d+:/
-// Os `.d.ts` são conferidos para não deixar passar os do projeto. Os das bibliotecas vêm junto e saem aqui.
-const LIBRARY = /(^|\/)node_modules\//
-
 /** Os arquivos de cada projeto. As opções do compilador de cada um estão em gates/config/. */
 function projects(root) {
   const api = listSources(root, 'api').filter((file) => !file.startsWith('api/dist/'))
@@ -43,7 +40,8 @@ function checkProject(root, config, files) {
       })
       const errors = readErrors(result.stdout)
       requireExplained(result, errors)
-      const own = errors.filter((error) => !LIBRARY.test(error.file))
+      // Os `.d.ts` são conferidos para não deixar passar os do projeto. Os das bibliotecas vêm junto e saem aqui.
+      const own = errors.filter((error) => !isInstalled(error.file))
       return { violations: own.map(({ file }) => ({ rule: 'G1', file })), details: own.map(({ text }) => text).join('\n') }
     } finally {
       fs.rmSync(temporary, { recursive: true, force: true })
