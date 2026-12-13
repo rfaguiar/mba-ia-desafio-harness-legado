@@ -22,6 +22,8 @@
 | 2 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 10 casos anteriores; 2 plantios novos na G10 falharam (snapshot acusado; export sem uso em arquivo de entrada passa). 8 de 10 critérios | `eval-report-2026-12-13T02-04-14Z.md`, sobre `18244dc` |
 | 3 | `fix-runner` | Os 2 achados e uma varredura das formas irmãs; gates 61/61, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `0c66a37` a `0baa305` |
 | 3 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 12 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-13`). 9 de 10 critérios | `eval-report-2026-12-13T03-23-00Z.md`, sobre `1d9a14c` |
+| - | Merge de `origin/main` (F02) | Um conflito, em `scripts/lib/copy-config.mjs`; a lista do legado foi de 53 para 50 linhas, porque a F02 tirou três leituras de ambiente do front | `820aede` |
+| 4 | `fix-runner` (autorizado) | `EVAL-AC06-13` corrigido; gates 66/66, kit 19/19 `barrada`; 34 dependências plantadas, todas acusadas | `3569884` e `36366dc` |
 
 ### Desvios e premissas (implementação)
 
@@ -60,6 +62,13 @@
 - Integrar `origin/main` antes da correção, para o conflito com a F02 e o ciclo 4 passarem por uma só avaliação.
 - O ciclo autorizado vale para o item reprovado. Achados do `code-review` e do Copilot seguem os limites próprios do prompt (passos 4.4 e 7).
 - Se a avaliação do ciclo 4 reprovar, a feature para de novo.
+
+### Desvios e premissas (ciclo 4)
+
+- Só o `peer` **exigido** de um pacote em uso conta como uso. Plugins que o Knip credita sem sinal de uso agora exigem um.
+- A tabela de drivers exigidos por opção é finita (schema do Prisma, `pg`, `mysql2`, `tedious`, `sqlite`, `reactCompilerPreset`, `ui: true`, `devtools`). Um driver implícito fora dela e sem citação seria acusado.
+- Um `peer` opcional vale como usado se um texto do código for igual ao nome dele.
+- `gates/package.json` passa a rodar no máximo dois arquivos de teste em paralelo.
 
 ## Parada: orçamento de correção esgotado
 
