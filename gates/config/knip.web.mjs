@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { reexportCompilers } from './namespace-reexports.mjs'
 
 const IMPORT = /@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)/g
 
@@ -16,5 +17,5 @@ function styleImports(source, file) {
 export default {
   entry: ['src/main.tsx'],
   project: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,css,scss,sass,less}', '!dist/**'],
-  compilers: { css: styleImports, scss: styleImports, sass: styleImports, less: styleImports },
+  compilers: { ...reexportCompilers, css: styleImports, scss: styleImports, sass: styleImports, less: styleImports },
 }

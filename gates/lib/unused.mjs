@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { parseSource } from './parse.mjs'
 import { listSources } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 
@@ -7,11 +8,13 @@ const PARTS = ['api', 'web']
 const ISSUES = 'files,dependencies,exports,types,nsExports,nsTypes'
 const DEPENDENCIES = ['dependencies', 'devDependencies', 'optionalPeerDependencies']
 const CODE = ['files', 'exports', 'types', 'nsExports', 'nsTypes']
-// A ferramenta deixa de acusar o export com uma destas marcações, e não há opção para desligar isso.
-const EXEMPTING_TAG = /\/\*\*(?:(?!\*\/)[\s\S])*?[\s*]@(public|beta|alias)\b/
+// A ferramenta deixa de acusar o export com uma destas marcações, em qualquer comentário, e não há opção para
+// desligar isso. O fim do nome é o mesmo que ela usa.
+const EXEMPTING_TAG = /@(public|beta|alias)(?![A-Za-z0-9_])/
 
 export async function check({ root }) {
-  return mergeResults(await Promise.all(PARTS.flatMap((part) => [checkPart(root, part), checkTags(root, part)])))
+  const checks = [checkPart, checkTags, checkOwnConfig]
+  return mergeResults(await Promise.all(PARTS.flatMap((part) => checks.map((run) => run(root, part)))))
 }
 
 function checkPart(root, part) {
@@ -47,13 +50,29 @@ function toDetails(part, issue) {
 }
 
 function checkTags(root, part) {
-  const source = `${part}/src`
-  return guard(['G10'], source, async () => {
-    const files = listSources(root, source)
-    const marked = files.filter((file) => EXEMPTING_TAG.test(fs.readFileSync(path.join(root, file), 'utf8')))
+  return guard(['G10'], `${part}/src`, async () => {
+    const files = listSources(root, part).filter((file) => !file.startsWith(`${part}/dist/`))
+    const marked = files.filter((file) => isMarked(fs.readFileSync(path.join(root, file), 'utf8'), file))
     return {
       violations: marked.map((file) => ({ rule: 'G10', file })),
       details: marked.map((file) => `${file}: marcação @public, @beta ou @alias, que esconde export sem uso`).join('\n'),
     }
+  })
+}
+
+/** Só comentário conta. Num arquivo que não tem sintaxe válida, o texto todo conta. */
+function isMarked(code, file) {
+  if (!EXEMPTING_TAG.test(code)) return false
+  const parsed = parseSource(code, file)
+  return !parsed || parsed.ast.comments.some(({ value }) => EXEMPTING_TAG.test(value))
+}
+
+/** A ferramenta junta a chave `knip` do package.json à configuração dos gates, e ela pode ignorar achados. */
+function checkOwnConfig(root, part) {
+  const file = `${part}/package.json`
+  return guard(['G10'], file, async () => {
+    const { knip } = JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
+    if (knip === undefined) return { violations: [], details: '' }
+    return { violations: [{ rule: 'G10', file }], details: `${file}: a chave "knip" esconde arquivo, export ou dependência` }
   })
 }

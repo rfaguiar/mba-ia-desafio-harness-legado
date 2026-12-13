@@ -119,3 +119,61 @@ test('não deixa marcação nem arquivo de supressões esconder export', (t) => 
   assert.equal(code, 1, output)
   assert.deepEqual(list, ['apelido', 'beta', 'publico', 'suprimido'].map((n) => `G10 api/src/${n}.ts`).concat('G10 web/src/main.tsx'))
 })
+
+test('acusa a marcação em qualquer forma de comentário e em qualquer arquivo da parte', (t) => {
+  const marked = {
+    'linha-public': '// @public\nexport const sobra = 2',
+    'linha-beta': '// @beta\nexport type Sobra = string',
+    'bloco-public': '/* @public */\nexport const sobra = 2',
+    'bloco-alias': '/*\n  @alias\n*/\nexport const sobra = 2',
+    'no-meio': '/* interno, @beta por enquanto */\nexport const sobra = 2',
+    especificador: 'const sobra = 2\nexport { /* @public */ sobra }',
+  }
+  const outside = {
+    'api/prisma/apoio.ts': '// @public\nexport {}\n',
+    'web/apoio.js': '/* @beta */\nexport {}\n',
+    'web/src/Tela.tsx': 'export const Tela = () => <div>{/* @public */}</div>\n',
+  }
+  const { code, list, output } = listOf(t, {
+    ...Object.assign({}, ...Object.entries(marked).map(([name, source]) => withTest(name, source))),
+    ...withTest('parecido', "// @publico, @betamax e @aliases não são marcações\nexport const nota = '// @public'"),
+    'api/src/parecido.test.ts': "import { it } from 'vitest'\nimport { nota, usado } from './parecido'\nit('usa', () => [usado, nota])\n",
+    ...outside,
+    'web/src/main.tsx': "export { Tela } from './Tela'\n",
+  })
+
+  assert.equal(code, 1, output)
+  const inTools = list.filter((line) => !line.includes('apoio') && !line.includes('main.tsx'))
+  const expected = Object.keys(marked).map((name) => `G10 api/src/${name}.ts`).concat('G10 web/src/Tela.tsx')
+  assert.deepEqual(inTools, expected.sort())
+  for (const file of ['api/prisma/apoio.ts', 'web/apoio.js']) assert.match(output, new RegExp(`${file}: marcação`))
+})
+
+test('acusa o namespace reexportado sem uso e aceita o usado', (t) => {
+  const source = (body) => ({ ...withTest('alvo', body), 'api/src/fonte.ts': 'export const f = 1\n' })
+  const forms = {
+    'export * as': "export * as tudo from './fonte'",
+    'export type * as': "export type * as tudo from './fonte'",
+    'export import =': "export import tudo = require('./fonte')",
+  }
+  const usesSource = { 'api/src/fonte.test.ts': "import { it } from 'vitest'\nimport { f } from './fonte'\nit('usa', () => f)\n" }
+  for (const [form, body] of Object.entries(forms)) {
+    const { list } = listOf(t, { ...source(body), ...usesSource })
+    assert.deepEqual(list, ['G10 api/src/alvo.ts'], form)
+  }
+
+  const { code, list, output } = listOf(t, {
+    ...source("export * as tudo from './fonte'"),
+    'api/src/alvo.test.ts': "import { it } from 'vitest'\nimport { tudo, usado } from './alvo'\nit('usa', () => [usado, tudo.f])\n",
+  })
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('acusa a configuração da ferramenta escondida no package.json', (t) => {
+  const { 'api/package.json': manifest } = packages()
+  const hidden = { ...JSON.parse(manifest), knip: { ignore: ['src/**'] } }
+  const { list } = listOf(t, { 'api/package.json': json(hidden), 'api/src/antigo.ts': 'export {}\n' })
+
+  assert.ok(list.includes('G10 api/package.json'), list.join('\n'))
+})
