@@ -288,3 +288,73 @@ test('não perde o uso da dependência quando o baseUrl aponta para fora da part
 
   assert.deepEqual(list, [], output)
 })
+
+test('acusa export sem uso nos arquivos que os plugins da ferramenta registram como entrada', (t) => {
+  const planted = [
+    'api/src/entrada.test.ts',
+    'api/prisma/seed.ts',
+    'web/src/main.tsx',
+    'web/src/do-html.ts',
+    'web/src/do-script.ts',
+    'web/src/do-build.ts',
+    'api/src/do-preparo.ts',
+  ]
+  const { 'web/package.json': manifest, ...base } = packages()
+  const { code, list, output } = listOf(t, {
+    ...base,
+    'web/package.json': json({ ...JSON.parse(manifest), scripts: { dev: 'vite', gerar: 'node src/do-script.ts' } }),
+    'web/index.html': [
+      '<script type="module" src="/src/main.tsx"></script>',
+      '<script type="module" src="/src/do-html.ts"></script>',
+      '',
+    ].join('\n'),
+    'web/vite.config.ts': [
+      "import react from '@vitejs/plugin-react'",
+      'export const sobra = 1',
+      "export default { plugins: [react()], build: { rollupOptions: { input: ['index.html', 'src/do-build.ts'] } } }",
+      '',
+    ].join('\n'),
+    'api/vitest.config.mts':
+      "export default { test: { include: ['src/**/*.test.ts'], setupFiles: ['./src/do-preparo.ts'] } }\n",
+    'api/src/entrada.test.ts': "import { it } from 'vitest'\nexport const sobra = 1\nit('roda', () => {})\n",
+    'api/prisma/seed.ts': 'export const sobra = 1\n',
+    'web/src/main.tsx': 'export type Sobra = string\n',
+    'web/src/do-html.ts': 'export class Sobra {}\n',
+    'web/src/do-script.ts': 'export const sobra = 1\n',
+    'web/src/do-build.ts': 'export const sobra = 1\n',
+    'api/src/do-preparo.ts': 'export const sobra = 1\n',
+  })
+
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, [...planted, 'web/vite.config.ts'].map((file) => `G10 ${file}`).sort())
+})
+
+test('aceita o export que a ferramenta consome por convenção', (t) => {
+  const { code, list, output } = listOf(t, {
+    ...packages(),
+    'api/vitest.config.mts':
+      "export default { test: { include: ['src/**/*.test.ts'], globalSetup: './src/preparo-global.ts' } }\n",
+    'web/vite.config.ts': "import react from '@vitejs/plugin-react'\nexport default { plugins: [react()] }\n",
+    'api/src/preparo-global.ts': 'export function setup() {}\nexport function teardown() {}\n',
+    'api/src/fonte.ts': 'export const ler = () => 1\n',
+    'api/src/__mocks__/fonte.ts': 'export const ler = () => 2\n',
+    'api/src/main.ts': "import { ler } from './fonte'\nimport './globo'\nler()\n",
+    'api/src/globo.ts': 'export {}\n',
+    'web/src/main.tsx': "console.log(import.meta.glob('./telas/*.ts'))\n",
+    'web/src/telas/uma.ts': 'export default 1\nexport const titulo = 2\n',
+  })
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('acusa o que sobra num __mocks__', (t) => {
+  const { list, output } = listOf(t, {
+    'api/src/fonte.ts': 'export const ler = () => 1\n',
+    'api/src/__mocks__/fonte.ts': 'export const ler = () => 2\nexport const sobra = 3\n',
+    'api/src/__mocks__/morto.ts': 'export const nada = 1\n',
+    'api/src/main.ts': "import { ler } from './fonte'\nler()\n",
+  })
+
+  assert.deepEqual(list, ['G10 api/src/__mocks__/fonte.ts', 'G10 api/src/__mocks__/morto.ts'], output)
+})

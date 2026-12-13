@@ -6,8 +6,8 @@ const MODULES = fileURLToPath(new URL('../node_modules', import.meta.url))
 const TIMEOUT = 5 * 60 * 1000
 
 /** Roda um executável JavaScript das ferramentas dos gates, identificado a partir de node_modules. */
-export function runGateTool(script, args, options) {
-  return runTool(process.execPath, [path.join(MODULES, script), ...args], options)
+export function runGateTool(script, args, options, nodeArgs = []) {
+  return runTool(process.execPath, [...nodeArgs, path.join(MODULES, script), ...args], options)
 }
 
 /** Devolve código e saída. Falha quando a ferramenta não inicia ou não termina por conta própria. */

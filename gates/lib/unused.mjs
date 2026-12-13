@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { loadAliases } from './aliases.mjs'
 import { checkAssets } from './assets.mjs'
+import { conventions } from './conventions.mjs'
 import { checkManifest, checkOwnConfig } from './manifest.mjs'
 import { listFiles } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
@@ -9,7 +10,9 @@ import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 const PARTS = ['api', 'web']
 const ISSUES = 'files,dependencies,exports,types,nsExports,nsTypes'
 const DEPENDENCIES = ['dependencies', 'devDependencies', 'optionalPeerDependencies']
-const CODE = ['files', 'exports', 'types', 'nsExports', 'nsTypes']
+const EXPORTS = ['exports', 'types', 'nsExports', 'nsTypes']
+const CODE = ['files', ...EXPORTS]
+const ENTRY_EXPORTS = new URL('../config/knip-entry-exports.mjs', import.meta.url).href
 
 export async function check({ root }) {
   const manifest = (root, part) => checkManifest(root, part, (directory, include) => runKnip(root, part, directory, include))
@@ -27,7 +30,7 @@ async function runKnip(root, part, directory, include) {
   ]
   const aliases = JSON.stringify(await loadAliases(root))
   const env = { ...process.env, BALCAO_ALIASES: aliases, BALCAO_KNIP_DIR: path.resolve(root, directory) }
-  const result = await runGateTool('knip/bin/knip.js', args, { cwd: root, env })
+  const result = await runGateTool('knip/bin/knip.js', args, { cwd: root, env }, ['--import', ENTRY_EXPORTS])
   const { issues } = JSON.parse(result.stdout || '{"issues":[]}')
   requireExplained(result, issues)
   return { issues }
@@ -35,10 +38,18 @@ async function runKnip(root, part, directory, include) {
 
 function checkPart(root, part) {
   return guard(['G10'], `gates/config/knip.${part}.mjs`, async () => {
-    const { issues } = await runKnip(root, part, part, ISSUES)
+    const found = await runKnip(root, part, part, ISSUES)
+    const usedByTool = conventions(root, await loadAliases(root), part)
+    const issues = found.issues.map((issue) => withoutUsedByTool(part, issue, usedByTool))
     const violations = issues.flatMap((issue) => toViolations(part, issue))
     return { violations, details: issues.flatMap((issue) => toDetails(part, issue)).join('\n') }
   })
+}
+
+function withoutUsedByTool(part, issue, usedByTool) {
+  const used = usedByTool(path.posix.join(part, issue.file))
+  const kept = EXPORTS.map((type) => [type, issue[type]?.filter(({ name }) => !used(name))])
+  return { ...issue, ...Object.fromEntries(kept) }
 }
 
 function toViolations(part, issue) {
