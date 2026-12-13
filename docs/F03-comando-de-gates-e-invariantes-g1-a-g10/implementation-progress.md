@@ -20,6 +20,7 @@
 | 1 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 8 casos anteriores; 2 plantios novos escaparam (apelido de caminho do front na G8 e na G9). 8 de 10 critérios | `eval-report-2026-12-13T01-06-23Z.md`, sobre `079c0c0` |
 | 2 | `fix-runner` | Os 2 achados e 2 falsos positivos corrigidos; gates 54/54, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `cf807cf` e `05f9422` |
 | 2 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 10 casos anteriores; 2 plantios novos na G10 falharam (snapshot acusado; export sem uso em arquivo de entrada passa). 8 de 10 critérios | `eval-report-2026-12-13T02-04-14Z.md`, sobre `18244dc` |
+| 3 | `fix-runner` | Os 2 achados e uma varredura das formas irmãs; gates 61/61, kit 19/19 `barrada`; as 53 linhas do legado não mudaram | `0c66a37` a `0baa305` |
 
 ### Desvios e premissas (implementação)
 
@@ -42,6 +43,14 @@
 - Os gates executam os `vite*.config.*` e `vitest*.config.*` das duas partes, pelo `resolveConfig` do Vite, em processo separado, para conhecer os apelidos.
 - Apelidos não seguidos: configuração com outro nome passada por `--config`, `customResolver` e plugin com `resolveId`.
 
+### Desvios e premissas (ciclo 3)
+
+- A G3 roda o Vitest com `--update=none`: um `toMatchSnapshot()` sem o `.snap` commitado reprova no gate, embora `npm test --prefix api` grave o arquivo e passe.
+- `gates/config/knip-entry-exports.mjs` altera um método interno do Knip 6.55.0 para os plugins não esconderem export sem uso em arquivos de entrada. Falha com erro se o método sumir numa atualização.
+- São descontados por convenção o export padrão de configuração, os ganchos de arquivo citado por configuração, `__mocks__` e os arquivos de `import.meta.glob`.
+- `vi.mock` com fábrica para camada proibida não é acusado, porque não carrega o módulo real.
+- Limites: nome de arquivo montado por concatenação é acusado; a regra de nome interpolado pode aceitar um órfão que case o padrão.
+
 ### Erros de agente
 
 | # | Quando | O que aconteceu | Mudança no harness | Commit |
@@ -61,5 +70,7 @@
 | 13 | Ciclo 2 | O resolvedor novo aceitava um glob vindo do `baseUrl` sem conferir se casava com algum arquivo. Pego pelo teste antes do commit | Testes com `baseUrl` junto de `resolve.alias`, caso positivo e negativo | `05f9422` |
 | 14 | Ciclo 2 | Com `baseUrl`, um texto interpolado gerava G8 falso e um nome de pacote podia virar caminho inexistente. Os testes escritos não cobriam; achado na releitura | Testes negativos com texto interpolado e `baseUrl` fora da parte | `cf807cf`, `05f9422` |
 | 15 | Ciclo 2 | Um experimento sobre as marcações do Knip rodou sem caso de controle e dizia que tudo era honrado. Refeito com controle antes de decidir | Nenhuma | - |
-| 16 | Ciclo 2, achado na avaliação | As correções dos ciclos anteriores não cobriram as entradas que os plugins do Knip registram (export ignorado em `main.tsx` e em testes) nem os snapshots do Vitest | Correção e testes no ciclo 3 | a registrar |
+| 16 | Ciclo 2, achado na avaliação | As correções dos ciclos anteriores não cobriram as entradas que os plugins do Knip registram (export ignorado em `main.tsx` e em testes) nem os snapshots do Vitest | Correção e testes no ciclo 3 | `0c66a37`, `f3e7e64` |
 | 17 | Avaliação do ciclo 2 | Um `mkdir` de pasta existente interrompeu a cadeia e o CLI-GATES-07 rodou na worktree sem o `up`; o resultado foi descartado e refeito. Logs com nomes genéricos gravados na raiz do scratchpad | Nenhuma | - |
+| 18 | Ciclo 3 | Um comando `suíte \| grep \| head && git commit` devolveu 0 com 6 testes falhando, e `0c66a37` entrou sem suíte verde comprovada. As falhas eram de carga (sondagens em paralelo); a repetição passou 57/57 | Nenhuma ainda. A F06 (hook de commit) pode cobrir | - |
+| 19 | Ciclo 3 | Na correção do snapshot, a implementação foi escrita antes de ver os testes falharem. Retirada, confirmado o vermelho e reaplicada | Nenhuma | - |

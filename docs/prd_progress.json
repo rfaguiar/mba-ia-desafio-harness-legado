@@ -39,11 +39,11 @@
         "F01"
       ],
       "status": "fail",
-      "cycles": 2,
+      "cycles": 3,
       "failure_reason": "2 item(s) failed (AC06, AC08); first: EVAL-AC06-11 — snapshot do Vitest acusado em G10; EVAL-AC06-12 — export sem uso em web/src/main.tsx sem linha G10",
       "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-13T02-04-14Z.md",
       "started_at": "2026-12-13T00:02:18Z",
-      "updated_at": "2026-12-13T02:04:14Z",
+      "updated_at": "2026-12-13T02:07:50Z",
       "completed_at": null
     },
     "F04": {
