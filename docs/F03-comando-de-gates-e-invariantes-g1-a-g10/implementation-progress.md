@@ -1,0 +1,37 @@
+# Diário: F03 Comando de gates e invariantes G1 a G10
+
+## Execução 2026-12-12T23-58-29Z (wave 2)
+
+**Paralelo ou serial:** serial, F03 antes da F02. A F03 é Foundation (seção 8 do PRD), e as duas features alteram `scripts/up.mjs` e `scripts/lib/copy-config.mjs` (PT-08 da spec). A F02 só começa com o PR da F03 revisado e a cópia dela derrubada.
+
+**Base:** `origin/main` em `a55462c`. Branch `feature/F03-comando-de-gates-e-invariantes-g1-a-g10`, em worktree própria.
+
+**Conferido:** WSL2 com o repositório em `/home`; Node 24.24.0; Docker 29.7.2 em execução; `gh` autenticado; push do `origin` apontando para o fork. A F01 está `done` em `origin/main`. Não havia branch, worktree nem PR da F03.
+
+**Orçamento:** três ciclos de correção.
+
+### Ciclos
+
+| Ciclo | Papel | Resultado | Commit ou relatório |
+|---|---|---|---|
+| 0 | `implement-feature` | 5 de 5 fases; `npm test` 51/51, API 33/33, gates 31/31, kit 19/19 `barrada`, 27 itens plantados | `79f253a` a `561e4f4` |
+
+### Desvios e premissas (implementação)
+
+- Dois arquivos fora do `Component Overview`: `gates/lib/sources.mjs` e `gates/config/eslint-suppressions.json` (vazio, para um arquivo de supressões na raiz não esconder violação).
+- Os `tsconfig` de `gates/config` guardam só as opções do compilador. A lista de arquivos vai num `tsconfig` temporário, fora do repositório, porque o `include` ignora nomes com ponto e o `.js` de mesmo nome que um `.ts`.
+- `@eslint/js` 10.0.1, com versão exata, além das versões da PT-03.
+- G2: parâmetro começado por `_` não é acusado.
+- G6 cobre também `express-serve-static-core`, e a G4, `.prisma/client`.
+- G3 usa os reporters `default` e `json`.
+
+### Erros de agente
+
+| # | Quando | O que aconteceu | Mudança no harness | Commit |
+|---|---|---|---|---|
+| 1 | Ciclo 0 | A primeira versão da G1 e da G5 confiava no `include` do TypeScript: arquivos ocultos e `.js` gêmeo ficavam fora das duas regras | Testes em `gates/test/types.test.mjs` e `lint.test.mjs` com arquivo oculto, pasta oculta e `.js` gêmeo | `561e4f4` |
+| 2 | Ciclo 0 | A G2 e a G5 foram entregues sem considerar que o ESLint aplica sozinho um arquivo de supressões | Teste "não aceita arquivo de supressões" e `--suppressions-location` apontando para um arquivo vazio dos gates | `acd1341` |
+| 3 | Ciclo 0 | Um rascunho de `report.test.mjs` tinha um teste sem nenhuma asserção. Foi trocado antes de rodar e de commitar | Nenhuma | - |
+| 4 | Ciclo 0 | Três diretórios `/tmp/balcao-gates-*` ficaram para trás na primeira rodada vermelha e foram apagados à mão | Nenhuma | - |
+| 5 | Ciclo 0 | Uma edição automática deixou duas opções na mesma linha de `tsconfig.api.json`, e o commit saiu assim (`79f253a`) | Nenhuma. Formatação corrigida em `561e4f4` | - |
+| 6 | Ciclo 0 | O agente só leu o guia de implementação depois dos commits e não leu o README antes de começar | Nenhuma | - |
