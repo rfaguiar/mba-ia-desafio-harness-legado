@@ -92,7 +92,7 @@ test('não repete a porta de outro serviço da cópia', async () => {
 
 test('trata arquivo ilegível como primeira subida', async () => {
   const start = await freeRange(3)
-  for (const content of ['{ quebrado', 'null', '{"api":"4000"}']) {
+  for (const content of ['{ quebrado', 'null', '{"api":"4000"}', '{"api":-1}', '{"api":0}', '{"api":65536}']) {
     save(content)
     const { api } = await choosePorts(copy, ['api'], { starts: { api: start }, range: 3 })
     assert.equal(api, start)

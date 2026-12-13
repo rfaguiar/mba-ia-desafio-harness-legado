@@ -49,7 +49,7 @@ export function readPorts(stateDir) {
   }
   return Object.fromEntries(
     Object.keys(PORT_STARTS)
-      .filter((name) => Number.isInteger(saved?.[name]))
+      .filter((name) => isPortNumber(saved?.[name]))
       .map((name) => [name, saved[name]]),
   )
 }
@@ -79,6 +79,10 @@ export async function choosePorts(copy, names, options = {}) {
   fs.mkdirSync(copy.stateDir, { recursive: true })
   fs.writeFileSync(portsFile(copy.stateDir), JSON.stringify(ports, null, 2))
   return ports
+}
+
+function isPortNumber(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 65_535
 }
 
 async function firstFree(candidates, taken) {
