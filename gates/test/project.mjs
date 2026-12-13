@@ -21,6 +21,7 @@ const LINKED = ['gates/node_modules', 'api/node_modules', 'web/node_modules']
 const BASE = {
   'api/package.json': '{ "name": "api", "private": true }\n',
   'api/src/main.ts': 'export {}\n',
+  'api/src/base.test.ts': "import { it } from 'vitest'\nit('roda', () => {})\n",
   'web/package.json': '{ "name": "web", "private": true, "type": "module" }\n',
   'web/src/main.tsx': 'export {}\n',
 }
