@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { assertDatabaseUrl, ensureEnvFile, loadCopyConfig, processEnv } from './copy-config.mjs'
+import { ensureEnvFile, loadCopyConfig, processEnv } from './copy-config.mjs'
 
 const EXAMPLE = `DATABASE_URL=postgresql://usuario:segredo@localhost:5432/balcao
 AI_MODE=fake
@@ -40,23 +40,18 @@ test('lê a configuração sem criar o .env', () => {
   assert.equal(fs.existsSync(envFile), false)
 })
 
-test('usa o exemplo para chave ausente', () => {
-  fs.writeFileSync(envFile, 'PORT=4500\n')
-  const config = loadCopyConfig(root)
-  assert.equal(config.api.settings.PORT, '4500')
-  assert.equal(config.api.settings.AI_MODE, 'fake')
+test('usa o exemplo para chave ausente ou vazia', () => {
+  fs.writeFileSync(envFile, 'OPENAI_API_KEY=x\nAI_MODE=\n')
+  const { settings } = loadCopyConfig(root).api
+  assert.equal(settings.OPENAI_API_KEY, 'x')
+  assert.equal(settings.AI_MODE, 'fake')
+  assert.equal(settings.PORT, '4000')
 })
 
-test('usa o exemplo para chave vazia, para nunca apontar os anexos para a pasta da API', () => {
-  fs.writeFileSync(envFile, 'UPLOAD_DIR=\n')
-  assert.equal(loadCopyConfig(root).uploadDir, '/tmp/balcao/uploads')
-})
-
-test('resolve a pasta de anexos relativa a partir da API, como o processo faria', () => {
-  fs.writeFileSync(envFile, 'UPLOAD_DIR=anexos\n')
+test('guarda os anexos dentro da cópia', () => {
   const config = loadCopyConfig(root)
-  assert.equal(config.uploadDir, path.join(root, 'api/anexos'))
-  assert.equal(config.api.settings.UPLOAD_DIR, path.join(root, 'api/anexos'))
+  assert.equal(config.uploadDir, path.join(root, '.balcao/uploads'))
+  assert.equal(config.api.settings.UPLOAD_DIR, path.join(root, '.balcao/uploads'))
 })
 
 test('ignora variável solta no terminal', () => {
@@ -69,40 +64,96 @@ test('ignora variável solta no terminal', () => {
   assert.equal(env.PATH, '/bin')
 })
 
-test('aponta o front para a API da cópia', () => {
-  fs.writeFileSync(envFile, 'PORT=4500\n')
-  assert.equal(loadCopyConfig(root).web.settings.VITE_API_URL, 'http://localhost:4500')
-})
-
-test('informa a porta da API mesmo quando ela é a padrão do HTTP', () => {
-  fs.writeFileSync(envFile, 'PORT=80\n')
-  assert.equal(loadCopyConfig(root).api.port, '80')
-})
-
 test('informa o banco sem credenciais', () => {
   assert.equal(loadCopyConfig(root).database, 'localhost:5432/balcao')
 })
 
-test('informa a porta que o container publica, e não a de DATABASE_URL', () => {
-  fs.writeFileSync(envFile, 'DATABASE_URL=postgresql://usuario:segredo@localhost:6000/balcao\n')
-  assert.equal(loadCopyConfig(root).db.port, '5432')
+const FROM_ANOTHER_COPY = `PORT=4500
+DATABASE_URL=postgresql://outro:outrasenha@localhost:6000/outra
+UPLOAD_DIR=/tmp/outra/uploads
+WEB_ORIGIN=http://localhost:5999
+`
+
+test('ignora os valores de isolamento do .env', () => {
+  fs.writeFileSync(envFile, FROM_ANOTHER_COPY)
+  const config = loadCopyConfig(root)
+  assert.equal(config.api.settings.PORT, '4000')
+  assert.equal(config.api.settings.DATABASE_URL, 'postgresql://usuario:segredo@localhost:5432/balcao')
+  assert.equal(config.api.settings.UPLOAD_DIR, path.join(root, '.balcao/uploads'))
+  assert.equal(config.api.settings.WEB_ORIGIN, 'http://localhost:5173')
+  assert.equal(config.api.url, 'http://localhost:4000')
+  assert.equal(config.db.port, '5432')
 })
 
-test('aceita as duas formas de URL do Postgres', () => {
-  for (const scheme of ['postgresql', 'postgres']) {
-    fs.writeFileSync(envFile, `DATABASE_URL=${scheme}://usuario:segredo@localhost:5432/balcao\n`)
-    assertDatabaseUrl(loadCopyConfig(root))
+test('lista as chaves ignoradas sem os valores', () => {
+  fs.writeFileSync(envFile, FROM_ANOTHER_COPY)
+  assert.deepEqual(loadCopyConfig(root).ignoredKeys, ['PORT', 'DATABASE_URL', 'UPLOAD_DIR', 'WEB_ORIGIN'])
+})
+
+test('não avisa sobre o .env igual ao exemplo, mesmo com chave vazia', () => {
+  assert.deepEqual(loadCopyConfig(root).ignoredKeys, [])
+  ensureEnvFile(root)
+  assert.deepEqual(loadCopyConfig(root).ignoredKeys, [])
+  fs.writeFileSync(envFile, 'PORT=\nDATABASE_URL=\nAI_MODE=openai\n')
+  assert.deepEqual(loadCopyConfig(root).ignoredKeys, [])
+})
+
+test('lista só a chave cujo valor não é o da cópia', () => {
+  fs.writeFileSync(envFile, EXAMPLE.replace('/tmp/balcao/uploads', '/outra/.balcao/uploads'))
+  assert.deepEqual(loadCopyConfig(root).ignoredKeys, ['UPLOAD_DIR'])
+})
+
+function createRoot(dir) {
+  fs.mkdirSync(path.join(dir, 'api'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'api/.env.example'), EXAMPLE)
+  return dir
+}
+
+test('deriva o mesmo projeto do Compose para o mesmo caminho, mesmo por um atalho', () => {
+  const link = `${root}-atalho`
+  fs.symlinkSync(root, link)
+  try {
+    const project = loadCopyConfig(root).composeProject
+    assert.match(project, /^balcao-[0-9a-f]{12}$/)
+    assert.equal(loadCopyConfig(root).composeProject, project)
+    assert.equal(loadCopyConfig(link).composeProject, project)
+  } finally {
+    fs.rmSync(link)
   }
 })
 
-test('recusa DATABASE_URL inválida sem mostrar o valor', () => {
-  // Ainda é uma URL para o Node, com a senha no lugar do caminho.
-  const withoutScheme = 'usuario:segredo@localhost:5432/balcao'
-  for (const value of ['segredo', withoutScheme, 'postgresql://usuario:segredo@localhost:porta/balcao']) {
-    fs.writeFileSync(envFile, `DATABASE_URL=${value}\n`)
-    assert.throws(
-      () => assertDatabaseUrl(loadCopyConfig(root)),
-      ({ message }) => /DATABASE_URL em api\/\.env/.test(message) && !/usuario|segredo/.test(message),
-    )
-  }
+test('separa os projetos de pastas de mesmo nome', () => {
+  const first = createRoot(path.join(root, 'um/balcao'))
+  const second = createRoot(path.join(root, 'outro/balcao'))
+  assert.notEqual(loadCopyConfig(first).composeProject, loadCopyConfig(second).composeProject)
+})
+
+function savePorts(ports) {
+  fs.mkdirSync(path.join(root, '.balcao'), { recursive: true })
+  fs.writeFileSync(path.join(root, '.balcao/ports.json'), JSON.stringify(ports))
+}
+
+test('monta os endereços com as portas da cópia', () => {
+  savePorts({ api: 4001, web: 5174, db: 5433 })
+  const config = loadCopyConfig(root)
+  assert.equal(config.api.url, 'http://localhost:4001')
+  assert.equal(config.web.url, 'http://localhost:5174')
+  assert.equal(config.database, 'localhost:5433/balcao')
+  assert.deepEqual([config.api.port, config.web.port, config.db.port], ['4001', '5174', '5433'])
+  assert.equal(config.api.settings.PORT, '4001')
+  assert.equal(config.api.settings.DATABASE_URL, 'postgresql://usuario:segredo@localhost:5433/balcao')
+})
+
+test('liga front e API da mesma cópia', () => {
+  savePorts({ api: 4001, web: 5174, db: 5433 })
+  const config = loadCopyConfig(root)
+  assert.equal(config.web.settings.VITE_API_URL, 'http://localhost:4001')
+  assert.equal(config.api.settings.WEB_ORIGIN, 'http://localhost:5174')
+})
+
+// A cópia de onde o arquivo veio está nas portas iniciais, que são também os valores do exemplo.
+test('avisa sobre os três valores de um .env vindo da primeira cópia', () => {
+  savePorts({ api: 4001, web: 5174, db: 5433 })
+  fs.writeFileSync(envFile, EXAMPLE.replace('/tmp/balcao/uploads', '/copia-a/.balcao/uploads'))
+  assert.deepEqual(loadCopyConfig(root).ignoredKeys, ['PORT', 'DATABASE_URL', 'UPLOAD_DIR'])
 })

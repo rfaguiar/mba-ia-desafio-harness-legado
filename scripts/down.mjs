@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 import util from 'node:util'
-import { wipeAttachments } from './lib/attachments.mjs'
 import { compose } from './lib/commands.mjs'
 import { loadCopyConfig } from './lib/copy-config.mjs'
 import { stopProcess } from './lib/processes.mjs'
@@ -14,7 +13,7 @@ async function down() {
   const wipe = values.wipe && failures.length === 0
 
   try {
-    compose(config.root, wipe ? ['down', '--volumes'] : ['down'])
+    compose(config, wipe ? ['down', '--volumes'] : ['down'])
   } catch (err) {
     failures.push(err.message)
   }
@@ -24,7 +23,6 @@ async function down() {
   }
 
   if (wipe) {
-    wipeAttachments(config.uploadDir)
     fs.rmSync(config.stateDir, { recursive: true, force: true })
   }
   console.log(`\nCópia encerrada. Banco e anexos foram ${wipe ? 'apagados' : 'preservados'}.`)

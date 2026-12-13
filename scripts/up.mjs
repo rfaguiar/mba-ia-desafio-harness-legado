@@ -1,9 +1,10 @@
 import path from 'node:path'
-import { compose, isContainerRunning, run, succeeds } from './lib/commands.mjs'
-import { assertDatabaseUrl, COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
-import { assertContainerDatabase } from './lib/database-server.mjs'
+import { publishedPort, run, succeeds } from './lib/commands.mjs'
+import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
+import { assertContainerDatabase, startDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
-import { stopProcess } from './lib/processes.mjs'
+import { choosePorts, createPortRetry, readPorts } from './lib/ports.mjs'
+import { findProcesses, stopProcess } from './lib/processes.mjs'
 import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
 
 const MIN_NODE = [22, 12]
@@ -28,15 +29,30 @@ function checkMachine() {
   }
 }
 
-async function prepareDatabase(config) {
-  // O Docker Desktop no WSL não acusa a porta ocupada, e as migrations iriam para o banco de outro programa.
-  if (!isContainerRunning(config.root, 'db')) await assertPortFree({ name: 'db', port: config.db.port })
-  compose(config.root, ['up', '-d', '--wait', 'db'])
-  assertContainerDatabase(config)
-  const bin = path.join(config.api.dir, 'node_modules/.bin')
-  const options = { cwd: config.api.dir, env: processEnv(config.api.settings) }
+/** Escolhe e guarda as portas de `names`, e relê a configuração, a única que as traz. */
+async function choosePortsAndReload(config, names, options) {
+  await choosePorts(config, names, options)
+  return loadCopyConfig(config.root)
+}
+
+/** Devolve a configuração com a porta do banco. As de API e front ainda podem mudar. */
+async function prepareDatabase(beforePorts, avoid) {
+  // Com o banco no ar, vale a porta que o Docker informa, para o container não ser recriado.
+  const inUse = { db: publishedPort(beforePorts, 'db', 5432) }
+  const withDbPort = await choosePortsAndReload(beforePorts, ['db'], { inUse, avoid })
+  await startDatabase(withDbPort)
+  assertContainerDatabase(withDbPort)
+  const bin = path.join(withDbPort.api.dir, 'node_modules/.bin')
+  const options = { cwd: withDbPort.api.dir, env: processEnv(withDbPort.api.settings) }
   run(path.join(bin, 'prisma'), ['migrate', 'deploy'], options)
   run(path.join(bin, 'tsx'), ['prisma/seed.ts'], options)
+  return withDbPort
+}
+
+/** Só os nomes: DATABASE_URL tem a senha do banco. */
+function warnIgnoredKeys({ ignoredKeys }) {
+  if (ignoredKeys.length === 0) return
+  console.log(`Aviso: foram ignorados os valores de ${ignoredKeys.join(', ')} em api/.env. Cada cópia usa os seus.`)
 }
 
 /** Reinstalar apaga node_modules, então quem roda a partir dele para antes e volta com os demais. */
@@ -51,15 +67,23 @@ async function prepareAllDependencies(config, services) {
   }
 }
 
-async function startServices(config, services) {
+/** Devolve a configuração da cópia, com as três portas. */
+async function startServices(withDbPort, avoid) {
+  const saved = readPorts(withDbPort.stateDir)
+  const running = ['api', 'web'].filter((name) => findProcesses(withDbPort, name).length > 0)
+  // As duas juntas, porque cada processo precisa do endereço do outro.
+  const inUse = Object.fromEntries(running.map((name) => [name, saved[name]]))
+  const copy = await choosePortsAndReload(withDbPort, ['api', 'web'], { inUse, avoid })
+  const services = describeServices(copy)
   const outdated = []
   for (const service of services) {
-    if (!(await isUpToDate(config, service))) outdated.push(service)
+    if (!(await isUpToDate(copy, service))) outdated.push(service)
   }
-  for (const service of outdated) await stopProcess(config, service.name)
+  for (const service of outdated) await stopProcess(copy, service.name)
   for (const service of outdated) await assertPortFree(service)
-  for (const service of outdated) startService(config, service)
-  for (const service of outdated) await waitUntilReady(config, service)
+  for (const service of outdated) startService(copy, service)
+  for (const service of outdated) await waitUntilReady(copy, service)
+  return copy
 }
 
 function printCopy({ api, web, database, uploadDir }) {
@@ -79,19 +103,22 @@ async function up() {
 
   step('Preparando a configuração')
   ensureEnvFile(COPY_ROOT)
-  const config = loadCopyConfig()
-  assertDatabaseUrl(config)
-  const services = describeServices(config)
+  // As portas aqui são as da subida anterior, ou as iniciais: só serve para o que não depende delas.
+  const beforePorts = loadCopyConfig()
 
   step('Conferindo as dependências')
-  await prepareAllDependencies(config, services)
+  await prepareAllDependencies(beforePorts, describeServices(beforePorts))
+
+  const retryOnTakenPort = createPortRetry()
 
   step('Preparando o banco')
-  await prepareDatabase(config)
+  const withDbPort = await retryOnTakenPort((avoid) => prepareDatabase(beforePorts, avoid))
 
   step('Subindo API, worker e front')
-  await startServices(config, services)
-  printCopy(config)
+  const copy = await retryOnTakenPort((avoid) => startServices(withDbPort, avoid))
+  // Só depois das portas escolhidas se sabe o que vale na cópia.
+  warnIgnoredKeys(copy)
+  printCopy(copy)
 }
 
 try {
