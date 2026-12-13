@@ -18,6 +18,7 @@
 | 0 | `evaluator` | `clean`: 24 de 24 itens, 11 de 11 critérios (10 AC e INT-01); caixa-preta do base 51/51 em cada cópia | `eval-report-2026-12-13T03-51-13Z.md`, sobre `bdc0aa0` |
 | 0 | `code-review` | Standards: 1 violação menor de processo e 7 cheiros (1 importante). Spec: 4 menores. Nenhum bloqueante | Ver "Revisão do diff" |
 | 1 | `fix-runner` | Quatro achados corrigidos; `npm test` 76/76, API 35/35 | `23a3e33` a `ec8cea4` |
+| 1 | `evaluator` | `clean`: 24 de 24 itens, 11 de 11 critérios; `npm test` 76/76, API 35/35; caixa-preta do base 51/51 em cada cópia | `eval-report-2026-12-13T08-56-04Z.md`, sobre `fe95425` |
 
 ### Desvios e premissas (implementação)
 
@@ -45,6 +46,10 @@
 
 - Um programa que não seja Postgres e tome a porta do banco bem no meio da subida agora a faz parar (P1001), em vez de levar a outra porta. Nenhum banco é alterado. Outro Postgres continua levando a outra porta.
 
+### Interrupção
+
+A segunda avaliação parou no limite de uso da sessão e foi retomada no mesmo agente. Antes da interrupção ele só tinha lido arquivos.
+
 ### Erros de agente
 
 | # | Quando | O que aconteceu | Mudança no harness | Commit |
@@ -57,3 +62,4 @@
 | 6 | Ciclo 0, achado na revisão | A implementação tratava qualquer falha da consulta ao banco como porta tomada, inclusive passageira, o que trocaria o endereço de uma cópia no ar | Teste em `scripts/lib/database-server.test.mjs` | `23a3e33` |
 | 7 | Ciclo 1 | Uma espera por `pg_isready` encadeada com `&&` devolveu erro e a subida não rodou; percebido pelo log ausente e repetido | Nenhuma | - |
 | 8 | Ciclo 1 | O `npm install` que o `CLAUDE.md` manda rodar reescreveu os dois lockfiles; restaurados antes do commit | Nenhuma aqui. Candidato para a F07: trocar a regra por `npm ci` ou deixar a instalação para a subida | - |
+| 9 | Avaliação do ciclo 1 | O avaliador esperou por um texto que já existia na tela anterior e seguiu antes da navegação; percebido no retrato da página e refeito | Nenhuma | - |
