@@ -23,13 +23,13 @@
       "dependencies": [
         "F01"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F02-copias-isoladas-ao-mesmo-tempo/eval-report-2026-12-13T03-51-13Z.md",
       "started_at": "2026-12-13T03:26:12Z",
-      "updated_at": "2026-12-13T03:50:03Z",
-      "completed_at": null
+      "updated_at": "2026-12-13T04:03:33Z",
+      "completed_at": "2026-12-13T04:03:33Z"
     },
     "F03": {
       "name": "Comando de gates e invariantes G1 a G10",
