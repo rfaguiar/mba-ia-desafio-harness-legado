@@ -18,7 +18,7 @@ beforeEach(() => {
   copy = createTestCopy('balcao-down-')
   const { root } = copy
   bin = path.join(root, 'bin')
-  uploadDir = path.join(root, 'anexos')
+  uploadDir = path.join(root, '.balcao/uploads')
   dockerLog = path.join(root, 'docker.log')
 
   fs.cpSync(fileURLToPath(new URL('.', import.meta.url)), path.join(root, 'scripts'), { recursive: true })
@@ -26,9 +26,9 @@ beforeEach(() => {
   fs.writeFileSync(path.join(root, 'api/node_modules/idle.cjs'), 'setInterval(() => {}, 1000)')
   fs.writeFileSync(
     path.join(root, 'api/.env.example'),
-    `DATABASE_URL=postgresql://localhost:5432/balcao\nPORT=4000\nUPLOAD_DIR=${uploadDir}\n`,
+    'DATABASE_URL=postgresql://localhost:5432/balcao\nPORT=4000\nUPLOAD_DIR=/tmp/balcao/uploads\n',
   )
-  fs.mkdirSync(uploadDir)
+  fs.mkdirSync(uploadDir, { recursive: true })
   fs.writeFileSync(path.join(uploadDir, ATTACHMENT), 'anexo')
   fs.mkdirSync(bin)
   writeExecutable('docker', `echo "$@" >> '${dockerLog}'`)
@@ -90,7 +90,7 @@ test('não apaga nada com --wipe enquanto um processo continua no ar', () => {
   assert.match(fs.readFileSync(dockerLog, 'utf8'), / down\n$/)
 })
 
-test('apaga banco, anexos e registro com --wipe quando tudo encerra', () => {
+test('apaga tudo da cópia com --wipe quando tudo encerra', () => {
   const { status } = down(['--wipe'])
   assert.equal(status, 0)
   assert.deepEqual(running(), [])

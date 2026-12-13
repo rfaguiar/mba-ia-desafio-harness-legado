@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { compose, isContainerRunning, run, succeeds } from './lib/commands.mjs'
-import { assertDatabaseUrl, COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
+import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { assertContainerDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { stopProcess } from './lib/processes.mjs'
@@ -26,6 +26,12 @@ function checkMachine() {
   if (!succeeds('docker', ['version'])) {
     throw new Error('O Docker está instalado, mas não responde. Inicie o Docker e tente de novo.')
   }
+}
+
+/** Só os nomes: DATABASE_URL tem a senha do banco. */
+function warnIgnoredKeys({ ignoredKeys }) {
+  if (ignoredKeys.length === 0) return
+  console.log(`Aviso: foram ignorados os valores de ${ignoredKeys.join(', ')} em api/.env. Cada cópia usa os seus.`)
 }
 
 async function prepareDatabase(config) {
@@ -80,7 +86,7 @@ async function up() {
   step('Preparando a configuração')
   ensureEnvFile(COPY_ROOT)
   const config = loadCopyConfig()
-  assertDatabaseUrl(config)
+  warnIgnoredKeys(config)
   const services = describeServices(config)
 
   step('Conferindo as dependências')

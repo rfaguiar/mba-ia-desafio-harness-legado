@@ -26,7 +26,8 @@ test('recusa outro servidor, e diz qual banco, que nada mudou e o que fazer', ()
   const message = refusal('7644444444444444444')
   assert.match(message, /localhost:6000\/balcao não é o Postgres do container desta cópia/)
   assert.match(message, /Nenhum banco foi alterado/)
-  assert.match(message, /DATABASE_URL em api\/\.env/)
+  assert.match(message, /porta 5432/)
+  assert.doesNotMatch(message, /DATABASE_URL/)
 })
 
 test('recusa o servidor que não pôde ser consultado', () => {

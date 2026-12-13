@@ -14,8 +14,8 @@ const QUERY_BY_URL = `
 `
 
 /**
- * Precisa vir antes de qualquer escrita: DATABASE_URL pode apontar para outro servidor, e no Docker Desktop
- * outro programa pode atender na porta do container sem que o Docker acuse.
+ * Precisa vir antes de qualquer escrita: no Docker Desktop, outro programa pode atender na porta do container
+ * sem que o Docker acuse.
  */
 export function assertContainerDatabase(config) {
   assertSameServer(config, { containerId: readFromContainer(config), urlId: readFromUrl(config) })
@@ -29,9 +29,8 @@ export function assertSameServer({ database, db }, { containerId, urlId }) {
       ? `não foi possível consultar o banco ${database}.`
       : `o banco ${database} não é o Postgres do container desta cópia.`
   throw new Error(
-    `${problem} Nenhum banco foi alterado. Confira DATABASE_URL em api/.env: ela precisa apontar para o container, ` +
-      `em localhost:${db.port}, com usuário e senha válidos. Se já aponta, outro programa ` +
-      'pode estar atendendo nessa porta: libere a porta. Depois, rode `npm run up` de novo.',
+    `${problem} Nenhum banco foi alterado. Outro programa pode estar atendendo na porta ${db.port}: ` +
+      'libere a porta e rode `npm run up` de novo.',
   )
 }
 
