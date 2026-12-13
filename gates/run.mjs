@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { check as imports } from './lib/imports.mjs'
 import { check as lint } from './lib/lint.mjs'
 import { formatList } from './lib/report.mjs'
 import { RULES } from './lib/rules.mjs'
@@ -9,7 +10,7 @@ import { check as types } from './lib/types.mjs'
 import { check as unitTests } from './lib/unit-tests.mjs'
 
 const ROOT = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)))
-const TOOLS = { types, lint, 'unit-tests': unitTests }
+const TOOLS = { types, lint, 'unit-tests': unitTests, imports }
 const PARTS = ['gates', 'api', 'web']
 
 function requestedRules(args) {
