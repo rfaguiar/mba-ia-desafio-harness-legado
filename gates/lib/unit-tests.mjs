@@ -1,10 +1,10 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { listSources } from './sources.mjs'
 import { guard, requireExplained, runTool } from './tool.mjs'
 
 const CONFIG = 'api/vitest.config.mts'
-const TEST_FILE = /\.test\.ts$/
 
 /** A G3 pede que os testes rodem e passem, então cada arquivo do padrão precisa aparecer e passar no relatório. */
 export function check({ root }) {
@@ -20,7 +20,9 @@ export function check({ root }) {
       const result = await runTool(process.execPath, args, { cwd: api })
 
       const ran = readReport(root, reportFile)
-      const failed = findTestFiles(root).flatMap((file) => {
+      // Os arquivos do padrão fixo `api/src/**\/*.test.ts`, sem depender da configuração do Vitest.
+      const expected = listSources(root, 'api/src').filter((file) => file.endsWith('.test.ts'))
+      const failed = expected.flatMap((file) => {
         const problem = problemOf(ran.get(file))
         return problem ? [{ file, problem }] : []
       })
@@ -31,14 +33,6 @@ export function check({ root }) {
       fs.rmSync(temporary, { recursive: true, force: true })
     }
   })
-}
-
-/** Os arquivos do padrão fixo `api/src/**\/*.test.ts`, sem depender da configuração do Vitest. */
-function findTestFiles(root) {
-  return fs
-    .readdirSync(path.join(root, 'api/src'), { recursive: true })
-    .filter((file) => TEST_FILE.test(file) && !file.split(path.sep).includes('node_modules'))
-    .map((file) => path.posix.join('api/src', file))
 }
 
 /** Sem relatório, o Vitest quebrou antes de rodar: nenhum arquivo consta. */

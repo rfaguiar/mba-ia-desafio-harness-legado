@@ -60,3 +60,16 @@ test('não deixa arquivo de declaração do projeto fora da verificação', (t) 
 
   assert.deepEqual(list, ['G1 api/src/tipos.d.ts', 'G1 web/src/tipos.d.ts'])
 })
+
+test('verifica também o que o include do compilador deixa de fora', (t) => {
+  // Arquivo ou pasta com ponto no nome, e JavaScript com o mesmo nome de um TypeScript.
+  const planted = ['api/src/.oculto/a.ts', 'api/src/.b.ts', 'api/src/par.js', 'web/src/.c.ts', 'web/.oculto.ts']
+  const files = Object.fromEntries(planted.map((file) => [file, WRONG]))
+  files['api/src/par.js'] = "/** @type {number} */\nexport const prazo = 'dez'\n"
+  const project = createProject({ ...files, 'api/src/par.ts': 'export {}\n' })
+  t.after(project.remove)
+
+  const { list } = project.gates('G1')
+
+  assert.deepEqual(list, planted.map((file) => `G1 ${file}`).sort())
+})

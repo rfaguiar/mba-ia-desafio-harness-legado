@@ -3,14 +3,8 @@
   "compilerOptions": {
     "typeRoots": ["../../api/node_modules/@types"],
     "allowJs": true,
-    "checkJs": true, "noEmit": true,
+    "checkJs": true,
+    "noEmit": true,
     "skipLibCheck": false
-  },
-  "include": ["../../api/**/*"],
-  "exclude": [
-    "../../api/node_modules",
-    "../../api/dist",
-    "../../api/vitest.config.mts",
-    "../../api/vitest.integration.config.mts"
-  ]
+  }
 }

@@ -1,6 +1,8 @@
 import js from '@eslint/js'
 import path from 'node:path'
+import ts from 'typescript'
 import tseslint from 'typescript-eslint'
+import { listSources } from '../lib/sources.mjs'
 import noEnvOutsideConfig from './no-env-outside-config.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
@@ -14,13 +16,24 @@ const computedPaths = [
   'Property[key.name="createRequire"]',
 ].map((selector) => ({ selector, message: 'Importe com um caminho fixo, que os gates consigam ler.' }))
 
-/** A G5 usa os tipos, então cada parte aponta o projeto TypeScript que contém o código dela. */
+/** O programa TypeScript com todo o código de uma parte, inclusive o que o `include` deixaria de fora. */
+function programOf(part) {
+  const config = path.join(root, `gates/config/tsconfig.${part}.json`)
+  const { options } = ts.getParsedCommandLineOfConfigFile(config, {}, {
+    ...ts.sys,
+    onUnRecoverableConfigFileDiagnostic({ messageText }) {
+      throw new Error(ts.flattenDiagnosticMessageText(messageText, '\n'))
+    },
+  })
+  const files = listSources(root, `${part}/src`).map((file) => path.join(root, file))
+  return ts.createProgram(files, options)
+}
+
+/** A G5 usa os tipos, então o lint do código de cada parte recebe o programa dela. */
 function sourceOf(part) {
   return {
     files: [`${part}/src/**`],
-    languageOptions: {
-      parserOptions: { project: `gates/config/tsconfig.${part}.json`, tsconfigRootDir: root },
-    },
+    languageOptions: { parserOptions: { programs: [programOf(part)] } },
     rules: { 'no-restricted-syntax': ['error', ...computedPaths] },
   }
 }

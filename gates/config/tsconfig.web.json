@@ -5,6 +5,5 @@
     "allowJs": true,
     "checkJs": true,
     "skipLibCheck": false
-  },
-  "include": ["../../web/src/**/*"]
+  }
 }

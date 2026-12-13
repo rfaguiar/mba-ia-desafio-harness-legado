@@ -113,3 +113,14 @@ test('aceita a leitura em config e o uso do valor fora dela', (t) => {
   assert.equal(code, 0, output)
   assert.deepEqual(list, [])
 })
+
+test('lê o ambiente também nos arquivos que o include do compilador deixa de fora', (t) => {
+  const read = 'export const a = process.env.AI_MODE\n'
+  const planted = { 'api/src/.oculto/a.ts': read, 'api/src/.b.ts': read, 'api/src/par.js': read }
+  const project = createProject({ ...CLEAN, ...planted, 'api/src/par.ts': 'export {}\n' })
+  t.after(project.remove)
+
+  const { list } = project.gates('G2', 'G5')
+
+  assert.deepEqual(list, Object.keys(planted).map((file) => `G5 ${file}`).sort())
+})
