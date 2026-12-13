@@ -177,3 +177,62 @@ test('acusa a configuração da ferramenta escondida no package.json', (t) => {
 
   assert.ok(list.includes('G10 api/package.json'), list.join('\n'))
 })
+
+test('acusa dependência sem uso em qualquer seção do package.json', (t) => {
+  const sections = (prefix) => ({
+    optionalDependencies: { [`${prefix}-opcional`]: '1', 'usado-opcional': '1' },
+    peerDependencies: { [`${prefix}-par`]: '1', [`${prefix}-par-opcional`]: '1', 'usado-par': '1' },
+    peerDependenciesMeta: { [`${prefix}-par-opcional`]: { optional: true } },
+    devDependencies: { knip: '1', '@types/jest': '1' },
+  })
+  const files = packages()
+  for (const part of ['api', 'web']) {
+    const file = `${part}/package.json`
+    const manifest = JSON.parse(files[file])
+    const added = sections(part)
+    files[file] = json({ ...manifest, ...added, devDependencies: { ...manifest.devDependencies, ...added.devDependencies } })
+  }
+  const uses = "import 'usado-opcional'\nimport 'usado-par'\n"
+  const { code, list, output } = listOf(t, {
+    ...files,
+    'api/src/main.ts': uses,
+    'web/src/main.tsx': uses,
+  })
+
+  assert.equal(code, 1, output)
+  const names = (part) => ['@types/jest', 'knip', `${part}-opcional`, `${part}-par`, `${part}-par-opcional`]
+  const expected = ['api', 'web'].flatMap((part) => names(part).map((name) => `G10 ${part}/package.json ${name}`))
+  assert.deepEqual(list, expected.sort())
+})
+
+test('acusa arquivo sem uso que não é código nem folha de estilo', (t) => {
+  const orphans = ['api/src/utils/tabela.json', 'web/src/utils/dados.json', 'web/src/logo.svg', 'web/src/leia.txt']
+  const used = {
+    'api/src/dados/importado.json': '{}\n',
+    'api/src/dados/lido.txt': 'x\n',
+    'web/src/icones/um.svg': '<svg/>\n',
+    'web/src/por-url.svg': '<svg/>\n',
+    'web/src/no-css.svg': '<svg/>\n',
+    'web/src/no-html.svg': '<svg/>\n',
+  }
+  const { code, list, output } = listOf(t, {
+    ...Object.fromEntries(orphans.map((file) => [file, '{}\n'])),
+    ...used,
+    'api/src/main.ts': [
+      "import dados from './dados/importado.json'",
+      "import path from 'node:path'",
+      "console.log(dados, path.join(__dirname, 'dados', 'lido.txt'))",
+      '',
+    ].join('\n'),
+    'web/index.html': '<link rel="icon" href="/src/no-html.svg">\n<script type="module" src="/src/main.tsx"></script>\n',
+    'web/src/main.tsx': [
+      "import './estilo.css'",
+      "console.log(new URL('./por-url.svg', import.meta.url), import.meta.glob('./icones/*.svg'))",
+      '',
+    ].join('\n'),
+    'web/src/estilo.css': '.a { background: url(no-css.svg); }\n',
+  })
+
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, orphans.map((file) => `G10 ${file}`).sort())
+})

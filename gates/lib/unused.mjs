@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { checkAssets } from './assets.mjs'
+import { checkManifest, checkOwnConfig } from './manifest.mjs'
 import { parseSource } from './parse.mjs'
 import { listSources } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
@@ -13,23 +15,29 @@ const CODE = ['files', 'exports', 'types', 'nsExports', 'nsTypes']
 const EXEMPTING_TAG = /@(public|beta|alias)(?![A-Za-z0-9_])/
 
 export async function check({ root }) {
-  const checks = [checkPart, checkTags, checkOwnConfig]
+  const manifest = (root, part) => checkManifest(root, part, (directory, include) => runKnip(root, part, directory, include))
+  const checks = [checkPart, checkTags, checkOwnConfig, manifest, checkAssets]
   return mergeResults(await Promise.all(PARTS.flatMap((part) => checks.map((run) => run(root, part)))))
 }
 
+/** Roda a ferramenta numa pasta, que é a parte ou uma cópia dela, com a configuração da parte. */
+async function runKnip(root, part, directory, include) {
+  const args = [
+    ...['--directory', directory, '--config', path.join(root, `gates/config/knip.${part}.mjs`)],
+    ...['--include', include, '--include-entry-exports', '--reporter', 'json'],
+    // Sem as duas opções, o .gitignore e um arquivo de supressões escondem achados.
+    ...['--no-gitignore', '--no-suppressions', '--no-progress'],
+  ]
+  const result = await runGateTool('knip/bin/knip.js', args, { cwd: root })
+  const { issues } = JSON.parse(result.stdout || '{"issues":[]}')
+  requireExplained(result, issues)
+  return { issues }
+}
+
 function checkPart(root, part) {
-  const config = `gates/config/knip.${part}.mjs`
-  return guard(['G10'], config, async () => {
-    const args = [
-      ...['--directory', part, '--config', path.join(root, config)],
-      ...['--include', ISSUES, '--include-entry-exports', '--reporter', 'json'],
-      // Sem as duas opções, o .gitignore e um arquivo de supressões escondem achados.
-      ...['--no-gitignore', '--no-suppressions', '--no-progress'],
-    ]
-    const result = await runGateTool('knip/bin/knip.js', args, { cwd: root })
-    const { issues } = JSON.parse(result.stdout || '{"issues":[]}')
+  return guard(['G10'], `gates/config/knip.${part}.mjs`, async () => {
+    const { issues } = await runKnip(root, part, part, ISSUES)
     const violations = issues.flatMap((issue) => toViolations(part, issue))
-    requireExplained(result, violations)
     return { violations, details: issues.flatMap((issue) => toDetails(part, issue)).join('\n') }
   })
 }
@@ -65,14 +73,4 @@ function isMarked(code, file) {
   if (!EXEMPTING_TAG.test(code)) return false
   const parsed = parseSource(code, file)
   return !parsed || parsed.ast.comments.some(({ value }) => EXEMPTING_TAG.test(value))
-}
-
-/** A ferramenta junta a chave `knip` do package.json à configuração dos gates, e ela pode ignorar achados. */
-function checkOwnConfig(root, part) {
-  const file = `${part}/package.json`
-  return guard(['G10'], file, async () => {
-    const { knip } = JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
-    if (knip === undefined) return { violations: [], details: '' }
-    return { violations: [{ rule: 'G10', file }], details: `${file}: a chave "knip" esconde arquivo, export ou dependência` }
-  })
 }
