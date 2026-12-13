@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { setImmediate as nextTurn } from 'node:timers/promises'
 import { processEnv } from './copy-config.mjs'
+import { PortTakenError } from './ports.mjs'
 import { findProcesses, hasExited, logPath, registeredProcess, startProcess } from './processes.mjs'
 import { isPortFree, logContains, responds, waitFor } from './readiness.mjs'
 
@@ -19,7 +20,7 @@ export function describeServices(config) {
       name: 'api',
       ...watchedScript(api, 'src/main.ts'),
       port: api.port,
-      responds: () => responds(`${api.url}/api/health`),
+      responds: () => announcesAndResponds(config, 'api', 'API rodando', `${api.url}/api/health`),
     },
     {
       name: 'worker',
@@ -35,9 +36,25 @@ export function describeServices(config) {
       script: localBin(web, 'vite'),
       processCount: 1,
       port: web.port,
-      responds: () => responds(web.url),
+      responds: () => announcesAndResponds(config, 'web', 'Local:', web.url),
     },
   ]
+}
+
+/**
+ * A resposta na porta não basta: entre a escolha e o início, outra cópia pode tomá-la e responder no lugar. Por
+ * isso, o log do próprio processo também precisa dizer que ele passou a atender.
+ */
+async function announcesAndResponds(copy, name, announcement, url) {
+  return logContains(logPath(copy, name), announcement) && (await responds(url))
+}
+
+/** A API e o Vite dizem no log que não conseguiram a porta. */
+function lostPort(copy, { name, port }) {
+  if (!port) return false
+  const taken = new RegExp(`EADDRINUSE: address already in use \\S*:${port}\\b|Port ${port} is already in use`)
+  const logFile = logPath(copy, name)
+  return fs.existsSync(logFile) && taken.test(fs.readFileSync(logFile, 'utf8'))
 }
 
 /** Vale quando o processo está no ar, pronto e com a configuração atual, e a subida pode mantê-lo. */
@@ -51,10 +68,7 @@ export async function isUpToDate(config, service) {
 export async function assertPortFree({ name, port }) {
   if (!port) return
   if (await isPortFree(port)) return
-  throw new Error(
-    `a porta ${port}, do serviço ${name}, está ocupada por um programa que não é desta cópia. ` +
-      'Nada de fora foi encerrado. Libere a porta e rode `npm run up` de novo.',
-  )
+  throw new PortTakenError(name, port)
 }
 
 export function startService(config, service) {
@@ -74,11 +88,12 @@ export async function waitUntilReady(config, service) {
   const settled = await waitFor(
     async () => {
       ready = await isReady(config, service)
-      return ready || hasExited(config, service.name)
+      return ready || lostPort(config, service) || hasExited(config, service.name)
     },
     { timeoutMs: READY_TIMEOUT_MS },
   )
   if (ready) return
+  if (lostPort(config, service)) throw new PortTakenError(service.name, service.port)
 
   // O erro de um executável ausente só chega ao log na próxima volta do event loop.
   await nextTurn()

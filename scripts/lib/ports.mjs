@@ -5,6 +5,39 @@ import { isPortFree } from './readiness.mjs'
 /** A primeira cópia da máquina fica com os endereços de sempre, e as seguintes com as portas acima deles. */
 export const PORT_STARTS = { api: 4000, web: 5173, db: 5432 }
 const PORT_RANGE = 100
+const PORT_ATTEMPTS = 3
+
+/** A porta de um serviço está com quem não é desta cópia, e a subida pode tentar outra. */
+export class PortTakenError extends Error {
+  constructor(service, port, message) {
+    super(
+      message ??
+        `a porta ${port}, do serviço ${service}, está ocupada por um programa que não é desta cópia. ` +
+          'Nada de fora foi encerrado. Libere a porta e rode `npm run up` de novo.',
+    )
+    this.port = Number(port)
+  }
+}
+
+/**
+ * Devolve como repetir uma etapa quando a porta é tomada entre a escolha e o início. A etapa recebe as portas
+ * a evitar, e o limite de tentativas vale para a subida inteira.
+ */
+export function createPortRetry(attempts = PORT_ATTEMPTS) {
+  let taken = 0
+  return async function retry(step) {
+    const avoid = []
+    for (;;) {
+      try {
+        return await step(avoid)
+      } catch (err) {
+        if (!(err instanceof PortTakenError) || ++taken >= attempts) throw err
+        console.log(`A porta ${err.port} foi tomada por outro programa. Tentando outra.`)
+        avoid.push(err.port)
+      }
+    }
+  }
+}
 
 /** Portas guardadas pela cópia. Arquivo ausente ou ilegível equivale a uma primeira subida. */
 export function readPorts(stateDir) {
@@ -23,16 +56,19 @@ export function readPorts(stateDir) {
 
 /**
  * Escolhe e guarda a porta de cada serviço de `names`. A porta de `inUse`, ocupada por esta mesma cópia, é mantida.
- * Depois dela vale a guardada, se estiver livre, e só então a primeira livre da faixa. Devolve todas as guardadas.
+ * Depois dela vale a guardada, se estiver livre, e só então a primeira livre da faixa. As de `avoid`, tomadas nesta
+ * subida, ficam de fora. Devolve todas as guardadas.
  */
-export async function choosePorts(copy, names, { inUse = {}, starts = PORT_STARTS, range = PORT_RANGE } = {}) {
+export async function choosePorts(copy, names, options = {}) {
+  const { inUse = {}, avoid = [], starts = PORT_STARTS, range = PORT_RANGE } = options
   const saved = readPorts(copy.stateDir)
   const others = Object.entries(saved).filter(([name]) => !names.includes(name))
-  const taken = new Set(others.map(([, port]) => port))
+  const taken = new Set([...others.map(([, port]) => port), ...avoid])
   const chosen = {}
   for (const name of names) {
     const inRange = Array.from({ length: range }, (_, i) => starts[name] + i)
-    chosen[name] = inUse[name] ?? (await firstFree([saved[name], ...inRange], taken))
+    const kept = avoid.includes(inUse[name]) ? undefined : inUse[name]
+    chosen[name] = kept ?? (await firstFree([saved[name], ...inRange], taken))
     if (chosen[name] === undefined) {
       throw new Error(`nenhuma porta livre para o serviço ${name} entre ${inRange[0]} e ${inRange.at(-1)}.`)
     }

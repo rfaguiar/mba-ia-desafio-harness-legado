@@ -1,5 +1,7 @@
-import { compose, run } from './commands.mjs'
+import { compose, isContainerRunning, run } from './commands.mjs'
 import { processEnv } from './copy-config.mjs'
+import { PortTakenError } from './ports.mjs'
+import { isPortFree } from './readiness.mjs'
 
 // O Postgres sorteia este número ao criar os dados, e ele vale para todas as bases do servidor.
 const QUERY = 'SELECT system_identifier::text AS id FROM pg_control_system()'
@@ -12,6 +14,19 @@ const QUERY_BY_URL = `
     return prisma.$disconnect()
   })
 `
+
+/**
+ * Sobe o container do banco. A falha do Compose é porta tomada quando o container não ficou no ar e outro
+ * ocupa a porta: assim a conferência não depende do texto de cada versão do Docker.
+ */
+export async function startDatabase(copy) {
+  try {
+    compose(copy, ['up', '-d', '--wait', 'db'])
+  } catch (err) {
+    if (isContainerRunning(copy, 'db') || (await isPortFree(copy.db.port))) throw err
+    throw new PortTakenError('db', copy.db.port)
+  }
+}
 
 /**
  * Precisa vir antes de qualquer escrita: no Docker Desktop, outro programa pode atender na porta do container
@@ -28,7 +43,9 @@ export function assertSameServer({ database, db }, { containerId, urlId }) {
     urlId === null
       ? `não foi possível consultar o banco ${database}.`
       : `o banco ${database} não é o Postgres do container desta cópia.`
-  throw new Error(
+  throw new PortTakenError(
+    'db',
+    db.port,
     `${problem} Nenhum banco foi alterado. Outro programa pode estar atendendo na porta ${db.port}: ` +
       'libere a porta e rode `npm run up` de novo.',
   )

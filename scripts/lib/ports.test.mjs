@@ -4,7 +4,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { choosePorts, readPorts } from './ports.mjs'
+import { choosePorts, createPortRetry, PortTakenError, readPorts } from './ports.mjs'
 import { isPortFree } from './readiness.mjs'
 
 let copy
@@ -107,4 +107,52 @@ test('informa a faixa quando nenhuma porta está livre', async () => {
     choosePorts(copy, ['web'], { starts: { web: start }, range: 2 }),
     new RegExp(`serviço web entre ${start} e ${start + 1}`),
   )
+})
+
+test('não volta à porta tomada nesta subida, nem quando a cópia a segurava', async () => {
+  const start = await freeRange(3)
+  save({ db: start })
+  const { db } = await choosePorts(copy, ['db'], { starts: { db: start }, range: 3, inUse: { db: start }, avoid: [start] })
+  assert.equal(db, start + 1)
+})
+
+test('repete a etapa sem a porta tomada, e dá a ela o resultado', async () => {
+  const retry = createPortRetry(3)
+  const calls = []
+  const result = await retry(async (avoid) => {
+    calls.push([...avoid])
+    if (calls.length === 1) throw new PortTakenError('api', '4000')
+    return 'no ar'
+  })
+  assert.equal(result, 'no ar')
+  assert.deepEqual(calls, [[], [4000]])
+})
+
+test('desiste depois de três tentativas na subida, dizendo o serviço e a porta', async () => {
+  const retry = createPortRetry(3)
+  let tries = 0
+  const takeOnce = async () => {
+    if (++tries === 1) throw new PortTakenError('db', 5432)
+  }
+  await retry(takeOnce)
+  let port = 4000
+  await assert.rejects(
+    retry(async () => {
+      throw new PortTakenError('api', port++)
+    }),
+    /a porta 4001, do serviço api, está ocupada/,
+  )
+  assert.equal(port, 4002)
+})
+
+test('não repete a etapa por outra falha', async () => {
+  let tries = 0
+  await assert.rejects(
+    createPortRetry(3)(async () => {
+      tries += 1
+      throw new Error('o compose quebrou')
+    }),
+    /o compose quebrou/,
+  )
+  assert.equal(tries, 1)
 })

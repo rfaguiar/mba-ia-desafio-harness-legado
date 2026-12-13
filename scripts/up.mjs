@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { compose, publishedPort, run, succeeds } from './lib/commands.mjs'
+import { publishedPort, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
-import { assertContainerDatabase } from './lib/database-server.mjs'
+import { assertContainerDatabase, startDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
-import { choosePorts, readPorts } from './lib/ports.mjs'
+import { choosePorts, createPortRetry, readPorts } from './lib/ports.mjs'
 import { findProcesses, stopProcess } from './lib/processes.mjs'
 import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
 
@@ -30,15 +30,16 @@ function checkMachine() {
 }
 
 /** Escolhe e guarda as portas de `names`, e devolve a configuração com elas. */
-async function withPorts(config, names, inUse) {
-  await choosePorts(config, names, { inUse })
+async function withPorts(config, names, options) {
+  await choosePorts(config, names, options)
   return loadCopyConfig()
 }
 
-async function prepareDatabase(initial) {
+async function prepareDatabase(initial, avoid) {
   // Com o banco no ar, vale a porta que o Docker informa, para o container não ser recriado.
-  const config = await withPorts(initial, ['db'], { db: publishedPort(initial, 'db', 5432) })
-  compose(config, ['up', '-d', '--wait', 'db'])
+  const inUse = { db: publishedPort(initial, 'db', 5432) }
+  const config = await withPorts(initial, ['db'], { inUse, avoid })
+  await startDatabase(config)
   assertContainerDatabase(config)
   const bin = path.join(config.api.dir, 'node_modules/.bin')
   const options = { cwd: config.api.dir, env: processEnv(config.api.settings) }
@@ -64,12 +65,12 @@ async function prepareAllDependencies(config, services) {
   }
 }
 
-async function startServices(initial) {
+async function startServices(initial, avoid) {
   const saved = readPorts(initial.stateDir)
   const running = ['api', 'web'].filter((name) => findProcesses(initial, name).length > 0)
   // As duas juntas, porque cada processo precisa do endereço do outro.
   const inUse = Object.fromEntries(running.map((name) => [name, saved[name]]))
-  const config = await withPorts(initial, ['api', 'web'], inUse)
+  const config = await withPorts(initial, ['api', 'web'], { inUse, avoid })
   const services = describeServices(config)
   const outdated = []
   for (const service of services) {
@@ -104,11 +105,13 @@ async function up() {
   step('Conferindo as dependências')
   await prepareAllDependencies(config, describeServices(config))
 
+  const retryOnTakenPort = createPortRetry()
+
   step('Preparando o banco')
-  await prepareDatabase(config)
+  await retryOnTakenPort((avoid) => prepareDatabase(config, avoid))
 
   step('Subindo API, worker e front')
-  const copy = await startServices(config)
+  const copy = await retryOnTakenPort((avoid) => startServices(config, avoid))
   // Só depois das portas escolhidas se sabe o que vale na cópia.
   warnIgnoredKeys(copy)
   printCopy(copy)

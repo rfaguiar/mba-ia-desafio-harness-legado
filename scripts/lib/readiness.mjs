@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import net from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
+import util from 'node:util'
 
 /** Repete `check` até ele valer ou o tempo acabar, e devolve se ele valeu. */
 export async function waitFor(check, { timeoutMs, intervalMs = 100 }) {
@@ -21,8 +22,9 @@ export async function responds(url) {
   }
 }
 
+/** Sem as cores, que dividem o texto quando o terminal as força. */
 export function logContains(file, text) {
-  return fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(text)
+  return fs.existsSync(file) && util.stripVTControlCharacters(fs.readFileSync(file, 'utf8')).includes(text)
 }
 
 const LOCAL_HOSTS = ['127.0.0.1', '::1']
