@@ -9,6 +9,7 @@ import { listFiles, listSources } from './sources.mjs'
 const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.d.ts', '.json', '.css', '.scss', '.sass', '.less']
 const RELATIVE = /^\.\.?(\/|$)|^\//
 const GLOB = /[*?{]/
+const BUILD = /^(api|web)\/dist\//
 
 /** A origem e os destinos proibidos de cada regra, os mesmos que o dependency-cruiser usa. */
 function ruleOf(name) {
@@ -47,9 +48,9 @@ function inspect(parsed) {
 /** Vínculos das camadas da API que não passam por um import: G4, G6 e G7. */
 function apiReferences(root) {
   const rules = ['G4', 'G6', 'G7'].map(ruleOf)
-  const files = ['api', 'web'].flatMap((part) => listSources(root, part))
+  const files = ['api', 'web'].flatMap((part) => listSources(root, part)).filter((file) => !BUILD.test(file))
   return files.flatMap((file) => {
-    const applicable = rules.filter((rule) => rule.applies(file) && !file.startsWith('web/dist/'))
+    const applicable = rules.filter((rule) => rule.applies(file))
     if (applicable.length === 0) return []
     const parsed = parseSource(fs.readFileSync(path.join(root, file), 'utf8'), file)
     if (!parsed) return []
@@ -82,8 +83,8 @@ function reachesApi(root, from, literal, apiFiles) {
 
 /** O front também carrega arquivo por `import.meta.glob`, `new URL()`, folha de estilo, HTML e apelido: G8. */
 function webReferences(root) {
-  const apiFiles = listFiles(root, 'api').filter((file) => !file.startsWith('api/dist/'))
-  const files = listFiles(root, 'web').filter((file) => !/^web\/dist\/|package-lock\.json$/.test(file))
+  const apiFiles = listFiles(root, 'api').filter((file) => !BUILD.test(file))
+  const files = listFiles(root, 'web').filter((file) => !BUILD.test(file) && !file.endsWith('/package-lock.json'))
   return files.flatMap((file) => {
     const target = readLiterals(root, file).find((literal) => reachesApi(root, file, literal, apiFiles))
     return target ? [{ rule: 'G8', file, target }] : []

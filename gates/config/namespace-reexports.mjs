@@ -16,7 +16,7 @@ function namespaceExport(node) {
  * import seguido de export, na mesma quantidade de linhas, o nome passa a ser conferido como os outros.
  */
 function rewrite(code, file) {
-  if (!/\bexport\b[^;]*?(\*|\bimport\b)/.test(code)) return code
+  if (!/\bexport\b/.test(code)) return code
   const statements = parseSource(code, file)?.ast.body ?? []
   const text = ({ range }) => code.slice(...range)
   let result = code
