@@ -105,7 +105,7 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | G5 | `process.env`, `process['env']`, `process?.env`, desestruturação, com ou sem outro nome, `env` importado de `process` ou `node:process`, `globalThis.process.env`, apelido de `process` e conversão de tipo antes do acesso. As mesmas formas para `import.meta.env` no front |
 | G2 | `any` em parâmetro, variável, retorno, genérico, array e `as any`. Variável, parâmetro, import e erro de `catch` sem uso. Só o parâmetro de nome iniciado por `_` é aceito, porque a assinatura pode exigi-lo; variável, import e erro de `catch` com `_` são acusados |
 | G9 | Ciclo de dois ou mais arquivos, por qualquer forma de import da primeira linha, inclusive só de tipo |
-| G10 | Arquivo nunca alcançado, inclusive CSS; export nomeado, padrão, de tipo, de interface e de enum sem uso; export usado só no próprio arquivo; export sem uso nos arquivos de entrada; `export *` que não leva nenhum nome usado; export sem uso de módulo carregado inteiro; arquivo de `src/` que não é código e que ninguém cita; dependência sem uso em qualquer seção do `package.json` |
+| G10 | Arquivo nunca alcançado, inclusive CSS; folha de estilo que só um comentário ou um texto cita; export nomeado, padrão, de tipo, de interface e de enum sem uso; export usado só no próprio arquivo; export sem uso nos arquivos de entrada; `export *` que não leva nenhum nome usado; export sem uso de módulo carregado inteiro; export que nenhum `import.meta.glob` lê, pela opção `import`, pela consulta (`?raw`, `?url`) ou por ser de tipo; arquivo de `src/` que não é código e que ninguém cita, inclusive folha de estilo na API; dependência sem uso em qualquer seção do `package.json` |
 
 ## Component Overview
 
@@ -128,6 +128,7 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | `gates/lib/sources.mjs` | New | Lista de arquivos | As partes, todo arquivo e todo código de uma pasta, o que é dependência instalada e o que é saída do build |
 | `gates/lib/parse.mjs` | New | Leitura de código | AST, comentários e escopos de um arquivo |
 | `gates/lib/literals.mjs` | New | Leitura de código | Percorrer a AST e ler os textos que podem ser um caminho, em código, folha de estilo, HTML e JSON |
+| `gates/lib/styles.mjs` | New | G8 e G10 | Ler uma folha de estilo sem os comentários, e achar as folhas que ela carrega |
 | `gates/lib/unparsed.mjs` | New | Erro de sintaxe | Reprovar o arquivo em cada regra que deixa de conferi-lo |
 | `gates/lib/temporary.mjs` | New | Pasta temporária | Criar com o caminho real e apagar no fim ou na interrupção |
 | `gates/lib/interrupt.mjs` | New | Interrupção | Desfazer o que está em andamento e encerrar pelo mesmo sinal |
@@ -135,13 +136,14 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | `gates/lib/references.mjs` | New | G4, G6, G7 e G8 | Vínculos que não passam por um import |
 | `gates/lib/vitest-loads.mjs` | New | G4, G6, G7 e G10 | Reconhecer as chamadas do Vitest que carregam o módulo real |
 | `gates/lib/indirect-require.mjs` | New | G2, G4, G6 e G7 | Reconhecer o `require` usado fora de uma chamada direta |
-| `gates/lib/aliases.mjs` | New | Apelidos de caminho | Ler os de cada `tsconfig` e os do Vite, e dizer para onde um texto leva |
+| `gates/lib/aliases.mjs` | New | Apelidos de caminho | Ler os de cada `tsconfig` e os do Vite, dizer para onde um texto leva e separar os contextos em que ele leva a lugares diferentes |
 | `gates/lib/vite-aliases.mjs` | New | Apelidos de caminho | Processo à parte em que o próprio Vite resolve a configuração |
 | `gates/lib/tsconfig.mjs` | New | G10 | Opções do `tsconfig` de uma parte |
 | `gates/lib/knip.mjs` | New | G10 | Carregar os ajustes e rodar o Knip |
 | `gates/lib/conventions.mjs` | New | G10 | Exports lidos por convenção: configuração de ferramenta, `__mocks__` e `import.meta.glob` |
+| `gates/lib/glob-reads.mjs` | New | G10 | Os arquivos que cada `import.meta.glob` carrega, e o export que ele lê |
 | `gates/lib/named-files.mjs` | New | G10 | Arquivos que o Knip aceita só pelo nome |
-| `gates/lib/assets.mjs` | New | G10 | Arquivo de `src/` que não é código nem folha de estilo e que ninguém cita |
+| `gates/lib/assets.mjs` | New | G10 | Arquivo de `src/` que não é código e que ninguém cita. Folha de estilo só entra aqui na API, porque a do front é do Knip |
 | `gates/lib/manifest.mjs` | New | G10 | Dependência sem uso nas seções que o Knip não confere, numa cópia temporária da parte, sem o `.env`; chave `knip` no `package.json` |
 | `gates/lib/dependency-use.mjs` | New | G10 | Sinal de uso das dependências que o Knip credita só pelo nome |
 | `gates/lib/module-reads.mjs` | New | G10 | Seguir um módulo entregue inteiro e dizer os nomes lidos |
@@ -206,6 +208,7 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 
 **`types.mjs`**
 - A lista de arquivos vem de `sources.mjs`, e não do `include` de um `tsconfig`, que ignora nome iniciado por ponto e o JavaScript de mesmo nome que um TypeScript. O comando grava a lista num `tsconfig` temporário, que estende o de `gates/config/`. Os de `gates/config/` só dão as opções do compilador.
+- Os `.d.ts` do projeto são conferidos em `api/` e em `web/`, dentro e fora de `src/`. Os erros dos que vêm das dependências ficam fora da lista.
 
 **`lint.mjs` e `eslint.config.mjs`**
 - Aviso conta como violação.
@@ -226,11 +229,15 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 - Compara o caminho do módulo já resolvido, e não o texto do import. O texto só vale quando o módulo não existe no disco.
 - O dependency-cruiser cita um só arquivo por ciclo. A lista traz todos os do ciclo.
 - O que não é um import fica com `references.mjs`, que aplica as mesmas origens e os mesmos destinos proibidos.
+- O mesmo apelido pode levar a arquivos diferentes, como no servidor e no build do Vite. O dependency-cruiser segue um só, então roda uma vez para cada contexto em que algum destino muda, e as violações se somam. Um ciclo só conta quando existe inteiro num dos contextos.
 
 **`unused.mjs`**
 - O Knip sempre ignora exports marcados com `@public`, `@beta` ou `@alias`, sem opção para desligar isso. As marcações são tiradas do texto que ele lê, em `api/` e `web/`, então o export marcado é conferido como os outros e acusado como G10 quando não tem uso. A marcação num export em uso não é violação.
 - Usa as opções para incluir exports dos arquivos de entrada e para analisar CSS. Não usa `ignore` nem `ignoreExportsUsedInFile`.
 - Quando um módulo inteiro vai para um destino com tipo, só os nomes desse tipo contam como usados. Num destino que não diz os nomes, como `any` ou `Object.keys`, contam todos os exports de valor. Export de tipo não é usado assim.
+- Com apelido que muda de destino, o Knip também roda uma vez por contexto, e sem uso é só o que nenhum deles usa.
+- Numa folha de estilo valem `@import`, `@use`, `@forward`, `load-css()`, `composes` e `@value`, com extensão omitida, parcial (`_nome`) e índice de pasta. Comentário não conta, e texto e `url()` são lidos inteiros.
+- `import.meta.glob` só dá uso ao export que ele lê. Com `import: 'default'`, só ao padrão. Export de tipo nunca é usado assim.
 - Pacote importado sem estar declarado não é G10 e fica fora da lista.
 
 ## Business Rules
@@ -275,8 +282,8 @@ O PRD não tem bloco de `Error Handling` para esta feature. Os casos abaixo deco
 - **PT-03** As versões testadas são ESLint 10.17.0, typescript-eslint 8.75.0, dependency-cruiser 18.9.1, Knip 6.55.0 e TypeScript 5.9.3. A versão fica exata no `package.json`, porque uma atualização pode desligar uma regra sem aviso.
 - **PT-04** Teste pulado conta como violação da G3. O legado não tem nenhum.
 - **PT-05** Export usado só por teste conta como usado, como no próprio `kit-gates/`.
-- **PT-06** Caminho que só se conhece em execução não é visto pelas ferramentas. Em `api/src/` e `web/src/`, `import()` e `require()` com caminho calculado, `createRequire` e `require` por via indireta são proibidos pelo lint e aparecem como G2. O caminho emendado ou guardado em constante também é lido pela G4, pela G6 e pela G7, e o de `import.meta.glob` e `new URL()`, pela G8. Ficam como limite conhecido: o texto que vem de fora do código; o `vi.mock` sem função, que carrega o original para imitá-lo, ou com a função importada de outro arquivo; e, na G10, o export que sobra num módulo entregue inteiro a um destino sem tipo, num módulo com `export =` ou num pacote sem tipos.
-- **PT-07** Arquivo sem uso de `api/src/` e `web/src/` que não é código nem CSS, como JSON ou imagem, também é acusado pela G10. Ele está em uso quando um código, uma folha de estilo ou um HTML da parte cita o caminho ou a pasta dele, ou quando é o snapshot de um teste que o compara.
+- **PT-06** Caminho que só se conhece em execução não é visto pelas ferramentas. Em `api/src/` e `web/src/`, `import()` e `require()` com caminho calculado, `createRequire` e `require` por via indireta são proibidos pelo lint e aparecem como G2. O caminho emendado, interpolado ou guardado em constante também é lido pela G4, pela G6, pela G7 e pela G8, com o valor das constantes do próprio arquivo, inclusive o de uma propriedade de objeto. O de `import.meta.glob` e `new URL()` é lido pela G8. Ficam como limite conhecido: o texto que vem de fora do arquivo, como uma constante importada, ou que uma função monta, como `join()`; o `vi.mock` sem função, que carrega o original para imitá-lo, ou com a função importada de outro arquivo; e, na G10, o export que sobra num módulo entregue inteiro a um destino sem tipo, num módulo com `export =` ou num pacote sem tipos.
+- **PT-07** Arquivo sem uso de `api/src/` e `web/src/` que não é código, como JSON ou imagem, também é acusado pela G10, e na API a folha de estilo segue a mesma regra. Ele está em uso quando um código, uma folha de estilo ou um HTML da parte cita o caminho ou a pasta dele, ou quando é o snapshot de um teste que o compara.
 - **PT-08** F02 e F03 mudam `scripts/up.mjs` e `scripts/lib/copy-config.mjs`. Nenhuma depende da outra, mas a segunda a entrar integra as duas mudanças.
 - **PT-09** O Vitest não informa o tempo que um preparo pede no próprio código, como em `beforeAll(fn, 120000)`. O preparo que passa mais de 60 segundos sem avanço precisa de um `hookTimeout` maior em `api/vitest.config.mts`, senão aparece como preso.
 
@@ -340,6 +347,16 @@ Os testes usam `node --test` e rodam com `npm test --prefix gates`, depois da in
 | `espera o teste lento que avisa quanto tempo precisa e a suíte que avança` | `unfinished-tests.test.mjs` | Nenhuma linha |
 | `a ferramenta usa uma pasta temporária que some com a dos gates` | `unfinished-tests.test.mjs` | Nenhuma sobra em `TMPDIR` |
 | `conta o arquivo com erro de sintaxe em cada regra que deixa de conferi-lo, mesmo pedida sozinha` | `report.test.mjs` | Código 1 e a linha em cada regra |
+| `segue o destino que o apelido só tem no build`, e o mesmo no servidor | `imports.test.mjs` | Linha G4, G6, G7 e G9 |
+| `não junta num ciclo o destino do servidor com o do build` | `imports.test.mjs` | Nenhuma linha |
+| `aceita o arquivo e o export que o apelido só alcança no servidor ou no build, e acusa o resto` | `unused.test.mjs` | Linha G10 só do que nenhum contexto usa |
+| `segue a folha de estilo em cada forma de carregar outra` | `unused.test.mjs` | Linha G10 só das órfãs |
+| `não conta como uso o que a folha de estilo só cita em comentário ou texto` | `unused.test.mjs` | Linha G10 |
+| `acusa na API a folha de estilo que nada cita` | `unused.test.mjs` | Linha G10 |
+| `só conta no import.meta.glob o export que ele lê, e nunca o de tipo` | `unused.test.mjs` | Linha G10 |
+| `não deixa arquivo de declaração do projeto fora da verificação` | `types.test.mjs` | Linha G1, dentro e fora de `src/` |
+| `segue a constante do arquivo no caminho emendado ou interpolado` | `imports.test.mjs` | Linha G4, G6, G7 e G8 |
+| `não segue a constante que não é a do caminho` | `imports.test.mjs` | Nenhuma linha |
 | `encerra as ferramentas quando o comando é interrompido` | `interrupt.test.mjs` | Saída pelo sinal, sem processo nem pasta |
 
 **Cenários no ambiente real:** subir um clone limpo e rodar os gates sem instalar mais nada; rodar o `kit-gates/`; plantar, uma a uma, violações com nomes e formas diferentes das do kit.
