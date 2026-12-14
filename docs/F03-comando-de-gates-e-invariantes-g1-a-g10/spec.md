@@ -142,6 +142,7 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | `gates/lib/knip.mjs` | New | G10 | Carregar os ajustes e rodar o Knip |
 | `gates/lib/conventions.mjs` | New | G10 | Exports lidos por convenção: configuração de ferramenta, `__mocks__` e `import.meta.glob` |
 | `gates/lib/glob-reads.mjs` | New | G10 | Os arquivos que cada `import.meta.glob` carrega, e o export que ele lê |
+| `gates/lib/vite-glob.mjs` | New | G8 e G10 | A gramática do padrão de `import.meta.glob`, como expressão regular |
 | `gates/lib/named-files.mjs` | New | G10 | Arquivos que o Knip aceita só pelo nome |
 | `gates/lib/assets.mjs` | New | G10 | Arquivo de `src/` que não é código e que ninguém cita. Folha de estilo só entra aqui na API, porque a do front é do Knip |
 | `gates/lib/manifest.mjs` | New | G10 | Dependência sem uso nas seções que o Knip não confere, numa cópia temporária da parte, sem o `.env`; chave `knip` no `package.json` |
@@ -201,6 +202,7 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 - Sem argumento, verifica todas as regras. Com IDs, roda só as ferramentas necessárias e mostra só as regras pedidas. ID desconhecido é erro.
 - Imprime primeiro o detalhe de cada ferramenta, com linha e mensagem, e por último a lista. Nada é impresso depois dela.
 - Sem as dependências instaladas, para e manda rodar `npm run up`. Confere a pasta de cada parte e cada pacote de `gates/package.json`, antes de carregar qualquer módulo que precise deles.
+- Um verificador que não carrega, como por erro de sintaxe numa configuração, não impede os outros. As regras dele saem na lista com o arquivo dos gates que falhou. Só os módulos de que o próprio comando depende (`report`, `rules`, `sources`, `tool`, `interrupt` e `temporary`) param tudo, com o arquivo e a linha no erro do Node.
 
 **`tool.mjs`**
 - Ferramenta que não termina, devolve saída ilegível ou sai com erro sem apontar violação conta como falha de cada regra dela. A linha traz o arquivo de configuração da ferramenta, e o detalhe traz a saída de erro.
@@ -233,9 +235,10 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 - O mesmo apelido pode levar a arquivos diferentes, como no servidor e no build do Vite. O dependency-cruiser segue um só, então roda uma vez para cada contexto em que algum destino muda, e as violações se somam. Cada contexto tem só as configurações que valem juntas: a do Vite num comando, com o `tsconfig` de reserva, ou o `tsconfig` sozinho (sem `paths`, o compilador sem apelido nenhum). Servidor, build e Vitest são contextos separados, e cada arquivo de configuração tem os seus. Um ciclo só conta quando existe inteiro num deles.
 - Num contexto, a primeira configuração que reconhece o texto responde, com um arquivo ou com um pacote, como as ferramentas fazem:
   - O Vite responde uma vez só: o destino de um apelido dele não passa por outro apelido dele, e vale mesmo que não exista.
-  - O `tsconfig` é a reserva do nome que sobra sem ser de um pacote da parte. Com `resolve.tsconfigPaths`, ele vem antes do pacote. Numa lista de destinos, vale o primeiro que existe.
+  - O `tsconfig` é a reserva do nome que sobra sem ser de um pacote da parte. Com `resolve.tsconfigPaths`, ele vem antes do pacote. Entre os nomes de `paths`, vence o exato e, depois, o padrão de prefixo mais longo. Numa lista de destinos, vale o primeiro que existe.
 - Um import fixo que chega por apelido a um pacote proibido é acusado mesmo que o pacote não esteja instalado.
 - Na G8, um `import.meta.glob` é avaliado inteiro, com a opção `base` e descontado o que ele mesmo exclui com `!`. O padrão que começa por `**` só alcança a pasta do front, como no build: `!**/api/**` não tira do pacote um arquivo da API.
+- O padrão é lido com a gramática do build do Vite: `*`, `**`, `?`, classe de caracteres, chaves aninhadas e escape, com as opções `exhaustive` e `caseSensitive`. Ele não lê extglob, então `!./@(a|b).ts` não exclui nada. Por isso `path.matchesGlob`, do Node, não serve.
 
 **`unused.mjs`**
 - O Knip sempre ignora exports marcados com `@public`, `@beta` ou `@alias`, sem opção para desligar isso. As marcações são tiradas do texto que ele lê, em `api/` e `web/`, então o export marcado é conferido como os outros e acusado como G10 quando não tem uso. A marcação num export em uso não é violação.
@@ -243,7 +246,8 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 - Quando um módulo inteiro vai para um destino com tipo, só os nomes desse tipo contam como usados. Num destino que não diz os nomes, como `any` ou `Object.keys`, contam todos os exports de valor. Export de tipo não é usado assim.
 - Com apelido que muda de destino, o Knip também roda uma vez por contexto, e sem uso é só o que nenhum deles usa.
 - Numa folha de estilo valem `@import`, `@use`, `@forward`, `load-css()`, `composes` e `@value`, com extensão omitida, parcial (`_nome`) e índice de pasta. Comentário não conta, e texto e `url()` são lidos inteiros.
-- `import.meta.glob` só dá uso ao export que ele lê. Com `import: 'default'`, só ao padrão. Export de tipo nunca é usado assim. O que o módulo carregado repassa de outro, com `export *`, `export { a } from` ou `export * as x from`, conta do mesmo jeito.
+- `import.meta.glob` só dá uso ao export que ele lê. Com `import: 'default'`, só ao padrão. Export de tipo nunca é usado assim. O que o módulo carregado repassa de outro, com `export *`, `export { a } from` ou `export * as x from`, conta do mesmo jeito. O Knip lê os padrões com outra gramática, e por isso recebe a lista dos arquivos que cada chamada carrega.
+- Benchmark, `server.js` e `__mocks__` valem com um script ou um módulo trocado, ou quando outro arquivo os carrega, pelo caminho, por apelido ou por `import.meta.glob`.
 - Pacote importado sem estar declarado não é G10 e fica fora da lista.
 
 ## Business Rules
@@ -271,6 +275,7 @@ O PRD não tem bloco de `Error Handling` para esta feature. Os casos abaixo deco
 | Caso | Comportamento |
 |---|---|
 | Uma verificação falha | As demais rodam até o fim |
+| Um módulo dos gates não carrega | Linha com o ID das regras que dependem dele e o arquivo quebrado, as demais regras conferidas, e código diferente de zero |
 | Uma ferramenta quebra | Linha com o ID das regras dela e o arquivo de configuração, e código diferente de zero |
 | O Vitest quebra antes de rodar os testes | Linha G3 por arquivo de teste, com a causa no detalhe |
 | Um teste, um preparo ou um módulo importado nunca termina | Encerrar o Vitest depois de 60 segundos sem avanço, com linha G3 no arquivo de teste, e rodar os que esperavam na fila |
@@ -288,7 +293,7 @@ O PRD não tem bloco de `Error Handling` para esta feature. Os casos abaixo deco
 - **PT-03** As versões testadas são ESLint 10.17.0, typescript-eslint 8.75.0, dependency-cruiser 18.9.1, Knip 6.55.0 e TypeScript 5.9.3. A versão fica exata no `package.json`, porque uma atualização pode desligar uma regra sem aviso.
 - **PT-04** Teste pulado conta como violação da G3. O legado não tem nenhum.
 - **PT-05** Export usado só por teste conta como usado, como no próprio `kit-gates/`.
-- **PT-06** Caminho que só se conhece em execução não é visto pelas ferramentas. Em `api/src/` e `web/src/`, `import()` e `require()` com caminho calculado, `createRequire` e `require` por via indireta são proibidos pelo lint e aparecem como G2. O caminho emendado, interpolado ou guardado em constante também é lido pela G4, pela G6, pela G7 e pela G8, com o valor das constantes do próprio arquivo, inclusive o de uma propriedade de objeto. O de `import.meta.glob` e `new URL()` é lido pela G8. Ficam como limite conhecido: o texto que vem de fora do arquivo, como uma constante importada, ou que uma função monta, como `join()`; o `vi.mock` sem função, que carrega o original para imitá-lo, ou com a função importada de outro arquivo; e, na G10, o export que sobra num módulo entregue inteiro a um destino sem tipo, num módulo com `export =` ou num pacote sem tipos. O que um plugin do Vite ou a opção `customResolver` de um apelido resolve por conta própria também não é visto: do `customResolver`, que o Vite já marcou para remoção, vale o `replacement`.
+- **PT-06** Caminho que só se conhece em execução não é visto pelas ferramentas. Em `api/src/` e `web/src/`, `import()` e `require()` com caminho calculado, `createRequire` e `require` por via indireta são proibidos pelo lint e aparecem como G2. O caminho emendado, interpolado ou guardado em constante também é lido pela G4, pela G6, pela G7 e pela G8, com o valor das constantes do próprio arquivo, inclusive o de uma propriedade de objeto. O de `import.meta.glob` e `new URL()` é lido pela G8. Ficam como limite conhecido: o texto que vem de fora do arquivo, como uma constante importada, ou que uma função monta, como `join()`; o `vi.mock` sem função, que carrega o original para imitá-lo, ou com a função importada de outro arquivo; e, na G10, o export que sobra num módulo entregue inteiro a um destino sem tipo, num módulo com `export =` ou num pacote sem tipos. O que um plugin do Vite ou a opção `customResolver` de um apelido resolve por conta própria também não é visto: do `customResolver`, que o Vite já marcou para remoção, vale o `replacement`. Num `import.meta.glob`, também não é visto o que só o servidor de desenvolvimento lê no padrão: grupo entre parênteses, classe com nome (`[[:alpha:]]`) e intervalo em chaves (`{1..3}`).
 - **PT-07** Arquivo sem uso de `api/src/` e `web/src/` que não é código, como JSON ou imagem, também é acusado pela G10, e na API a folha de estilo segue a mesma regra. Ele está em uso quando um código, uma folha de estilo ou um HTML da parte cita o caminho ou a pasta dele, ou quando é o snapshot de um teste que o compara.
 - **PT-08** F02 e F03 mudam `scripts/up.mjs` e `scripts/lib/copy-config.mjs`. Nenhuma depende da outra, mas a segunda a entrar integra as duas mudanças.
 - **PT-09** O Vitest não informa o tempo que um preparo pede no próprio código, como em `beforeAll(fn, 120000)`. O preparo que passa mais de 60 segundos sem avanço precisa de um `hookTimeout` maior em `api/vitest.config.mts`, senão aparece como preso.
@@ -371,6 +376,11 @@ Os testes usam `node --test` e rodam com `npm test --prefix gates`, depois da in
 | `acusa o pacote a que o Vite ou o Vitest leva, mesmo com o tsconfig levando a um arquivo` | `imports.test.mjs` | Linha G4, G6 e G7 |
 | `acusa o apelido do pacote proibido`, e `não acusa` quando nenhuma ferramenta chega a ele | `imports.test.mjs` | Linha G7 |
 | `conta o uso do pacote a que o Vite leva, mesmo com o tsconfig levando a um arquivo` | `unused.test.mjs` | Linha G10 só da dependência sem uso |
+| `lê o padrão do import.meta.glob com a gramática do build do Vite`, nos dois arquivos | `imports.test.mjs` e `unused.test.mjs` | Linha G8 e G10 |
+| `escolhe o apelido do tsconfig como o compilador` | `imports.test.mjs` | Linha G4 |
+| `conta o uso por apelido e por import.meta.glob do arquivo que só vale com sinal de uso` | `unused.test.mjs` | Linha G10 só do que ninguém carrega |
+| `aponta o módulo … nas regras dele e roda as outras` | `report.test.mjs` | Linha por regra com o arquivo quebrado |
+| `aponta o módulo dos gates que falta, em vez de culpar a instalação` | `report.test.mjs` | Linha G4 com o arquivo |
 | `desconta do import.meta.glob o que ele mesmo exclui` | `imports.test.mjs` | Linha G8 só do que ainda alcança a API |
 | `não toma new.target por import.meta` | `lint.test.mjs` | Linha G5 só no `import.meta.env` |
 | `com a instalação dos gates incompleta, diz o pacote que falta e como instalar` | `install.test.mjs` | Código 1 e o nome do pacote |
