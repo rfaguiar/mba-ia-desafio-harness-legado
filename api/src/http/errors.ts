@@ -1,13 +1,16 @@
 import { NextFunction, Request, Response } from 'express'
+import { BusinessError, BusinessErrorCode } from '../domain/errors'
 
-export class HttpError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-  ) {
-    super(message)
-  }
+const STATUS_BY_CODE: Record<BusinessErrorCode, number> = {
+  unauthorized: 401,
+  invalid_credentials: 401,
+  forbidden: 403,
+  not_found: 404,
+  email_taken: 409,
+  invalid_transition: 409,
+  file_too_large: 413,
+  unsupported_type: 415,
+  validation_error: 422,
 }
 
 export function asyncHandler(fn: (req: any, res: Response, next: NextFunction) => Promise<any>) {
@@ -21,8 +24,8 @@ export function notFoundHandler(_req: Request, res: Response) {
 }
 
 export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
-  if (err instanceof HttpError) {
-    return res.status(err.status).json({ error: err.code, message: err.message })
+  if (err instanceof BusinessError) {
+    return res.status(STATUS_BY_CODE[err.code]).json({ error: err.code, message: err.message })
   }
   if (err.name === 'MulterError') {
     return res.status(422).json({ error: 'validation_error', message: err.message })
