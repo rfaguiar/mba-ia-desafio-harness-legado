@@ -74,7 +74,7 @@ export function globReads(root, aliases, part) {
 
   function matcher(call, from, pattern) {
     const direct = globPath(call, part, from, pattern)
-    const expressions = [...(direct ? [direct] : []), ...aliasTargets(aliases, from, pattern)].map(globToRegExp)
+    const expressions = [...(direct ? [direct] : []), ...aliasTargets(aliases, from, pattern, { isGlob: true })].map(globToRegExp)
     return (file) => expressions.some((expression) => expression.test(file))
   }
 

@@ -78,7 +78,7 @@ export function loadAliases(root) {
 
 const IS_PATH = /^[./]/
 
-/** O texto sem a consulta. O que começa por interpolação não diz para onde vai. */
+/** O texto do import sem a consulta. O que começa por interpolação não diz para onde vai. */
 const specifierOf = (written) => (written.startsWith('*') ? undefined : written.replace(/(?<=.)[?#].*$/, ''))
 
 /** O que uma configuração responde: os destinos do primeiro apelido dela que reconhece o texto. */
@@ -112,10 +112,11 @@ function setsOf(aliases, from) {
 
 /**
  * Para onde o texto escrito no arquivo `from` leva por apelido: caminhos a partir da raiz, ainda sem
- * extensão, ou o nome de um pacote. Cada configuração responde por si, e valem as respostas de todas.
+ * extensão, ou o nome de um pacote. Cada configuração responde por si, e valem as respostas de todas. No padrão de um
+ * `import.meta.glob`, o `?` é um curinga, e não o começo de uma consulta.
  */
-export function aliasTargets(aliases, from, written) {
-  const specifier = specifierOf(written)
+export function aliasTargets(aliases, from, written, { isGlob = false } = {}) {
+  const specifier = isGlob ? written : specifierOf(written)
   if (!specifier) return []
   const { vite, compiled } = setsOf(aliases, from)
   const bundled = vite.flatMap((set) => answersOf(aliases, set, from, specifier))

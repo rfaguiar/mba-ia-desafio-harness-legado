@@ -231,6 +231,7 @@ test('desconta do import.meta.glob o que ele mesmo exclui: G8', (t) => {
     'exclui-em-outra-chamada': `[import.meta.glob('../../*/src/domain/*.ts'), import.meta.glob(['./*.ts', '!${domain}/*.ts'])]`,
     'exclui-e-importa': `[import.meta.glob(['../../*/src/domain/*.ts', '!${domain}/*.ts']), new URL('${domain}/papel.ts', import.meta.url)]`,
     'com-crase': `import.meta.glob(\`${domain}/*.ts\`)`,
+    'curinga-por-apelido': "import.meta.glob('@api/src/domain/pape?.ts')",
     'com-base': "import.meta.glob('./api/src/domain/*.ts', { base: '../..' })",
     // No build, o `**` só alcança a pasta do front, e a API entra no pacote mesmo assim.
     'exclui-em-qualquer-pasta': "import.meta.glob(['../../*/src/domain/*.ts', '!**/api/**'])",
