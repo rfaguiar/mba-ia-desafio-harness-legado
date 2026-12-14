@@ -101,7 +101,7 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 
 | Regra | Formas |
 |---|---|
-| G4, G6, G7, G8 | `import`; `import type`; `import { type X }`; `import` só por efeito; `export ... from`; `export * from`; `export type ... from`; `import()` com texto fixo; `require()`; `import x = require()`; tipo `import('...')` e `typeof import('...')`. Também subcaminho do pacote, como `openai/error`, e, na G8, `/// <reference path>` e import com sufixo do Vite, como `?raw`. Também o caminho emendado ou guardado em constante, o apelido de caminho do `tsconfig` e do Vite e, na G4, na G6 e na G7, o módulo real que o Vitest carrega (`importActual`, `importMock` e o `importOriginal` de `vi.mock`), com qualquer nome de `vi`. Na G6, o tipo global `Express`. Na G8, `import.meta.glob`, `new URL()`, folha de estilo, HTML e JSON |
+| G4, G6, G7, G8 | `import`; `import type`; `import { type X }`; `import` só por efeito; `export ... from`; `export * from`; `export type ... from`; `import()` com texto fixo; `require()`; `import x = require()`; tipo `import('...')` e `typeof import('...')`. Também subcaminho do pacote, como `openai/error`, e, na G8, `/// <reference path>` e import com sufixo do Vite, como `?raw`. Também o caminho emendado ou guardado em constante, o apelido de caminho do `tsconfig` e do Vite e, na G4, na G6 e na G7, o módulo real que o Vitest carrega (`importActual`, `importMock` e o `importOriginal` de `vi.mock`), com qualquer nome de `vi` e com a função escrita no lugar ou declarada no arquivo. Na G6, o tipo global `Express`. Na G8, `import.meta.glob`, `new URL()`, folha de estilo, HTML e JSON |
 | G5 | `process.env`, `process['env']`, `process?.env`, desestruturação, com ou sem outro nome, `env` importado de `process` ou `node:process`, `globalThis.process.env`, apelido de `process` e conversão de tipo antes do acesso. As mesmas formas para `import.meta.env` no front |
 | G2 | `any` em parâmetro, variável, retorno, genérico, array e `as any`. Variável, parâmetro, import e erro de `catch` sem uso. Só o parâmetro de nome iniciado por `_` é aceito, porque a assinatura pode exigi-lo; variável, import e erro de `catch` com `_` são acusados |
 | G9 | Ciclo de dois ou mais arquivos, por qualquer forma de import da primeira linha, inclusive só de tipo |
@@ -121,7 +121,8 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | `gates/lib/tool.mjs` | New | Execução | Rodar uma ferramenta, guardar a saída e reconhecer quando ela quebrou |
 | `gates/lib/types.mjs` | New | G1 | Rodar o compilador em cada parte e ler os erros |
 | `gates/lib/lint.mjs` | New | G2 e G5 | Rodar o ESLint uma vez e separar as duas regras |
-| `gates/lib/unit-tests.mjs` | New | G3 | Rodar o Vitest e conferir que todo arquivo de teste rodou |
+| `gates/lib/unit-tests.mjs` | New | G3 | Conferir que todo arquivo de teste rodou e passou, com nova rodada para os que esperavam atrás de um teste preso |
+| `gates/lib/vitest-run.mjs` | New | G3 | Uma rodada do Vitest, encerrada quando ele para de avançar |
 | `gates/lib/imports.mjs` | New | G4, G6, G7, G8 e G9 | Rodar o dependency-cruiser e abrir cada ciclo em uma linha por arquivo |
 | `gates/lib/unused.mjs` | New | G10 | Rodar o Knip em cada parte, descontar o uso por convenção e juntar os complementos abaixo |
 | `gates/lib/sources.mjs` | New | Lista de arquivos | As partes, todo arquivo e todo código de uma pasta, o que é dependência instalada e o que é saída do build |
@@ -130,7 +131,7 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | `gates/lib/unparsed.mjs` | New | Erro de sintaxe | Reprovar o arquivo em cada regra que deixa de conferi-lo |
 | `gates/lib/temporary.mjs` | New | Pasta temporária | Criar com o caminho real e apagar no fim ou na interrupção |
 | `gates/lib/interrupt.mjs` | New | Interrupção | Desfazer o que está em andamento e encerrar pelo mesmo sinal |
-| `gates/lib/unhandled-errors.mjs` | New | G3 | Reporter do Vitest que diz em que arquivo ocorreu o erro de fora dos testes |
+| `gates/lib/vitest-progress.mjs` | New | G3 | Reporter do Vitest que grava cada arquivo que começa e termina, o problema dele e os erros de fora dos testes |
 | `gates/lib/references.mjs` | New | G4, G6, G7 e G8 | Vínculos que não passam por um import |
 | `gates/lib/vitest-loads.mjs` | New | G4, G6, G7 e G10 | Reconhecer as chamadas do Vitest que carregam o módulo real |
 | `gates/lib/indirect-require.mjs` | New | G2, G4, G6 e G7 | Reconhecer o `require` usado fora de uma chamada direta |
@@ -171,6 +172,7 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | `gates/test/types.test.mjs` | New | Testes | Ver `Testing Strategy` |
 | `gates/test/lint.test.mjs` | New | Testes | Ver `Testing Strategy` |
 | `gates/test/unit-tests.test.mjs` | New | Testes | Ver `Testing Strategy` |
+| `gates/test/unfinished-tests.test.mjs` | New | Testes | Ver `Testing Strategy` |
 | `gates/test/imports.test.mjs` | New | Testes | Ver `Testing Strategy` |
 | `gates/test/unused.test.mjs` | New | Testes | Ver `Testing Strategy` |
 | `gates/test/coverage.test.mjs` | New | Testes | Ver `Testing Strategy` |
@@ -199,7 +201,7 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 
 **`tool.mjs`**
 - Ferramenta que não termina, devolve saída ilegível ou sai com erro sem apontar violação conta como falha de cada regra dela. A linha traz o arquivo de configuração da ferramenta, e o detalhe traz a saída de erro.
-- Cada ferramenta roda num grupo de processos próprio. No tempo limite de 5 minutos e na interrupção do comando, o grupo inteiro é encerrado, e só ele.
+- Cada ferramenta roda num grupo de processos próprio. No tempo limite, que é de 5 minutos no total, ou por falta de avanço no Vitest, e na interrupção do comando, o grupo inteiro é encerrado, e só ele.
 - O código de saída de uma ferramenta não basta: o dependency-cruiser sai com 0 no modo JSON mesmo quando há violação.
 
 **`types.mjs`**
@@ -211,9 +213,13 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 - Um parâmetro sem uso só é aceito com nome iniciado por `_`.
 
 **`unit-tests.mjs`**
-- O relatório do Vitest vai para uma pasta temporária. Sem isso, ele cria `api/.vitest/` no repositório.
+- O resultado vem de um reporter próprio, que grava cada acontecimento na hora, numa pasta temporária. Ele roda no processo principal do Vitest, que continua livre quando um teste prende o processo dele. Um relatório gravado só no fim não existiria nesse caso.
+- A espera é por falta de avanço, e não por tempo total: 60 segundos sem nenhum arquivo, teste ou preparo começar ou terminar. É seis vezes o maior tempo padrão do Vitest, o de preparo. Se um teste em andamento pede mais tempo, ou se o `hookTimeout` da configuração é maior, a espera vai ao dobro desse tempo, até 5 minutos.
+- Arquivo que começou e não terminou é o que prendeu o Vitest. Os que ainda estavam na fila rodam de novo, sem ele, até que todos tenham tido a vez. Depois de 5 minutos nenhuma rodada nova começa, e os que faltam aparecem como não rodados, com a explicação no detalhe.
+- As falhas e os erros já conhecidos quando o Vitest é encerrado continuam na lista.
+- O `TMPDIR` do Vitest e dos testes fica dentro da pasta temporária do comando, porque o Vitest não apaga a dele quando é encerrado.
 - Compara os arquivos do padrão fixo com os do relatório. Arquivo que não rodou, não tem teste ou tem teste pulado é violação: a G3 diz que os testes rodam e passam.
-- Um erro fora dos testes, como uma promessa rejeitada, faz o Vitest sair com erro e marcar sucesso no relatório. Esse caso também falha.
+- Um erro fora dos testes, como uma promessa rejeitada, faz o Vitest sair com erro e marcar sucesso no arquivo. Esse caso também falha.
 - Quando o Vitest quebra antes de rodar, como com erro na configuração, os arquivos aparecem como não rodados, e o detalhe traz o que ele escreveu.
 
 **`imports.mjs`**
@@ -254,7 +260,9 @@ O PRD não tem bloco de `Error Handling` para esta feature. Os casos abaixo deco
 | Uma verificação falha | As demais rodam até o fim |
 | Uma ferramenta quebra | Linha com o ID das regras dela e o arquivo de configuração, e código diferente de zero |
 | O Vitest quebra antes de rodar os testes | Linha G3 por arquivo de teste, com a causa no detalhe |
-| Uma ferramenta passa de 5 minutos | Encerrar o grupo de processos dela e tratar como ferramenta quebrada |
+| Um teste, um preparo ou um módulo importado nunca termina | Encerrar o Vitest depois de 60 segundos sem avanço, com linha G3 no arquivo de teste, e rodar os que esperavam na fila |
+| O Vitest para sem nenhum arquivo rodando, como num `globalSetup` que não termina | Linha G3 em `api/vitest.config.mts`, com os arquivos que não rodaram no detalhe |
+| Outra ferramenta passa de 5 minutos | Encerrar o grupo de processos dela e tratar como ferramenta quebrada |
 | Arquivo com erro de sintaxe | Linha em cada regra pedida que se aplica ao arquivo, e não só na G1 e na G2: nenhuma delas conseguiu conferi-lo |
 | Comando interrompido (`SIGINT`, `SIGTERM` ou `SIGHUP`) | Encerrar as ferramentas, apagar as pastas temporárias e sair pelo mesmo sinal, sem lista |
 | Dependências não instaladas | Parar, dizer o que falta e indicar `npm run up` |
@@ -267,9 +275,10 @@ O PRD não tem bloco de `Error Handling` para esta feature. Os casos abaixo deco
 - **PT-03** As versões testadas são ESLint 10.17.0, typescript-eslint 8.75.0, dependency-cruiser 18.9.1, Knip 6.55.0 e TypeScript 5.9.3. A versão fica exata no `package.json`, porque uma atualização pode desligar uma regra sem aviso.
 - **PT-04** Teste pulado conta como violação da G3. O legado não tem nenhum.
 - **PT-05** Export usado só por teste conta como usado, como no próprio `kit-gates/`.
-- **PT-06** Caminho que só se conhece em execução não é visto pelas ferramentas. Em `api/src/` e `web/src/`, `import()` e `require()` com caminho calculado, `createRequire` e `require` por via indireta são proibidos pelo lint e aparecem como G2. O caminho emendado ou guardado em constante também é lido pela G4, pela G6 e pela G7, e o de `import.meta.glob` e `new URL()`, pela G8. Ficam como limite conhecido: o texto que vem de fora do código; o `vi.mock` sem função, que carrega o original para imitá-lo; e, na G10, o export que sobra num módulo entregue inteiro a um destino sem tipo, num módulo com `export =` ou num pacote sem tipos.
+- **PT-06** Caminho que só se conhece em execução não é visto pelas ferramentas. Em `api/src/` e `web/src/`, `import()` e `require()` com caminho calculado, `createRequire` e `require` por via indireta são proibidos pelo lint e aparecem como G2. O caminho emendado ou guardado em constante também é lido pela G4, pela G6 e pela G7, e o de `import.meta.glob` e `new URL()`, pela G8. Ficam como limite conhecido: o texto que vem de fora do código; o `vi.mock` sem função, que carrega o original para imitá-lo, ou com a função importada de outro arquivo; e, na G10, o export que sobra num módulo entregue inteiro a um destino sem tipo, num módulo com `export =` ou num pacote sem tipos.
 - **PT-07** Arquivo sem uso de `api/src/` e `web/src/` que não é código nem CSS, como JSON ou imagem, também é acusado pela G10. Ele está em uso quando um código, uma folha de estilo ou um HTML da parte cita o caminho ou a pasta dele, ou quando é o snapshot de um teste que o compara.
 - **PT-08** F02 e F03 mudam `scripts/up.mjs` e `scripts/lib/copy-config.mjs`. Nenhuma depende da outra, mas a segunda a entrar integra as duas mudanças.
+- **PT-09** O Vitest não informa o tempo que um preparo pede no próprio código, como em `beforeAll(fn, 120000)`. O preparo que passa mais de 60 segundos sem avanço precisa de um `hookTimeout` maior em `api/vitest.config.mts`, senão aparece como preso.
 
 **Verificado antes da implementação**, numa cópia temporária do código, com as versões da PT-03 e Node 24:
 - G1: `api/`, `web/` e os arquivos de configuração deles não têm erro de tipo.
@@ -291,6 +300,7 @@ Os testes usam `node --test` e rodam com `npm test --prefix gates`, depois da in
 | `gates/test/types.test.mjs` | Integration | G1 | As duas partes e as extensões |
 | `gates/test/lint.test.mjs` | Integration | G2 e G5 | Todas as formas da tabela |
 | `gates/test/unit-tests.test.mjs` | Integration | G3 | Todos os motivos de falha |
+| `gates/test/unfinished-tests.test.mjs` | Integration | G3 | O que nunca termina, com a espera reduzida por parâmetro |
 | `gates/test/imports.test.mjs` | Integration | G4, G6, G7, G8 e G9 | Todas as formas da tabela, em cada regra |
 | `gates/test/unused.test.mjs` | Integration | G10 | Todos os tipos de achado |
 | `gates/test/dependency-use.test.mjs` | Integration | G10 | Dependência creditada só pelo nome |
@@ -322,6 +332,13 @@ Os testes usam `node --test` e rodam com `npm test --prefix gates`, depois da in
 | `acusa arquivo sem uso que não é código nem folha de estilo` | `unused.test.mjs` | Linha G10 com o arquivo |
 | `acusa o módulo real que o Vitest carrega, em cada forma de chegar a ele` | `imports.test.mjs` | Linha G4, G6 e G7 |
 | `mostra por que o Vitest quebrou antes de rodar os testes` | `unit-tests.test.mjs` | Linha G3 e a causa no detalhe |
+| `acusa cada arquivo que não termina, mesmo com mais deles do que processos` | `unfinished-tests.test.mjs` | Linha G3 por arquivo preso, e as falhas dos outros |
+| `não perde a falha nem o erro solto de quem terminou antes do travamento` | `unfinished-tests.test.mjs` | Linha G3 por arquivo |
+| `acusa o teste preso também quando os testes rodam em threads sem isolamento` | `unfinished-tests.test.mjs` | Só o arquivo preso |
+| `para de tentar no tempo total` | `unfinished-tests.test.mjs` | Os da fila aparecem como não rodados |
+| `aponta a configuração quando o que trava está fora dos testes` | `unfinished-tests.test.mjs` | Linha G3 na configuração |
+| `espera o teste lento que avisa quanto tempo precisa e a suíte que avança` | `unfinished-tests.test.mjs` | Nenhuma linha |
+| `a ferramenta usa uma pasta temporária que some com a dos gates` | `unfinished-tests.test.mjs` | Nenhuma sobra em `TMPDIR` |
 | `conta o arquivo com erro de sintaxe em cada regra que deixa de conferi-lo, mesmo pedida sozinha` | `report.test.mjs` | Código 1 e a linha em cada regra |
 | `encerra as ferramentas quando o comando é interrompido` | `interrupt.test.mjs` | Saída pelo sinal, sem processo nem pasta |
 
