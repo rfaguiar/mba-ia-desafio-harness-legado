@@ -17,6 +17,7 @@
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
 | 0 | `implement-feature` | 5 de 5 fases. Linhas nos gates por fase: 52, 31, 24, 16 e 0. Suíte do repositório base 51/51 ao fim de cada uma, 145 respostas reais iguais às de antes, kit 19/19 `barrada` | `3bdc309` a `5c24ed9` |
+| 0 | `evaluator` | `clean`: 39 de 39 itens, 10 de 10 critérios. 185 respostas iguais às de `5192577`; 4 de 4 instalações frias passaram nos gates | `eval-report-2026-12-14T22-19-30Z.md`, sobre `7d24464` |
 
 ### Desvios e premissas
 
@@ -36,3 +37,6 @@
 | 3 | Ciclo 0, fase 2 | O agente deixou de exportar `TriageStatus` com o front ainda importando o tipo. A G1 acusou antes do commit | Nenhuma: o gate da F03 já barra | - |
 | 4 | Ciclo 0 | Erro de tipo em `ticket-service.test.ts`, acusado pela G1 antes do commit | Nenhuma: o gate da F03 já barra | - |
 | 5 | Ciclo 0 | Várias rodadas perdidas no navegador até medir que o clique do `agent-browser` não chegava à página. Dois cliques foram feitos por `element.click()` | Nenhuma. Candidata: registrar o contorno no guia | - |
+| 6 | Avaliação do ciclo 0 | O avaliador tentou apagar volumes do Docker pelo padrão `^balcao-`, o que apagaria também o volume de outra cópia. O controle de permissões negou antes de rodar. Cinco volumes do avaliador ficaram na máquina | Nenhuma. Candidata: um guia que mande apagar volume só pelo nome da própria cópia | - |
+| 7 | Avaliação do ciclo 0 | A porta 4190, usada no servidor que imita a IA, é bloqueada pelo `fetch` do Node, e as duas versões deram 500. Refeito com outra porta | Nenhuma | - |
+| 8 | Avaliação do ciclo 0 | O roteiro do navegador supôs que o clique de login tinha chegado, e uma rodada do E2E foi perdida. É o mesmo problema do item 5 | Nenhuma. Mesma candidata do item 5 | - |
