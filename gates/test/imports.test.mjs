@@ -144,6 +144,58 @@ test('acusa o módulo carregado por require indireto: G4, G6 e G7', (t) => {
   assertForbidden(t, 'G7', plant('api/src/jobs', 'openai'))
 })
 
+// Cada forma de montar o caminho com uma constante do arquivo: PASTA é o começo dele, e FIM, o resto.
+const JOINED_FORMS = {
+  interpolada: "const base = 'PASTA'\nexport const a = import(`${base}FIM`)\n",
+  emendada: "const base = 'PASTA'\nexport const a = require(base + 'FIM')\n",
+  'por-outra': "const raiz = 'PASTA'\nconst base = `${raiz}`\nconst alvo = base + 'FIM'\nexport const a = import(alvo)\n",
+  'com-conversao': "const base = 'PASTA' as const\nexport const a = import((`${base as string}FIM`) as string)\n",
+  'de-objeto': "const RAIZES = { x: { y: 'PASTA' } } as const\nexport const a = import(`${RAIZES.x['y']}FIM`)\n",
+  'declarada-depois': "export const a = () => import(`${base}FIM`)\nlet base = 'PASTA'\n",
+  'numa-funcao': "const base = './nada'\nexport const a = () => {\n  const base = 'PASTA'\n  return import(`${base}FIM`)\n}\nexport const b = base\n",
+  'por-require-indireto': "const base = 'PASTA'\nexport const a = module.require(`${base}FIM`)\n",
+  'pelo-vitest': "import { vi } from 'vitest'\nconst base = 'PASTA'\nexport const a = vi.importActual(`${base}FIM`)\n",
+}
+
+const JOINED_TARGETS = [
+  ['G4', 'api/src/http', '../repositories', '/dados'],
+  ['G4', 'api/src/http/prisma', '@prisma', '/client'],
+  ['G6', 'api/src/services', '../http', '/erro'],
+  ['G6', 'api/src/services/pacote', 'exp', 'ress'],
+  ['G7', 'api/src/utils', 'open', 'ai'],
+  ['G8', 'web/src', '../..', '/api/src/domain/papel'],
+]
+
+test('segue a constante do arquivo no caminho emendado ou interpolado: G4, G6, G7 e G8', (t) => {
+  const planted = JOINED_TARGETS.flatMap(([rule, folder, start, end]) =>
+    Object.entries(JOINED_FORMS).map(([name, code]) => [rule, `${folder}/${name}.ts`, code.replaceAll('PASTA', start).replaceAll('FIM', end)]),
+  )
+  const project = createProject({ ...TARGETS, ...Object.fromEntries(planted.map(([, file, code]) => [file, code])) })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G4', 'G6', 'G7', 'G8')
+
+  assert.deepEqual(list, planted.map(([rule, file]) => `${rule} ${file}`).sort(), output)
+})
+
+test('não segue a constante que não é a do caminho', (t) => {
+  const project = createProject({
+    ...TARGETS,
+    'api/src/domain/dados.ts': 'export {}\n',
+    'api/src/http/sombra.ts': "const base = '../repositories'\nexport const a = () => {\n  const base = '../domain'\n  return import(`${base}/dados`)\n}\nexport const b = base\n",
+    'api/src/http/parametro.ts': "const base = '../repositories'\nexport const a = (base: string) => import(`${base}/dados`)\nexport const b = base\n",
+    'api/src/http/reatribuida.ts': "let base = '../repositories'\nbase = '../domain'\nexport const a = import(`${base}/dados`)\n",
+    'api/src/http/so-texto.ts': "const base = '../repositories'\nexport const a = `${base}/dados`\nexport const b = import('../domain/dados')\n",
+    'api/src/http/de-si.ts': "const base: string = base + '../repositories'\nexport const a = import(`${base}/dados`)\n",
+    'web/src/rota.ts': "const base = '/api'\nexport const a = fetch(`${base}/src/domain/papel`)\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G4', 'G6', 'G7', 'G8')
+
+  assert.deepEqual(list, [], output)
+})
+
 test('acusa o vínculo com express e multer que não passa por um import', (t) => {
   assertForbidden(t, 'G6', {
     'api/src/services/amplia.ts': "declare module 'express' { interface Request { a: number } }\nexport {}\n",

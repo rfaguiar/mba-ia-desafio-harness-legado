@@ -46,14 +46,14 @@ function loadArgument({ type, callee, source, arguments: args }) {
  * por outra via. Caminho que não é um texto simples também escapa delas.
  */
 function inspect(parsed) {
-  const found = { indirect: false, declared: vitestLoads(parsed).map(({ path }) => writtenText(path)), express: false }
+  const found = { indirect: false, declared: vitestLoads(parsed).map(({ path }) => writtenText(path, parsed)), express: false }
   const references = new Set(requireReferences(parsed.scopeManager.globalScope))
   walk(parsed, (node, parent) => {
     if (references.has(node)) found.indirect ||= isIndirectReference(node, parent)
     if (isLoaderMember(node) || (node.type === 'Identifier' && node.name === 'createRequire')) found.indirect = true
     if (node.type === 'TSModuleDeclaration' && node.id.type === 'Literal') found.declared.push(node.id.value)
     const argument = loadArgument(node)
-    const loaded = argument && writtenText(argument)
+    const loaded = argument && writtenText(argument, parsed)
     if (loaded) found.declared.push(loaded)
     // O resto do caminho pode estar em outro texto do arquivo, como o de uma constante.
     if (argument && loaded.includes('*')) found.indirect = true
