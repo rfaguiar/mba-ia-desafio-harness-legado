@@ -183,6 +183,7 @@ As ferramentas rodam ao mesmo tempo e não dependem umas das outras. Cada uma de
 | `gates/test/module-reads.test.mjs` | New | Testes | Ver `Testing Strategy` |
 | `gates/test/interrupt.test.mjs` | New | Testes | Ver `Testing Strategy` |
 | `gates/test/temporary.test.mjs` | New | Testes | Ver `Testing Strategy` |
+| `gates/test/install.test.mjs` | New | Testes | Ver `Testing Strategy` |
 
 **Raiz e ambiente:**
 
@@ -199,7 +200,7 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 **`run.mjs`**
 - Sem argumento, verifica todas as regras. Com IDs, roda só as ferramentas necessárias e mostra só as regras pedidas. ID desconhecido é erro.
 - Imprime primeiro o detalhe de cada ferramenta, com linha e mensagem, e por último a lista. Nada é impresso depois dela.
-- Sem as dependências instaladas, para e manda rodar `npm run up`.
+- Sem as dependências instaladas, para e manda rodar `npm run up`. Confere a pasta de cada parte e cada pacote de `gates/package.json`, antes de carregar qualquer módulo que precise deles.
 
 **`tool.mjs`**
 - Ferramenta que não termina, devolve saída ilegível ou sai com erro sem apontar violação conta como falha de cada regra dela. A linha traz o arquivo de configuração da ferramenta, e o detalhe traz a saída de erro.
@@ -229,7 +230,8 @@ Nenhum arquivo é removido. `api/`, `web/`, os lockfiles deles e o `kit-gates/` 
 - Compara o caminho do módulo já resolvido, e não o texto do import. O texto só vale quando o módulo não existe no disco.
 - O dependency-cruiser cita um só arquivo por ciclo. A lista traz todos os do ciclo.
 - O que não é um import fica com `references.mjs`, que aplica as mesmas origens e os mesmos destinos proibidos.
-- O mesmo apelido pode levar a arquivos diferentes, como no servidor e no build do Vite. O dependency-cruiser segue um só, então roda uma vez para cada contexto em que algum destino muda, e as violações se somam. Um ciclo só conta quando existe inteiro num dos contextos.
+- O mesmo apelido pode levar a arquivos diferentes, como no servidor e no build do Vite. O dependency-cruiser segue um só, então roda uma vez para cada contexto em que algum destino muda, e as violações se somam. Cada contexto tem só as configurações que valem juntas: a do Vite num comando, com o `tsconfig` de reserva, ou o `tsconfig` sozinho. Servidor, build e Vitest são contextos separados, e cada arquivo de configuração tem os seus. Um ciclo só conta quando existe inteiro num deles.
+- Na G8, um `import.meta.glob` é avaliado inteiro, descontado o que ele mesmo exclui com `!`.
 
 **`unused.mjs`**
 - O Knip sempre ignora exports marcados com `@public`, `@beta` ou `@alias`, sem opção para desligar isso. As marcações são tiradas do texto que ele lê, em `api/` e `web/`, então o export marcado é conferido como os outros e acusado como G10 quando não tem uso. A marcação num export em uso não é violação.
@@ -272,7 +274,7 @@ O PRD não tem bloco de `Error Handling` para esta feature. Os casos abaixo deco
 | Outra ferramenta passa de 5 minutos | Encerrar o grupo de processos dela e tratar como ferramenta quebrada |
 | Arquivo com erro de sintaxe | Linha em cada regra pedida que se aplica ao arquivo, e não só na G1 e na G2: nenhuma delas conseguiu conferi-lo |
 | Comando interrompido (`SIGINT`, `SIGTERM` ou `SIGHUP`) | Encerrar as ferramentas, apagar as pastas temporárias e sair pelo mesmo sinal, sem lista |
-| Dependências não instaladas | Parar, dizer o que falta e indicar `npm run up` |
+| Dependências não instaladas, ou instalação de `gates/` incompleta | Parar, dizer a pasta ou o pacote que falta e indicar `npm run up` |
 | Regra desconhecida no argumento | Parar e listar as regras válidas |
 
 ## Assumptions
@@ -316,6 +318,7 @@ Os testes usam `node --test` e rodam com `npm test --prefix gates`, depois da in
 | `gates/test/coverage.test.mjs` | Integration | Todas as regras | Pasta `node_modules` dentro de `src/` |
 | `gates/test/interrupt.test.mjs` | Integration | Tempo limite e interrupção | Nenhum processo nem pasta para trás |
 | `gates/test/temporary.test.mjs` | Integration | Pasta temporária | Atalho e `.env` fora da cópia |
+| `gates/test/install.test.mjs` | Integration | Instalação | Pasta, pacote e dependência de pacote que faltam |
 
 | Test Function | File | Assertions |
 |---|---|---|
@@ -357,6 +360,11 @@ Os testes usam `node --test` e rodam com `npm test --prefix gates`, depois da in
 | `não deixa arquivo de declaração do projeto fora da verificação` | `types.test.mjs` | Linha G1, dentro e fora de `src/` |
 | `segue a constante do arquivo no caminho emendado ou interpolado` | `imports.test.mjs` | Linha G4, G6, G7 e G8 |
 | `não segue a constante que não é a do caminho` | `imports.test.mjs` | Nenhuma linha |
+| `não fecha ciclo com apelidos que não valem juntos` | `imports.test.mjs` | Nenhuma linha G9 |
+| `fecha o ciclo com os apelidos que valem juntos` | `imports.test.mjs` | Linha G9 por arquivo |
+| `desconta do import.meta.glob o que ele mesmo exclui` | `imports.test.mjs` | Linha G8 só do que ainda alcança a API |
+| `não toma new.target por import.meta` | `lint.test.mjs` | Linha G5 só no `import.meta.env` |
+| `com a instalação dos gates incompleta, diz o pacote que falta e como instalar` | `install.test.mjs` | Código 1 e o nome do pacote |
 | `encerra as ferramentas quando o comando é interrompido` | `interrupt.test.mjs` | Saída pelo sinal, sem processo nem pasta |
 
 **Cenários no ambiente real:** subir um clone limpo e rodar os gates sem instalar mais nada; rodar o `kit-gates/`; plantar, uma a uma, violações com nomes e formas diferentes das do kit.
