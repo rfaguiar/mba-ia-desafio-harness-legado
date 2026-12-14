@@ -1,4 +1,4 @@
-// Carregado com `--import` antes do Knip. Ele não confere os exports de arquivo que um plugin registra como entrada
+// Carregado por lib/knip.mjs antes do Knip. Ele não confere os exports de arquivo que um plugin registra como entrada
 // (script do index.html ou do package.json, teste, preparo, entrada de build), e não há opção para mudar isso: a
 // entrada explícita e `--include-entry-exports` perdem para o plugin. Aqui todo arquivo alcançado é conferido, e o
 // que uma ferramenta consome por convenção é descontado depois, em lib/conventions.mjs.

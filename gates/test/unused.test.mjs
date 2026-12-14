@@ -411,3 +411,56 @@ test('aceita o arquivo de nome montado em execução numa pasta citada, e acusa 
 
   assert.deepEqual(list, ['G10 api/src/outra/resto.html', 'G10 api/src/templates/resto.txt'], output)
 })
+
+// O que um arquivo de configuração do projeto pode escrever enquanto a ferramenta o executa.
+const NOISE = {
+  'uma linha': "console.log('configurando')",
+  'sem quebra de linha': "process.stdout.write('configurando')",
+  'várias linhas': "console.log('um\\ndois\\n\\ntrês')",
+  'JSON de relatório': `console.log('{"issues":[]}')`,
+  'resposta dos apelidos imitada': "console.log('balcao-aliases:[]')",
+  'saída de erro': "console.error('aviso'); process.stderr.write('sem quebra')",
+  'ao terminar': "process.on('exit', () => process.stdout.write('fim'))",
+  'recurso aberto': 'setInterval(() => {}, 1000)',
+}
+
+const noisyConfigs = (noise) => ({
+  'api/vitest.config.mts': `${noise}\nexport default { test: { include: ['src/**/*.test.ts'] } }\n`,
+  'web/vite.config.ts': [
+    "import react from '@vitejs/plugin-react'",
+    noise,
+    "export default { plugins: [react()], resolve: { alias: { '@nucleo': '/src/nucleo' } } }",
+    '',
+  ].join('\n'),
+})
+
+test('acusa o que não tem uso mesmo quando a configuração do projeto escreve na saída', (t) => {
+  const unused = { dependencies: { 'is-odd': '1' }, optionalDependencies: { 'is-even': '1' } }
+  const files = packages()
+  for (const part of ['api', 'web']) {
+    files[`${part}/package.json`] = json({ ...JSON.parse(files[`${part}/package.json`]), ...unused })
+    files[`${part}/src/sobrou.ts`] = 'export {}\n'
+  }
+  const expected = ['api', 'web'].flatMap((part) => [
+    `G10 ${part}/package.json is-even`,
+    `G10 ${part}/package.json is-odd`,
+    `G10 ${part}/src/sobrou.ts`,
+  ])
+
+  for (const [form, noise] of Object.entries(NOISE)) {
+    const { list, output } = listOf(t, {
+      ...files,
+      ...noisyConfigs(noise),
+      'web/src/nucleo/usado.ts': 'export const usado = 1\n',
+      'web/src/main.tsx': "import { usado } from '@nucleo/usado'\nconsole.log(usado)\n",
+    })
+    assert.deepEqual(list, expected, `${form}\n${output}`)
+  }
+})
+
+test('aprova o projeto limpo mesmo quando a configuração dele escreve na saída', (t) => {
+  const { code, list, output } = listOf(t, noisyConfigs(Object.values(NOISE).join('\n')))
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})

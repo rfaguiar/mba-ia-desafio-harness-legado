@@ -1,4 +1,6 @@
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -6,8 +8,8 @@ const MODULES = fileURLToPath(new URL('../node_modules', import.meta.url))
 const TIMEOUT = 5 * 60 * 1000
 
 /** Roda um executável JavaScript das ferramentas dos gates, identificado a partir de node_modules. */
-export function runGateTool(script, args, options, nodeArgs = []) {
-  return runTool(process.execPath, [...nodeArgs, path.join(MODULES, script), ...args], options)
+export function runGateTool(script, args, options) {
+  return runTool(process.execPath, [path.join(MODULES, script), ...args], options)
 }
 
 /** Devolve código e saída. Falha quando a ferramenta não inicia ou não termina por conta própria. */
@@ -24,6 +26,24 @@ export function runTool(command, args, { cwd, env, timeout = TIMEOUT } = {}) {
       reject(new Error(`A ferramenta não terminou e foi encerrada por ${signal}.\n${output.stderr}`))
     })
   })
+}
+
+/**
+ * Roda uma ferramenta que grava o resultado, em JSON, no arquivo que `run` recebe. Quem executa a configuração do
+ * projeto não pode responder pela saída padrão, porque a configuração também escreve nela.
+ */
+export async function runToFile(run) {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'balcao-saida-'))
+  try {
+    const file = path.join(temporary, 'resultado.json')
+    const result = await run(file)
+    if (!fs.existsSync(file)) {
+      throw new Error(`A ferramenta saiu com código ${result.code} sem gravar o resultado.\n${result.stderr || result.stdout}`)
+    }
+    return { ...result, report: JSON.parse(fs.readFileSync(file, 'utf8')) }
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true })
+  }
 }
 
 /** O código de saída sozinho não basta: erro sem violação apontada é ferramenta quebrada. */

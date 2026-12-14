@@ -2,8 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { runTool } from './tool.mjs'
-import { MARK } from './vite-aliases.mjs'
+import { runTool, runToFile } from './tool.mjs'
 
 const PARTS = ['api', 'web']
 const TSCONFIG = /^[tj]sconfig(\.[\w-]+)*\.json$/
@@ -57,10 +56,8 @@ function typescriptSets(directory) {
 async function viteSets(directory) {
   const configs = fs.readdirSync(directory).filter((name) => VITE_CONFIG.test(name))
   if (configs.length === 0) return []
-  const { code, stdout, stderr } = await runTool(process.execPath, [VITE_LOADER, ...configs], { cwd: directory })
-  const found = stdout.split('\n').find((line) => line.startsWith(MARK))
-  if (!found) throw new Error(`O Vite não leu a configuração (código ${code}).\n${stderr || stdout}`)
-  return JSON.parse(found.slice(MARK.length))
+  const { report } = await runToFile((file) => runTool(process.execPath, [VITE_LOADER, file, ...configs], { cwd: directory }))
+  return report
 }
 
 async function load(root) {
