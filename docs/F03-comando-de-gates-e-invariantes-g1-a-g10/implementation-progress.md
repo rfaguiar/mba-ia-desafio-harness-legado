@@ -25,6 +25,8 @@
 | - | Merge de `origin/main` (F02) | Um conflito, em `scripts/lib/copy-config.mjs`; a lista do legado foi de 53 para 50 linhas, porque a F02 tirou três leituras de ambiente do front | `820aede` |
 | 4 | `fix-runner` (autorizado) | `EVAL-AC06-13` corrigido; gates 66/66, kit 19/19 `barrada`; 34 dependências plantadas, todas acusadas | `3569884` e `36366dc` |
 | 4 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 13 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-14`). 9 de 10 critérios | `eval-report-2026-12-13T10-09-32Z.md`, sobre `a677d77` |
+| 5 | `fix-runner` (autorizado) | `EVAL-AC06-14` e caminho emendado corrigidos; gates 68/68, kit 19/19 `barrada` | `3d1e3b8` e `4d8a7fd` |
+| 5 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 14 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-15`). 8 de 10 critérios | `eval-report-2026-12-14T00-48-03Z.md`, sobre `57a4d04` |
 
 ### Desvios e premissas (implementação)
 
@@ -134,3 +136,5 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 | 24 | Avaliação do ciclo 4 | O avaliador deixou o clone de 700 MB no scratchpad em `/tmp`. O coordenador apagou | Nenhuma | - |
 | 25 | Ciclo 0, achado no ciclo 5 | Módulo carregado por caminho emendado, constante ou `(require)(...)` escapava de G4, G6, G7 e, em parte, G8 | Regra e testes novos em `gates/` | `4d8a7fd` |
 | 26 | Ciclo 5 | Uma sondagem com recurso aberto travou e foi encerrada; sobraram 5 pastas temporárias, apagadas à mão. Isso revelou que o Knip não terminava com recurso aberto na configuração | `gates/lib/knip.mjs` e teste | `3d1e3b8` |
+| 27 | Ciclo 0, achado na avaliação do ciclo 5 | A G10 confiava no Knip, que dá como usado um export citado só na assinatura de outro export do mesmo arquivo. Já ocorre em `web/src/api/auth.ts` e `tickets.ts` | Correção no ciclo 6 | - |
+| 28 | Avaliação do ciclo 5 | O avaliador chamou o kit com outro script ainda rodando (o kit recusou sem alterar nada), deixou um plantio ignorado pelo Git por algumas rodadas e refez dois plantios malfeitos | Nenhuma | - |
