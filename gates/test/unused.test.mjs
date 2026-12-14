@@ -285,6 +285,41 @@ test('aceita o arquivo e o export que o apelido só alcança no servidor ou no b
   assert.doesNotMatch(output, /b-prod\.ts sem uso/)
 })
 
+test('segue a folha de estilo em cada forma de carregar outra, com parcial, extensão omitida e índice de pasta', (t) => {
+  const used = [
+    'com-extensao.scss', '_parcial.scss', '_com-extensao-parcial.scss', 'pasta/_index.scss', 'indice/index.scss', 'base/_cores.scss',
+    '_repassado.scss', '_lista-1.scss', '_lista-2.scss', '_carregada.scss', '_por-apelido.scss', '_indentada.sass', '_solta-1.sass', '_solta-2.sass',
+    'less-sem-extensao.less', 'less-opcao.less', 'puro.css', '_na-raiz.scss',
+  ]
+  const orphans = ['_orfa.scss', '_com.scss', 'sass/_math.scss', '_tela.scss', '_mostra.scss']
+  const { list, output } = listOf(t, {
+    ...packages({ web: { devDependencies: { 'sass-tema': '*' } } }),
+    'web/tsconfig.json': json({ compilerOptions: { baseUrl: '.', paths: { '~/*': ['src/*'] } } }),
+    ...Object.fromEntries([...used, ...orphans].map((file) => [`web/src/${file}`, '\n'])),
+    'web/src/main.tsx': "import './a.scss'\nimport './b.sass'\nimport './c.less'\n",
+    'web/src/a.scss': [
+      "@use 'sass:math';",
+      "@use './com-extensao.scss';",
+      "@use 'parcial' as p with ($nome: 'com', $b: 1);",
+      "@use 'com-extensao-parcial.scss' as *;",
+      "@use 'pasta';",
+      "@use './indice';",
+      '@use "base/cores";',
+      "@use '~/por-apelido';",
+      "@use 'sass-tema/tema';",
+      "@use '/src/na-raiz';",
+      "@forward 'repassado' show mostra, $tela;",
+      "@import 'lista-1', 'lista-2';",
+      "@import 'puro.css' screen, tela;",
+      "@include meta.load-css('carregada');",
+    ].join('\n'),
+    'web/src/b.sass': "@use 'indentada'\n@import solta-1, solta-2\n",
+    'web/src/c.less': "@import 'less-sem-extensao';\n@import (reference) 'less-opcao';\n",
+  })
+
+  assert.deepEqual(list, orphans.map((file) => `G10 web/src/${file}`).sort(), output)
+})
+
 test('não conta como uso o que a folha de estilo só cita em comentário ou texto', (t) => {
   const orphans = ['bloco.css', 'aberto.css', 'linha-scss.css', 'linha-less.css', 'texto.css', 'comentada.svg']
   const used = ['depois-de-url.css', 'depois-de-texto.css', 'com-barras.css', 'usada.svg']

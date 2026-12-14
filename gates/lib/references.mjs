@@ -5,7 +5,8 @@ import { aliasTargets, EXTENSIONS, findFile } from './aliases.mjs'
 import { isIndirectReference, isLoaderMember, requireReferences } from './indirect-require.mjs'
 import { globToRegExp, readLiterals, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
-import { isBuilt, listFiles, listSources, PARTS } from './sources.mjs'
+import { isBuilt, listFiles, listSources, PARTS, STYLE } from './sources.mjs'
+import { findStyle } from './styles.mjs'
 import { vitestLoads } from './vitest-loads.mjs'
 
 const RELATIVE = /^\.\.?(\/|$)|^\//
@@ -89,12 +90,14 @@ function reachesApi(root, aliases, from, literal, apiFiles) {
   const relative = RELATIVE.test(written) || (!/\.[cm]?[jt]sx?$/.test(from) && written.includes('/'))
   const directory = written.startsWith('/') ? 'web' : path.posix.dirname(from)
   const direct = relative ? [path.posix.join(directory, written)] : []
+  const style = STYLE.test(from)
   const reaches = (target, extensions, exists) => {
     if (GLOB.test(target)) {
       const pattern = globToRegExp(target)
       return apiFiles.some((file) => pattern.test(file))
     }
-    return /^api(\/|$)/.test(target) && extensions.some((extension) => exists(path.join(root, target + extension)))
+    if (!/^api(\/|$)/.test(target)) return false
+    return extensions.some((extension) => exists(path.join(root, target + extension))) || (style && findStyle(root, target))
   }
   // Por apelido só vale arquivo: com `baseUrl`, o texto 'api/src' de uma rota seria uma pasta que existe.
   const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile()

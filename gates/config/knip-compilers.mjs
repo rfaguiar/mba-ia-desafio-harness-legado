@@ -6,7 +6,7 @@ import { aliasTargets, findFile } from '../lib/aliases.mjs'
 import { walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
 import { isBuilt, listSources } from '../lib/sources.mjs'
-import { STRING, withoutComments } from '../lib/styles.mjs'
+import { findStyle, styleLoads } from '../lib/styles.mjs'
 import { vitestLoads } from '../lib/vitest-loads.mjs'
 import { reexportCompilers } from './namespace-reexports.mjs'
 
@@ -16,11 +16,6 @@ const EXEMPTING_TAG = /@(?=(public|beta|alias)(?![A-Za-z0-9_]))/g
 // Num arquivo TypeScript o compilador ignora o tipo citado em JSDoc, e a ferramenta o conta como uso.
 const JSDOC_IMPORT = /\bimport(?=\(\s*['"])|@import(?=\s[^'"]*['"])/g
 const TYPESCRIPT = /\.[cm]?tsx?$/
-// O texto vem antes, para que um `@import` escrito dentro dele não conte.
-const STYLE_IMPORT = new RegExp(
-  `${STRING}|(?:@import\\s+(?:url\\(\\s*)?|(?:\\bcomposes|@value)\\b[^;{}]*?\\bfrom\\s+)['"]?([^'")\\s;]+)`,
-  'g',
-)
 
 const aliases = JSON.parse(process.env.BALCAO_ALIASES ?? '{}')
 
@@ -34,10 +29,10 @@ const installed = (part, target) => {
 }
 
 /** O caminho relativo, ou o pacote, que um texto escrito no arquivo alcança por apelido. */
-function unaliased(part, file, written) {
+function unaliased(part, file, written, find = findFile) {
   const from = path.posix.join(part, path.relative(process.env.BALCAO_KNIP_DIR ?? '', file))
   for (const target of aliasTargets(aliases, from, written)) {
-    const found = target.includes('*') ? matching(target) : findFile(aliases.root, target)
+    const found = target.includes('*') ? matching(target) : find(aliases.root, target)
     if (found) {
       const relative = path.posix.relative(path.posix.dirname(from), found)
       return relative.startsWith('.') ? relative : `./${relative}`
@@ -101,15 +96,17 @@ function rewriteCode(part, code, file) {
   return replace(code, [...kept, ...heads.map((head) => [head, 'import'])])
 }
 
-/** Os `@import` e `composes ... from` de uma folha de estilo viram imports, que a ferramenta sabe seguir. */
+/** As folhas que uma folha de estilo carrega viram imports, que a ferramenta sabe seguir. */
 function styleImports(part, source, file) {
-  return [...withoutComments(source, file).matchAll(STYLE_IMPORT)]
-    .filter(([, target]) => target)
-    .map(([, target]) => {
-      const sibling = fs.existsSync(path.resolve(path.dirname(file), target))
-      const written = sibling && !target.startsWith('.') ? `./${target}` : target
-      return `import '${(!sibling && unaliased(part, file, target)) || written}'`
+  const folder = path.dirname(file)
+  return styleLoads(source, file)
+    .map((written) => {
+      // Um caminho que começa com barra parte da raiz do front.
+      const base = written.startsWith('/') ? process.env.BALCAO_KNIP_DIR : folder
+      const found = findStyle(base, written)
+      return found ? path.join(base, found) : (unaliased(part, file, written, findStyle) ?? written)
     })
+    .map((target) => `import ${JSON.stringify(target)}`)
     .join('\n')
 }
 

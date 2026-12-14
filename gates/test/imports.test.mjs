@@ -200,13 +200,17 @@ test('lê a folha de estilo sem os comentários e com os textos inteiros: G8', (
     ...TARGETS,
     'web/src/comentada.css': `/* url(${target}) */\n`,
     'web/src/comentada.scss': `// @use '${target}';\n`,
+    'web/src/parcial.scss': "@use '../../api/src/tema';\n",
+    'web/src/pasta.scss': "@forward '../../api/src/temas';\n",
+    'api/src/_tema.scss': '\n',
+    'api/src/temas/_index.scss': '\n',
     'web/src/usada.scss': `.a { content: "/*"; background: url(${target}); }\n/* fim */\n`,
   })
   t.after(project.remove)
 
   const { list, output } = project.gates('G8')
 
-  assert.deepEqual(list, ['G8 web/src/usada.scss'], output)
+  assert.deepEqual(list, ['G8 web/src/parcial.scss', 'G8 web/src/pasta.scss', 'G8 web/src/usada.scss'], output)
 })
 
 test('segue o apelido de caminho do tsconfig da API', (t) => {
