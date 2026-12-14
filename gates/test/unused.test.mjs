@@ -397,6 +397,7 @@ test('aceita o arquivo de nome montado em execução numa pasta citada, e acusa 
       "  path.join(__dirname, 'templates', `${nome}.html`),",
       '  `${__dirname}/textos/${nome}.txt`,',
       '  path.join(__dirname, `assinaturas/${nome}.html`),',
+      "  __dirname + '/avisos/' + nome + '.md',",
       ']',
       "email('a')",
       '',
@@ -405,11 +406,13 @@ test('aceita o arquivo de nome montado em execução numa pasta citada, e acusa 
     'api/src/textos/aviso.txt': 'x\n',
     'api/src/assinaturas/aviso.html': '<p/>\n',
     'api/src/__fixtures__/um.json': '{}\n',
+    'api/src/avisos/aviso.md': 'x\n',
+    'api/src/avisos/resto.txt': 'x\n',
     'api/src/templates/resto.txt': 'x\n',
     'api/src/outra/resto.html': '<p/>\n',
   })
 
-  assert.deepEqual(list, ['G10 api/src/outra/resto.html', 'G10 api/src/templates/resto.txt'], output)
+  assert.deepEqual(list, ['G10 api/src/avisos/resto.txt', 'G10 api/src/outra/resto.html', 'G10 api/src/templates/resto.txt'], output)
 })
 
 // O que um arquivo de configuração do projeto pode escrever enquanto a ferramenta o executa.

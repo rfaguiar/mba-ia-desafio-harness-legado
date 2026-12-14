@@ -16,6 +16,11 @@ const FORMS = {
   'importa-igual': (path) => `import x = require('${path}')\nexport default x\n`,
   'tipo-importado': (path) => `export type A = import('${path}').X\n`,
   'typeof-importado': (path) => `export type A = typeof import('${path}')\n`,
+  'exige-entre-parenteses': (path) => `export const a = (require)('${path}')\n`,
+  'exige-resolvido': (path) => `export const a = require(require.resolve('${path}'))\n`,
+  'exige-emendado': (path) => `export const a = require('${path.slice(0, 4)}' + '${path.slice(4)}')\n`,
+  'dinamico-emendado': (path) => `export const a = import('${path.slice(0, 4)}' + \`${path.slice(4)}\`)\n`,
+  'dinamico-por-constante': (path) => `const alvo = '${path}'\nexport const a = import(alvo)\n`,
 }
 
 const TARGETS = {
@@ -50,6 +55,7 @@ test('acusa import proibido em cada forma: G4', (t) => {
     'api/src/http/gerado.ts': "import '.prisma/client'\n",
     'api/src/http/camada.test.ts': "import '../repositories/dados'\n",
     'api/src/http/.oculto/dentro.ts': "import '@prisma/client'\n",
+    'api/src/http/interpolado.ts': 'export const a = (nome: string) => import(`../repositories/${nome}`)\n',
   })
 })
 

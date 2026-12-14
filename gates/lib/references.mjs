@@ -3,7 +3,7 @@ import path from 'node:path'
 import cruiser from '../config/dependency-cruiser.cjs'
 import { aliasTargets, EXTENSIONS, findFile } from './aliases.mjs'
 import { isIndirectReference, isLoaderMember, requireReferences } from './indirect-require.mjs'
-import { globToRegExp, readLiterals, walk } from './literals.mjs'
+import { globToRegExp, readLiterals, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { listFiles, listSources } from './sources.mjs'
 
@@ -27,7 +27,9 @@ function ruleOf(name) {
  * um pacote, e o que o apelido alcança.
  */
 function loaded(root, aliases, from, literal) {
-  const direct = RELATIVE.test(literal) ? findFile(root, path.posix.join(path.posix.dirname(from), literal)) : literal
+  const located = path.posix.join(path.posix.dirname(from), literal)
+  // De um caminho com parte só conhecida em execução vale a pasta.
+  const direct = RELATIVE.test(literal) ? (findFile(root, located) ?? (literal.includes('*') && located)) : literal
   const aliased = aliasTargets(aliases, from, literal).map((target) => findFile(root, target) ?? target)
   return [direct, ...aliased].filter(Boolean)
 }
@@ -35,18 +37,21 @@ function loaded(root, aliases, from, literal) {
 // Chamadas do Vitest que carregam o módulo real, sem passar por um import.
 const VITEST_LOADS = ['importActual', 'importMock']
 
-/** O texto fixo que a chamada manda o Vitest carregar, ou undefined. */
+/** O que um `require()` ou `import()` recebe, ou undefined quando o nó não é um deles. */
+function loadArgument({ type, callee, source, arguments: args }) {
+  if (type === 'ImportExpression') return source
+  return type === 'CallExpression' && callee.name === 'require' ? args[0] : undefined
+}
+
+/** O texto que a chamada manda o Vitest carregar, ou undefined. */
 function loadedByVitest({ type, callee, arguments: args }) {
   if (type !== 'CallExpression' || callee.object?.name !== 'vi' || !VITEST_LOADS.includes(callee.property.name)) return
-  const [first] = args
-  const fixed = first?.type === 'TemplateLiteral' && first.expressions.length === 0
-  const written = fixed ? first.quasis[0].value.cooked : first?.value
-  return typeof written === 'string' ? written : undefined
+  return args[0] && writtenText(args[0])
 }
 
 /**
  * O que as regras não veem como import: módulo declarado ou carregado pelo Vitest, tipo global e uso do `require`
- * por outra via.
+ * por outra via. Caminho que não é um texto simples também escapa delas.
  */
 function inspect(parsed) {
   const found = { indirect: false, declared: [], express: false }
@@ -55,8 +60,11 @@ function inspect(parsed) {
     if (references.has(node)) found.indirect ||= isIndirectReference(node, parent)
     if (isLoaderMember(node) || (node.type === 'Identifier' && node.name === 'createRequire')) found.indirect = true
     if (node.type === 'TSModuleDeclaration' && node.id.type === 'Literal') found.declared.push(node.id.value)
-    const loaded = loadedByVitest(node)
+    const argument = loadArgument(node)
+    const loaded = argument ? writtenText(argument) : loadedByVitest(node)
     if (loaded) found.declared.push(loaded)
+    // O resto do caminho pode estar em outro texto do arquivo, como o de uma constante.
+    if (argument && loaded.includes('*')) found.indirect = true
     if (node.type === 'TSQualifiedName' && node.left.name === 'Express') found.express = true
   })
   return found

@@ -21,12 +21,27 @@ export function walk({ ast, visitorKeys }, visit) {
   }
 }
 
-/** Os textos escritos num código. Num texto com interpolação, cada uma vira `*`. */
+const isJoin = (node) => node?.type === 'BinaryExpression' && node.operator === '+'
+
+/** O texto que uma expressão forma, emendado ou não. O que só se conhece em execução vira `*`. */
+export function writtenText(node) {
+  if (node.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (isJoin(node)) return writtenText(node.left) + writtenText(node.right)
+  if (node.type !== 'TemplateLiteral') return '*'
+  const interpolated = node.expressions.map(writtenText)
+  return node.quasis.map(({ value }, index) => (value.cooked ?? value.raw) + (interpolated[index] ?? '')).join('')
+}
+
+/** Os textos escritos num código. O texto emendado com `+` entra também inteiro. */
 function codeLiterals(parsed) {
   const found = []
-  walk(parsed, (node) => {
-    if (node.type === 'Literal' && typeof node.value === 'string') found.push(node.value)
-    if (node.type === 'TemplateLiteral') found.push(node.quasis.map(({ value }) => value.cooked ?? value.raw).join('*'))
+  walk(parsed, (node, parent) => {
+    const single = (node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateLiteral'
+    const whole = isJoin(node) && !isJoin(parent)
+    if (!single && !whole) return
+    const text = writtenText(node)
+    // Uma soma de valores não tem texto nenhum.
+    if (single || /[^*]/.test(text)) found.push(text)
   })
   return found
 }
