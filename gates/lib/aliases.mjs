@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
@@ -11,6 +12,7 @@ export const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.m
 const VITE_LOADER = fileURLToPath(new URL('./vite-aliases.mjs', import.meta.url))
 const loading = new Map()
 
+const partOf = (file) => file.split('/')[0]
 const isFile = (root, file) => fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.isFile()
 
 /** O arquivo que um caminho sem extensão, ou de pasta, carrega. */
@@ -73,25 +75,24 @@ export function loadAliases(root) {
   return loading.get(root)
 }
 
-/**
- * Para onde o texto escrito no arquivo `from` leva por apelido: caminhos a partir da raiz, ainda sem
- * extensão, ou o nome de um pacote. Cada configuração responde por si, e valem as respostas de todas.
- */
-export function aliasTargets(aliases, from, written) {
-  const specifier = written.replace(/(?<=.)[?#].*$/, '')
-  // Um texto que começa por interpolação não diz para onde vai.
-  const sets = specifier.startsWith('*') ? [] : (aliases[from.split('/')[0]] ?? [])
-  const targets = sets.flatMap((set) => {
-    if (set.typescript && /^[./]/.test(specifier)) return []
-    for (const { find, to } of set.entries) {
-      const pattern = Array.isArray(find) ? new RegExp(...find) : null
-      const prefixed = () => specifier === find || specifier.startsWith(`${find.replace(/\/$/, '')}/`)
-      if (!(pattern ? pattern.test(specifier) : prefixed())) continue
-      return to.map((value) => located(aliases.root, set.root, from, specifier.replace(pattern ?? find, value)))
-    }
-    return []
-  })
-  return [...new Set(targets)]
+const IS_PATH = /^[./]/
+
+/** O texto sem a consulta. O que começa por interpolação não diz para onde vai. */
+const specifierOf = (written) => (written.startsWith('*') ? undefined : written.replace(/(?<=.)[?#].*$/, ''))
+
+/** O que uma configuração responde: os destinos do primeiro apelido dela que reconhece o texto. */
+function answersOf(aliases, set, from, specifier) {
+  if (set.typescript && IS_PATH.test(specifier)) return []
+  for (const { find, to } of set.entries) {
+    const pattern = Array.isArray(find) ? new RegExp(...find) : null
+    const prefixed = () => specifier === find || specifier.startsWith(`${find.replace(/\/$/, '')}/`)
+    if (!(pattern ? pattern.test(specifier) : prefixed())) continue
+    return to.map((value) => {
+      const target = specifier.replace(pattern ?? find, value)
+      return { isPath: IS_PATH.test(target), target: located(aliases.root, set.root, from, target) }
+    })
+  }
+  return []
 }
 
 function located(root, viteRoot, from, value) {
@@ -102,25 +103,79 @@ function located(root, viteRoot, from, value) {
   return value
 }
 
-/** O destino que vale para quem só segue um: o primeiro arquivo que existe e, sem nenhum, o primeiro nome de pacote. */
-export function aliasTarget(aliases, from, written) {
-  const targets = aliasTargets(aliases, from, written)
-  const files = targets.map((target) => findFile(aliases.root, target)).filter(Boolean)
-  return files.length > 0 ? path.join(aliases.root, files[0]) : targets.find((target) => /^(@[\w-]+\/)?[\w-]/.test(target))
+/** As configurações da parte do arquivo, as do Vite separadas das do `tsconfig`. */
+function setsOf(aliases, from) {
+  const sets = aliases[partOf(from)] ?? []
+  return { vite: sets.filter((set) => !set.typescript), compiled: sets.filter((set) => set.typescript) }
+}
+
+/**
+ * Para onde o texto escrito no arquivo `from` leva por apelido: caminhos a partir da raiz, ainda sem
+ * extensão, ou o nome de um pacote. Cada configuração responde por si, e valem as respostas de todas.
+ */
+export function aliasTargets(aliases, from, written) {
+  const specifier = specifierOf(written)
+  if (!specifier) return []
+  const { vite, compiled } = setsOf(aliases, from)
+  const bundled = vite.flatMap((set) => answersOf(aliases, set, from, specifier))
+  // O nome que o Vite devolve ainda pode ser um apelido do `tsconfig`.
+  const names = [specifier, ...bundled.filter(({ isPath }) => !isPath).map(({ target }) => target)]
+  const reserve = compiled.flatMap((set) => names.flatMap((name) => {
+    const answers = answersOf(aliases, set, from, name)
+    // O compilador para no primeiro destino que existe.
+    return answers.find(({ target }) => findFile(aliases.root, target)) ?? answers
+  }))
+  return [...new Set([...bundled, ...reserve].map(({ target }) => target))]
+}
+
+/** O texto já é o de um pacote da parte ou o de um módulo do Node, e não só o de um apelido. */
+function isPackage(root, part, specifier) {
+  const name = specifier.match(/^(@[\w.-]+\/)?[\w-][\w.-]*/)?.[0]
+  if (!name) return false
+  const declared = () => {
+    const manifest = path.join(root, part, 'package.json')
+    const sections = fs.existsSync(manifest) ? Object.entries(JSON.parse(fs.readFileSync(manifest, 'utf8'))) : []
+    return sections.some(([section, value]) => /dependencies$/i.test(section) && name in value)
+  }
+  return isBuiltin(specifier) || fs.existsSync(path.join(root, part, 'node_modules', name)) || declared()
+}
+
+/**
+ * O destino de um texto num contexto: um caminho inteiro, o nome de um pacote ou nada, quando nenhum apelido vale. O
+ * Vite responde primeiro, uma vez só e mesmo que o destino não exista. O `tsconfig` é a reserva do nome que sobra sem
+ * ser de um pacote, e nele vale o primeiro destino que existe.
+ */
+export function aliasTarget(aliases, from, written, find = findFile) {
+  const { root } = aliases
+  const specifier = specifierOf(written)
+  if (!specifier) return undefined
+  const { vite, compiled } = setsOf(aliases, from)
+  const [answer] = vite.flatMap((set) => answersOf(aliases, set, from, specifier))
+  if (answer?.isPath) return path.join(root, find(root, answer.target) ?? answer.target)
+  const name = answer?.target ?? specifier
+  // O Vite só lê o `tsconfig` antes do pacote com a opção `resolve.tsconfigPaths`.
+  const packageFirst = vite.length > 0 && !vite.some(({ readsTsconfig }) => readsTsconfig)
+  if (packageFirst && isPackage(root, partOf(from), name)) return answer?.target
+  const reserve = compiled.flatMap((set) => answersOf(aliases, set, from, name))
+  for (const { target } of reserve) {
+    const found = find(root, target)
+    if (found) return path.join(root, found)
+  }
+  return answer?.target
 }
 
 /**
  * As configurações da parte que valem juntas: as do Vite num comando, com as do `tsconfig` de reserva, e as do `tsconfig`
- * sozinhas, como o compilador as vê. O que só outro comando define fica de fora, porque completaria um ciclo que não existe.
+ * sozinhas, ou nenhuma, como o compilador as vê. O que só outro comando define fica de fora, porque completaria um ciclo
+ * que não existe.
  */
 function contextsOf(sets) {
   const typescript = sets.filter((set) => set.typescript)
   // Cada `tsconfig` responde por arquivos diferentes, e por isso todos ficam, com um deles na frente.
   const compiled = typescript.map((first) => [first, ...typescript.filter((set) => set !== first)])
   const vite = Object.values(Object.groupBy(sets.filter((set) => !set.typescript), ({ context }) => context))
-  const bundled = vite.flatMap((own) => (compiled.length > 0 ? compiled.map((reserve) => [...own, ...reserve]) : [own]))
-  const contexts = [...bundled, ...compiled]
-  return contexts.length > 0 ? contexts : [[]]
+  const alone = compiled.length > 0 ? compiled : [[]]
+  return [...vite.flatMap((own) => alone.map((reserve) => [...own, ...reserve])), ...alone]
 }
 
 /**

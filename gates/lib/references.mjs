@@ -32,8 +32,22 @@ function loaded(root, aliases, from, literal) {
   const located = path.posix.join(path.posix.dirname(from), literal)
   // De um caminho com parte só conhecida em execução vale a pasta.
   const direct = RELATIVE.test(literal) ? (findFile(root, located) ?? (literal.includes('*') && located)) : literal
-  const aliased = aliasTargets(aliases, from, literal).map((target) => findFile(root, target) ?? target)
-  return [direct, ...aliased].filter(Boolean)
+  return [direct, ...aliasLoaded(root, aliases, from, literal)].filter(Boolean)
+}
+
+/** O que um texto carrega só por apelido. */
+function aliasLoaded(root, aliases, from, literal) {
+  return aliasTargets(aliases, from, literal).map((target) => findFile(root, target) ?? target)
+}
+
+/**
+ * O texto de um import fixo, que só interessa aqui por apelido: do que leva a um pacote não instalado, o
+ * dependency-cruiser só conhece o texto.
+ */
+function fixedSource({ type, source, argument, expression }) {
+  if (/^(Import|ExportNamed|ExportAll)Declaration$/.test(type)) return source?.value
+  if (type === 'TSImportType') return (source ?? argument?.literal)?.value
+  return type === 'TSExternalModuleReference' ? expression.value : undefined
 }
 
 /** O que um `require()` ou `import()` recebe, ou undefined quando o nó não é um deles. */
@@ -47,12 +61,15 @@ function loadArgument({ type, callee, source, arguments: args }) {
  * por outra via. Caminho que não é um texto simples também escapa delas.
  */
 function inspect(parsed) {
-  const found = { indirect: false, declared: vitestLoads(parsed).map(({ path }) => writtenText(path, parsed)), express: false }
+  const declared = vitestLoads(parsed).map(({ path }) => writtenText(path, parsed))
+  const found = { indirect: false, declared, imported: [], express: false }
   const references = new Set(requireReferences(parsed.scopeManager.globalScope))
   walk(parsed, (node, parent) => {
     if (references.has(node)) found.indirect ||= isIndirectReference(node, parent)
     if (isLoaderMember(node) || (node.type === 'Identifier' && node.name === 'createRequire')) found.indirect = true
     if (node.type === 'TSModuleDeclaration' && node.id.type === 'Literal') found.declared.push(node.id.value)
+    const source = fixedSource(node)
+    if (source) found.imported.push(source)
     const argument = loadArgument(node)
     const loaded = argument && writtenText(argument, parsed)
     if (loaded) found.declared.push(loaded)
@@ -73,10 +90,12 @@ function apiReferences(root, aliases) {
     const parsed = parseSource(fs.readFileSync(path.join(root, file), 'utf8'), file)
     // O arquivo com erro de sintaxe já é violação de cada regra.
     if (!parsed) return []
-    const { indirect, declared, express } = inspect(parsed)
+    const { indirect, declared, imported, express } = inspect(parsed)
     const literals = indirect ? [...declared, ...readLiterals(root, file)] : declared
     return applicable.flatMap((rule) => {
-      const target = literals.find((literal) => loaded(root, aliases, file, literal).some(rule.forbids))
+      const target =
+        literals.find((literal) => loaded(root, aliases, file, literal).some(rule.forbids)) ??
+        imported.find((literal) => aliasLoaded(root, aliases, file, literal).some(rule.forbids))
       const global = express && rule.name === 'G6' ? 'Express (tipo global)' : undefined
       const found = target ?? global
       return found ? [{ rule: rule.name, file, target: found }] : []

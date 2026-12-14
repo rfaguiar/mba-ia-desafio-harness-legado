@@ -490,6 +490,7 @@ const COMPLETE = {
   }),
   'o do teste com o geral': mutual('web', { 'web/vite.config.ts': 'export default { resolve: { alias: IDA }, test: { alias: VOLTA } }' }),
   'um do Vite e outro do tsconfig': mutual('web', { 'web/vite.config.ts': 'export default { resolve: { alias: IDA } }' }, { 'web/tsconfig.json': tsconfig('a') }),
+  'o do Vite que passa pelo do tsconfig': mutual('web', { 'web/vite.config.ts': "export default { resolve: { alias: { 'para-b': 'elo', 'para-a': at('a') } } }" }, { 'web/tsconfig.json': json({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', paths: { elo: ['./src/b.ts'] } } }) }),
   'só no tsconfig': mutual('web', { 'web/vite.config.ts': "export default { resolve: { alias: { 'para-a': at('c') } } }" }, { 'web/tsconfig.json': tsconfig('a', 'b'), 'web/src/c.ts': 'export {}\n' }),
 }
 for (const [name, files] of Object.entries(COMPLETE)) {
@@ -500,6 +501,74 @@ for (const [name, files] of Object.entries(COMPLETE)) {
     const { list, output } = project.gates('G9')
 
     assert.deepEqual(list, ['G9 web/src/a.ts', 'G9 web/src/b.ts'], output)
+  })
+}
+
+const paths = (map) => json({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', jsx: 'react-jsx', paths: map } })
+/** Uma configuração do Vite ou do Vitest. No texto dos apelidos, `at` dá o caminho de um arquivo de `src/`. */
+const viteWith = (alias) =>
+  `const at = (file: string) => new URL(\`./src/\${file}\`, import.meta.url).pathname\nexport default ({ command, mode }: { command: string; mode: string }) => ({ resolve: { alias: ${alias} }, define: { usados: [at, command, mode].length } })\n`
+
+test('acusa o pacote a que o Vite ou o Vitest leva, mesmo com o tsconfig levando a um arquivo: G4, G6 e G7', (t) => {
+  const neutral = ['./src/neutro.ts']
+  const project = createProject({
+    'web/vite.config.ts': viteWith("{ '#ia': command === 'build' ? 'openai' : at('neutro.ts') }"),
+    'web/tsconfig.json': paths({ '#ia': neutral }),
+    'web/src/neutro.ts': 'export default class {}\n',
+    'web/src/usa.ts': "import Cliente from '#ia'\nexport const a = new Cliente()\n",
+    'web/src/livre.ts': "import Cliente from './neutro'\nexport const a = new Cliente()\n",
+  })
+  t.after(project.remove)
+  project.write(
+    'api/vitest.config.mts',
+    viteWith("[{ find: /^re:(.*)$/, replacement: '$1' }, { find: '#ia', replacement: 'openai' }, { find: '#dados', replacement: '@prisma/client' }, { find: '#http', replacement: 'express' }, { find: '#envio', replacement: 'multer' }, { find: '#livre', replacement: 'zod' }]"),
+  )
+  project.write('api/tsconfig.json', paths(Object.fromEntries(['#ia', '#ia/*', '#dados', '#http', '#envio', '#livre', 're:*'].map((name) => [name, neutral]))))
+  project.write('api/src/neutro.ts', 'export default class {}\n')
+  const planted = {
+    G4: { 'http/dados': '#dados', 'http/regex': 're:@prisma/client' },
+    G6: { 'services/http': '#http', 'services/envio': '#envio' },
+    G7: { 'domain/ia': '#ia', 'domain/sub': '#ia/error', 'domain/regex': 're:openai/error' },
+  }
+  const forms = { import: (name) => `import x from '${name}'\nexport const a = x\n`, tipo: (name) => `import type x from '${name}'\nexport type A = x\n`, repassa: (name) => `export { default } from '${name}'\n` }
+  const expected = ['G7 web/src/usa.ts']
+  for (const [rule, files] of Object.entries(planted)) {
+    for (const [file, name] of Object.entries(files)) {
+      for (const [form, code] of Object.entries(forms)) {
+        project.write(`api/src/${file}-${form}.ts`, code(name))
+        expected.push(`${rule} api/src/${file}-${form}.ts`)
+      }
+    }
+  }
+  for (const folder of ['http', 'services', 'domain']) project.write(`api/src/${folder}/livre.ts`, forms.import('#livre'))
+
+  const { list, output } = project.gates('G4', 'G6', 'G7')
+
+  assert.deepEqual(sorted(list), sorted(expected), output)
+})
+
+// O texto do import, os apelidos do Vitest e os do tsconfig, e se alguma das ferramentas chega ao pacote.
+const PACKAGE_ALIASES = {
+  'só o Vite troca o pacote': ['openai', "{ openai: at('falsa.ts') }", {}, true],
+  'só o tsconfig troca o pacote': ['openai', '{}', { openai: ['./src/falsa.ts'] }, true],
+  'um apelido não passa por outro': ['#ia', "{ '#ia': 'openai', openai: at('falsa.ts') }", {}, true],
+  'só o Vitest leva ao pacote': ['#ia', "{ '#ia': mode === 'test' ? 'openai' : at('falsa.ts') }", { '#ia': ['./src/falsa.ts'] }, true],
+  'só o tsconfig leva ao pacote': ['#ia', "{ '#ia': at('falsa.ts') }", { '#ia': ['./node_modules/openai'] }, true],
+  'vale o primeiro destino que existe': ['#ia', '{}', { '#ia': ['./src/nada.ts', './src/falsa.ts', './node_modules/openai'] }, false],
+  'os destinos anteriores não existem': ['#ia', '{}', { '#ia': ['./src/nada.ts', './node_modules/openai'] }, true],
+}
+for (const [name, [written, alias, map, reaches]] of Object.entries(PACKAGE_ALIASES)) {
+  test(`${reaches ? 'acusa' : 'não acusa'} o apelido do pacote proibido: ${name}`, (t) => {
+    const project = createProject({ 'api/src/falsa.ts': 'export {}\n', 'api/src/domain/fixo.ts': `import '${written}'\n`, 'api/src/domain/tardio.ts': `export const a = () => import('${written}')\n` })
+    t.after(project.remove)
+    project.write('api/vitest.config.mts', viteWith(alias))
+    project.write('api/tsconfig.json', paths(map))
+    // A outra configuração do Vitest não conhece o apelido.
+    if (written === 'openai') project.write('api/vitest.integration.config.mts', viteWith(alias))
+
+    const { list, output } = project.gates('G7')
+
+    assert.deepEqual(list, reaches ? ['G7 api/src/domain/fixo.ts', 'G7 api/src/domain/tardio.ts'] : [], output)
   })
 }
 

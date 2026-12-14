@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { exportName } from '../lib/module-reads.mjs'
-import { aliasTargets, findFile } from '../lib/aliases.mjs'
+import { aliasTarget, findFile } from '../lib/aliases.mjs'
 import { globPatterns } from '../lib/glob-reads.mjs'
 import { fixedText, walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
@@ -21,25 +21,17 @@ const TYPESCRIPT = /\.[cm]?tsx?$/
 const aliases = JSON.parse(process.env.BALCAO_ALIASES ?? '{}')
 
 /** O próprio padrão, quando ele casa com algum arquivo. */
-const matching = (pattern) => (fs.globSync(pattern, { cwd: aliases.root }).length > 0 ? pattern : undefined)
-
-/** O alvo é o nome de um pacote instalado na parte, e não um caminho que não existe. */
-const installed = (part, target) => {
-  const name = target.match(/^(@[\w.-]+\/)?[\w-][\w.-]*/)?.[0]
-  return Boolean(name) && fs.existsSync(path.join(aliases.root, part, 'node_modules', name, 'package.json'))
-}
+const matching = (root, pattern) => (fs.globSync(pattern, { cwd: root }).length > 0 ? pattern : undefined)
 
 /** O caminho relativo, ou o pacote, que um texto escrito no arquivo alcança por apelido. */
 function unaliased(part, file, written, find = findFile) {
   const from = path.posix.join(part, path.relative(process.env.BALCAO_KNIP_DIR ?? '', file))
-  for (const target of aliasTargets(aliases, from, written)) {
-    const found = target.includes('*') ? matching(target) : find(aliases.root, target)
-    if (found) {
-      const relative = path.posix.relative(path.posix.dirname(from), found)
-      return relative.startsWith('.') ? relative : `./${relative}`
-    }
-    if (target !== written && installed(part, target)) return target
-  }
+  const target = aliasTarget(aliases, from, written, (root, name) => (name.includes('*') ? matching : find)(root, name))
+  // De um caminho até um pacote instalado vale o nome dele.
+  if (!target || !path.isAbsolute(target)) return target
+  if (target.includes('/node_modules/')) return target.split('/node_modules/').at(-1)
+  const relative = path.posix.relative(path.posix.dirname(path.join(aliases.root, from)), target)
+  return relative.startsWith('.') ? relative : `./${relative}`
 }
 
 /** Troca trechos do código, do fim para o começo, para as posições continuarem valendo. */

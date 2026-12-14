@@ -24,7 +24,8 @@ async function main([resultFile, ...configs]) {
       // Só o Vitest usa o `test.alias`, e ele responde antes do geral.
       const aliases = mode === 'test' ? [entries(config.test?.alias), config.resolve.alias] : [config.resolve.alias]
       const context = `${configFile} ${command} ${mode}`
-      sets.push(...aliases.map((alias) => ({ context, root: config.root, entries: alias.map(serialize) })))
+      const readsTsconfig = Boolean(config.resolve.tsconfigPaths)
+      sets.push(...aliases.map((alias) => ({ context, root: config.root, readsTsconfig, entries: alias.map(serialize) })))
     }
   }
   fs.writeFileSync(resultFile, JSON.stringify(sets))

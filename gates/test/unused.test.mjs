@@ -285,6 +285,19 @@ test('aceita o arquivo e o export que o apelido só alcança no servidor ou no b
   assert.doesNotMatch(output, /b-prod\.ts sem uso/)
 })
 
+test('conta o uso do pacote a que o Vite leva, mesmo com o tsconfig levando a um arquivo', (t) => {
+  const { list, output } = listOf(t, {
+    'web/package.json': json({ name: 'web', private: true, type: 'module', dependencies: { openai: '*', multer: '*' }, devDependencies: { vite: '*', '@vitejs/plugin-react': '*' } }),
+    'web/tsconfig.json': json({ compilerOptions: { paths: { '#ia': ['./src/falsa.ts'] } } }),
+    'web/vite.config.ts':
+      "import react from '@vitejs/plugin-react'\nexport default ({ command }) => ({ plugins: [react()], resolve: { alias: { '#ia': command === 'build' ? 'openai' : new URL('./src/falsa.ts', import.meta.url).pathname } } })\n",
+    'web/src/main.tsx': "import Cliente from '#ia'\nnew Cliente()\n",
+    'web/src/falsa.ts': 'export default class {}\n',
+  })
+
+  assert.deepEqual(list, ['G10 web/package.json multer'], output)
+})
+
 test('segue a folha de estilo em cada forma de carregar outra, com parcial, extensão omitida e índice de pasta', (t) => {
   const used = [
     'com-extensao.scss', '_parcial.scss', '_com-extensao-parcial.scss', 'pasta/_index.scss', 'indice/index.scss', 'base/_cores.scss',

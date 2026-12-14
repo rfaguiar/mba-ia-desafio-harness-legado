@@ -39,11 +39,11 @@
         "F01"
       ],
       "status": "fail",
-      "cycles": 8,
+      "cycles": 9,
       "failure_reason": "1 plantio do avaliador falhou (EVAL-AC06-18): apelido do Vite/Vitest para o pacote openai, com tsconfig apontando para arquivo, sai sem G7 (e sem G4 para @prisma/client)",
       "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-14T16-52-29Z.md",
       "started_at": "2026-12-13T00:02:18Z",
-      "updated_at": "2026-12-14T16:52:29Z",
+      "updated_at": "2026-12-14T16:54:15Z",
       "completed_at": "2026-12-14T15:28:36Z"
     },
     "F04": {
