@@ -88,3 +88,50 @@ test('para e manda rodar a subida quando faltam dependências', (t) => {
   assert.match(output, /npm run up/)
   assert.deepEqual(list, [])
 })
+
+test('conta o arquivo com erro de sintaxe em cada regra que deixa de conferi-lo, mesmo pedida sozinha', (t) => {
+  const broken = 'export const = process.env.X\n'
+  const project = createProject({
+    ...Object.fromEntries(
+      [
+        ...['api/src/http/rota.ts', 'api/src/services/servico.ts', 'api/src/integrations/ia.ts', 'api/src/config/env.ts'],
+        ...['web/src/pages/Tela.tsx', 'web/src/config/env.ts', 'web/src/velho.js'],
+      ].map((file) => [file, broken]),
+    ),
+    'api/prisma/seed.ts': broken,
+    'api/vitest.integration.config.mts': 'export default {}\n',
+  })
+  t.after(project.remove)
+  const api = ['http/rota.ts', 'integrations/ia.ts', 'services/servico.ts'].map((file) => `api/src/${file}`)
+  const web = ['pages/Tela.tsx', 'velho.js'].map((file) => `web/src/${file}`)
+  const config = ['api/src/config/env.ts', 'web/src/config/env.ts']
+  const everything = [...api, ...web, ...config, 'api/prisma/seed.ts']
+  const expected = {
+    G2: everything,
+    G4: ['api/src/http/rota.ts'],
+    G5: [...api, ...web],
+    G6: ['api/src/services/servico.ts'],
+    G7: everything.filter((file) => file !== 'api/src/integrations/ia.ts'),
+    G8: [...web, 'web/src/config/env.ts'],
+    G9: [...api, ...web, ...config],
+    G10: everything,
+  }
+
+  for (const [rule, files] of Object.entries(expected)) {
+    const { code, list, output } = project.gates(rule)
+    assert.equal(code, 1, `${rule}\n${output}`)
+    const missing = files.map((file) => `${rule} ${file}`).filter((line) => !list.includes(line))
+    assert.deepEqual(missing, [], output)
+    // As outras linhas da G10 são o que só o arquivo quebrado usaria.
+    if (rule !== 'G10') assert.equal(list.length, files.length, output)
+  }
+})
+
+test('não culpa as outras regras por um arquivo com erro de sintaxe que elas não conferem', (t) => {
+  const project = createProject({ 'api/src/domain/papel.ts': 'export const = 1\n' })
+  t.after(project.remove)
+
+  const { code, output } = project.gates('G4', 'G6', 'G8')
+
+  assert.equal(code, 0, output)
+})

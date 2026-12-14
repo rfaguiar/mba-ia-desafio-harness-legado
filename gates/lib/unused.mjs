@@ -9,6 +9,7 @@ import { checkManifest, checkOwnConfig, readManifest, SECTIONS } from './manifes
 import { checkNamedFiles } from './named-files.mjs'
 import { listFiles } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runTool, runToFile } from './tool.mjs'
+import { checkUnparsed } from './unparsed.mjs'
 
 const PARTS = ['api', 'web']
 const ISSUES = 'files,dependencies,exports,types,nsExports,nsTypes,namespaceMembers'
@@ -19,7 +20,8 @@ const KNIP = fileURLToPath(new URL('./knip.mjs', import.meta.url))
 
 export async function check({ root }) {
   const manifest = (root, part) => checkManifest(root, part, (directory, include) => runKnip(root, part, directory, include))
-  const checks = [checkPart, checkOwnConfig, manifest, checkAssets, checkNamedFiles, checkHidden]
+  const unparsed = (root, part) => guard(['G10'], `${part}/src`, async () => checkUnparsed(root, part, () => ['G10']))
+  const checks = [checkPart, checkOwnConfig, manifest, checkAssets, checkNamedFiles, checkHidden, unparsed]
   return mergeResults(await Promise.all(PARTS.flatMap((part) => checks.map((run) => run(root, part)))))
 }
 

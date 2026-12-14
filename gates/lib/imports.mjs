@@ -1,6 +1,7 @@
 import { loadAliases } from './aliases.mjs'
-import { checkReferences } from './references.mjs'
+import { checkReferences, ruleOf } from './references.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
+import { checkUnparsed } from './unparsed.mjs'
 
 const CONFIG = 'gates/config/dependency-cruiser.cjs'
 const ALIASES = 'gates/config/alias-resolve.mjs'
@@ -10,7 +11,10 @@ export async function check({ root }) {
   const references = guard(['G4', 'G6', 'G7', 'G8'], 'gates/lib/references.mjs', async () =>
     checkReferences(root, await loadAliases(root)),
   )
-  return mergeResults(await Promise.all([cruise(root), references]))
+  const rules = RULES.map(ruleOf)
+  const rulesOf = (file) => rules.filter((rule) => rule.applies(file)).map(({ name }) => name)
+  const unparsed = ['api', 'web'].map((part) => guard(RULES, CONFIG, async () => checkUnparsed(root, part, rulesOf)))
+  return mergeResults(await Promise.all([cruise(root), references, ...unparsed]))
 }
 
 function cruise(root) {

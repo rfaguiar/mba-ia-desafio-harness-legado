@@ -13,7 +13,7 @@ const GLOB = /[*?{]/
 const BUILD = /^(api|web)\/dist\//
 
 /** A origem e os destinos proibidos de cada regra, os mesmos que o dependency-cruiser usa. */
-function ruleOf(name) {
+export function ruleOf(name) {
   const { from, to } = cruiser.forbidden.find((rule) => rule.name === name)
   const targets = [to.path].flat().map((pattern) => new RegExp(pattern))
   return {
@@ -70,6 +70,7 @@ function apiReferences(root, aliases) {
     const applicable = rules.filter((rule) => rule.applies(file))
     if (applicable.length === 0) return []
     const parsed = parseSource(fs.readFileSync(path.join(root, file), 'utf8'), file)
+    // O arquivo com erro de sintaxe já é violação de cada regra.
     if (!parsed) return []
     const { indirect, declared, express } = inspect(parsed)
     const literals = indirect ? [...declared, ...readLiterals(root, file)] : declared
