@@ -104,6 +104,14 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 - Custo: de cerca de 6,5 s e 1,5 GB para 7,7 s e 1,65 GB por execução.
 - Limites: se o módulo vai inteiro para um destino sem tipo (`any`, `console.log`, genérico de pacote), todos os exports de valor contam como usados, para não gerar falso positivo. `vi.mock` não conta como uso.
 
+### `code-review` contra `origin/main` (sobre `a239b37`)
+
+**Standards:** 2 bugs bloqueantes (`vitest.importActual` escapa das regras de import; G10 falsa com `TMPDIR` em symlink) e 3 menores (causa da falha da configuração do Vitest descartada; worker órfão depois do tempo limite; temporários que sobram no Ctrl+C). Desvios de processo, sem reescrever o histórico: commits que juntam passos do plano (`79f253a`, `b5e65bd`, `2901812`), um commit sem verde comprovado (`0c66a37`), implementação antes do teste nos ciclos 3 e 6, `code-simplifier` sem registro em todos os commits. Cinco smells, por julgamento.
+
+**Spec:** nenhum bloqueante. 1 defeito menor: `npm run gates -- G5` sai com 0 se o arquivo que viola a regra tem erro de sintaxe. A spec está desatualizada em relação ao código.
+
+Os bugs e a spec são corrigidos numa rodada própria, com nova avaliação.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -160,3 +168,5 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 | 28 | Avaliação do ciclo 5 | O avaliador chamou o kit com outro script ainda rodando (o kit recusou sem alterar nada), deixou um plantio ignorado pelo Git por algumas rodadas e refez dois plantios malfeitos | Nenhuma | - |
 | 29 | Ciclo 6 | O teste novo tinha uma configuração sem script que a usasse, então o vermelho inicial misturava duas causas; e a correção do `chdir` foi escrita antes do teste da suíte | Nenhuma | - |
 | 30 | Ciclo 0, achado na avaliação do ciclo 6 | O Knip dá todos os exports como usados quando o `import()` sai de uma função ou vai para variável já declarada, e os gates não compensavam | Regra própria e `gates/test/module-reads.test.mjs` | `b4410b9` |
+| 31 | Ciclos 0 a 7, achado no `code-review` | O reconhecimento de `importActual` foi escrito em dois lugares que divergiram: `vitest.importActual` escapava de G4, G6 e G7. Sete avaliações não viram | Correção e testes na rodada do `code-review` | - |
+| 32 | Ciclo 0, achado no `code-review` | Uma pasta temporária sem caminho real gerava G10 falsa quando o `TMPDIR` é symlink, como no macOS | Correção e teste na rodada do `code-review` | - |
