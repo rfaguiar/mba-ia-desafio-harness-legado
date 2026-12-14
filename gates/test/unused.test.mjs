@@ -320,6 +320,19 @@ test('segue a folha de estilo em cada forma de carregar outra, com parcial, exte
   assert.deepEqual(list, orphans.map((file) => `G10 web/src/${file}`).sort(), output)
 })
 
+test('acusa na API a folha de estilo que nada cita, e aceita a citada por código ou por outra folha', (t) => {
+  const { list, output } = listOf(t, {
+    ...Object.fromEntries(['antigo.css', 'antigo.scss', 'antigo.less', 'so-comentada.css'].map((file) => [`api/src/${file}`, '.a {}\n'])),
+    'api/src/modelos/email.scss': "@use 'cores';\n@import './base.css';\n/* @import '../so-comentada.css'; */\n",
+    'api/src/modelos/_cores.scss': '\n',
+    'api/src/modelos/base.css': '\n',
+    'api/src/main.ts': "import path from 'node:path'\nconsole.log(path.join(__dirname, 'modelos', 'email.scss'))\n",
+  })
+
+  const orphans = ['antigo.css', 'antigo.less', 'antigo.scss', 'so-comentada.css']
+  assert.deepEqual(list, orphans.map((file) => `G10 api/src/${file}`), output)
+})
+
 test('não conta como uso o que a folha de estilo só cita em comentário ou texto', (t) => {
   const orphans = ['bloco.css', 'aberto.css', 'linha-scss.css', 'linha-less.css', 'texto.css', 'comentada.svg']
   const used = ['depois-de-url.css', 'depois-de-texto.css', 'com-barras.css', 'usada.svg']

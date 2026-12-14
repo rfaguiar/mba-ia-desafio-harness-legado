@@ -4,10 +4,13 @@ import { aliasTargets, loadAliases } from './aliases.mjs'
 import { globToRegExp, readLiterals, walk } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listFiles, SOURCE, STYLE } from './sources.mjs'
+import { findStyle } from './styles.mjs'
 import { guard } from './tool.mjs'
 
-// A ferramenta só confere código e folha de estilo. O resto é usado quando alguém escreve o caminho dele.
-const CHECKED_BY_TOOL = (file) => SOURCE.test(file) || STYLE.test(file) || file.endsWith('/.DS_Store')
+// A ferramenta só confere código e, no front, folha de estilo. O resto é usado quando alguém escreve o caminho dele: na
+// API nenhum import carrega uma folha, que só pode ser lida do disco.
+const CHECKED_BY_TOOL = (file) =>
+  SOURCE.test(file) || (STYLE.test(file) && file.startsWith('web/')) || file.endsWith('/.DS_Store')
 const REFERRER = (file) => SOURCE.test(file) || STYLE.test(file) || file.endsWith('.html')
 
 // O Vitest acha o snapshot pelo nome do arquivo de teste, sem nenhum código citar o caminho.
@@ -36,7 +39,8 @@ function references(aliases, part, from, literal, file) {
   // Nome solto, como em `path.join(__dirname, 'tabela.json')`.
   if (!/^[./]/.test(target) && !target.includes('*') && file.endsWith(`/${target}`)) return true
   const resolved = [...bases.map((base) => path.posix.join(base, target)), ...aliasTargets(aliases, from, literal)]
-  return resolved.some((candidate) => matches(candidate, file))
+  const loaded = (candidate) => STYLE.test(from) && findStyle(aliases.root, candidate) === file
+  return resolved.some((candidate) => matches(candidate, file) || loaded(candidate))
 }
 
 // Só o código monta nome em execução.
@@ -78,7 +82,7 @@ function referrerOf(root, from) {
   return { from, literals: readLiterals(root, from), listsFolder: LISTS_FOLDER.test(code), ownFolder: OWN_FOLDER.test(code) }
 }
 
-/** Arquivo de src/ que não é código nem folha de estilo, e que nenhum arquivo da parte cita. */
+/** Arquivo de src/ que a ferramenta não confere e que nenhum arquivo da parte cita. */
 export function checkAssets(root, part) {
   return guard(['G10'], `${part}/src`, async () => {
     const assets = listFiles(root, `${part}/src`).filter((file) => !CHECKED_BY_TOOL(file))
