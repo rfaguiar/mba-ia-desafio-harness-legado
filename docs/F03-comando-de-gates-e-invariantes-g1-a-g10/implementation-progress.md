@@ -36,6 +36,7 @@
 | 8 | `fix-runner` (autorizado) | `EVAL-AC06-17` corrigido; gates 107/107, kit 19/19 `barrada`; teste travado acusado em cerca de 63 s, antes 301 s | `6c72294` e `a2982e2` |
 | 8 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores e os 6 achados do `code-review`. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T12-54-13Z.md`, sobre `965be12` |
 | PR #5 | 1ª revisão do Copilot e correção | 6 comentários, todos procedentes e corrigidos, mais o limite da G4 com a pasta em constante; gates 118/118, kit 19/19 `barrada`, 52 linhas no legado | `3fdf61c` a `c463594` |
+| PR #5 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores, os 6 achados do `code-review` e os 6 do Copilot. Observações sem reprovação no relatório | `eval-report-2026-12-14T15-28-36Z.md`, sobre `0313895` |
 
 ### Desvios e premissas (implementação)
 

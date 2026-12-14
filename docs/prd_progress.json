@@ -41,10 +41,10 @@
       "status": "done",
       "cycles": 8,
       "failure_reason": null,
-      "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-14T12-54-13Z.md",
+      "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-14T15-28-36Z.md",
       "started_at": "2026-12-13T00:02:18Z",
-      "updated_at": "2026-12-14T13:46:28Z",
-      "completed_at": "2026-12-14T13:46:28Z"
+      "updated_at": "2026-12-14T15:28:36Z",
+      "completed_at": "2026-12-14T15:28:36Z"
     },
     "F04": {
       "name": "Código em conformidade com comportamento preservado",
