@@ -29,6 +29,7 @@
 | 5 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 14 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-15`). 8 de 10 critérios | `eval-report-2026-12-14T00-48-03Z.md`, sobre `57a4d04` |
 | 6 | `fix-runner` (autorizado) | `EVAL-AC06-15`, demais tolerâncias do Knip e `export *` sem uso corrigidos; gates 78/78, kit 19/19 `barrada` | `4c32360`, `f30cee7` e `fd8bcdd` |
 | 6 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 15 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-16`). 8 de 10 critérios. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T01-36-45Z.md`, sobre `8887017` |
+| 7 | `fix-runner` (autorizado) | `EVAL-AC06-16` corrigido: o TypeScript diz quais nomes de um módulo são lidos; gates 91/91, kit 19/19 `barrada` | `b4410b9` |
 
 ### Desvios e premissas (implementação)
 
@@ -94,6 +95,14 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 - Arquivos fora do Component Overview da spec: `gates/config/knip-own-file-uses.mjs`, `gates/config/knip-star-reexports.mjs`, `gates/lib/named-files.mjs`, `gates/lib/module-exports.mjs`, `gates/lib/tsconfig.mjs`.
 - Limites: `*` de pacote sem tipos instalados não é acusado; um módulo cujo único uso é `{ ...m }`, `typeof m`, `import m = require()` ou `vi.importActual` tem os exports acusados mesmo em uso; as regras dependem de partes internas do Knip 6.55.0, e os gates param com erro se elas mudarem.
 
+### Ciclo 7
+
+- `b4410b9`: onde o Knip supunha uso (módulo devolvido por função, guardado em variável, entregue inteiro), o TypeScript segue o módulo até a leitura de cada nome. Também deixa de acusar o `import * as repo` entregue inteiro a uma função e o `vi.importActual` como único uso.
+- Teste alterado: dois casos de `export-use.test.mjs` aceitavam uma `interface` sem uso porque o módulo ia inteiro para `Object.keys` ou `console.log`. Agora ela é acusada, e os casos usam exports de valor. O coordenador conferiu o diff: a regra ficou mais estrita.
+- Arquivos fora do Component Overview da spec: `gates/lib/module-reads.mjs`, `gates/lib/module-demand.mjs`, `gates/config/knip-module-reads.mjs`.
+- Custo: de cerca de 6,5 s e 1,5 GB para 7,7 s e 1,65 GB por execução.
+- Limites: se o módulo vai inteiro para um destino sem tipo (`any`, `console.log`, genérico de pacote), todos os exports de valor contam como usados, para não gerar falso positivo. `vi.mock` não conta como uso.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -149,4 +158,4 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 | 27 | Ciclo 0, achado na avaliação do ciclo 5 | A G10 confiava no Knip, que dá como usado um export citado só na assinatura de outro export do mesmo arquivo. Já ocorre em `web/src/api/auth.ts` e `tickets.ts` | Regra própria sobre o Knip e `gates/test/export-use.test.mjs` | `4c32360` |
 | 28 | Avaliação do ciclo 5 | O avaliador chamou o kit com outro script ainda rodando (o kit recusou sem alterar nada), deixou um plantio ignorado pelo Git por algumas rodadas e refez dois plantios malfeitos | Nenhuma | - |
 | 29 | Ciclo 6 | O teste novo tinha uma configuração sem script que a usasse, então o vermelho inicial misturava duas causas; e a correção do `chdir` foi escrita antes do teste da suíte | Nenhuma | - |
-| 30 | Ciclo 0, achado na avaliação do ciclo 6 | O Knip dá todos os exports como usados quando o `import()` sai de uma função ou vai para variável já declarada, e os gates não compensavam | Correção no ciclo 7 | - |
+| 30 | Ciclo 0, achado na avaliação do ciclo 6 | O Knip dá todos os exports como usados quando o `import()` sai de uma função ou vai para variável já declarada, e os gates não compensavam | Regra própria e `gates/test/module-reads.test.mjs` | `b4410b9` |
