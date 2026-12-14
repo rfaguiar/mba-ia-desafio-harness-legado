@@ -296,6 +296,54 @@ test('segue o apelido do Vite da API: G4, G6, G7 e G9', (t) => {
   assert.deepEqual(list, expected, output)
 })
 
+/** Um apelido que leva a um arquivo no servidor e a outro no build. */
+const perCommand = (served, built) =>
+  `export default ({ command }: { command: string }) => ({ resolve: { alias: { '@b': new URL(command === 'serve' ? '${served}' : '${built}', import.meta.url).pathname } } })\n`
+
+for (const [when, served, built] of [['no build', 'neutro', 'proibido'], ['no servidor', 'proibido', 'neutro']]) {
+  test(`segue o destino que o apelido só tem ${when}: G4, G6, G7 e G9`, (t) => {
+    const project = createProject({
+      'web/vite.config.ts': perCommand(`./src/${served}.ts`, `./src/${built}.ts`),
+      'web/src/neutro.ts': 'export const b = () => 1\n',
+      'web/src/proibido.ts': "import 'openai'\nimport { a } from './volta'\nexport const b = () => a()\n",
+      'web/src/volta.ts': "import { b } from '@b'\nexport const a = (): number => b()\n",
+      'api/src/neutro.ts': 'export class X {}\n',
+      'api/src/http/proibido.ts': 'export class X {}\n',
+      'api/src/repositories/dados.ts': 'export class X {}\n',
+      'api/src/services/usa.ts': "import type { X } from '@b'\nexport type A = X\n",
+    })
+    t.after(project.remove)
+    project.write('api/vitest.config.mts', perCommand(`./src/${served === 'neutro' ? 'neutro' : 'http/proibido'}.ts`, `./src/${built === 'neutro' ? 'neutro' : 'http/proibido'}.ts`))
+    project.write('api/vitest.integration.config.mts', perCommand('./src/neutro.ts', './src/repositories/dados.ts'))
+    project.write('api/src/http/usa.ts', "export { X } from '@b'\n")
+
+    const { list, output } = project.gates('G4', 'G6', 'G7', 'G9')
+
+    const expected = ['G4 api/src/http/usa.ts', 'G6 api/src/services/usa.ts', 'G7 web/src/proibido.ts', 'G9 web/src/proibido.ts', 'G9 web/src/volta.ts']
+    assert.deepEqual(list, expected, output)
+  })
+}
+
+test('não junta num ciclo o destino do servidor com o do build', (t) => {
+  // A ida só existe no servidor, e a volta só existe no build.
+  const project = createProject({
+    'web/vite.config.ts': [
+      "const at = (file: string) => new URL(`./src/${file}.ts`, import.meta.url).pathname",
+      "const alias = (ida: string, volta: string) => ({ resolve: { alias: { '@ida': at(ida), '@volta': at(volta) } } })",
+      "export default ({ command }: { command: string }) => (command === 'serve' ? alias('dois', 'neutro') : alias('neutro', 'um'))",
+      '',
+    ].join('\n'),
+    'web/src/neutro.ts': 'export {}\n',
+    'web/src/um.ts': "import '@ida'\nexport {}\n",
+    'web/src/dois.ts': "import '@volta'\nexport {}\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G9')
+
+  assert.deepEqual(list, [], output)
+})
+
 test('não toma por apelido o texto montado em execução nem o caminho que não é arquivo', (t) => {
   const project = createProject({
     ...TARGETS,

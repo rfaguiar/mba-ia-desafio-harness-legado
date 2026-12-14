@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadAliases } from './aliases.mjs'
+import { aliasContexts, loadAliases } from './aliases.mjs'
 import { checkAssets } from './assets.mjs'
 import { conventions } from './conventions.mjs'
 import { dependencyUse } from './dependency-use.mjs'
@@ -24,22 +24,49 @@ export async function check({ root }) {
   return mergeResults(await Promise.all(PARTS.flatMap((part) => checks.map((run) => run(root, part)))))
 }
 
-/** Roda a ferramenta numa pasta, que é a parte ou uma cópia dela, com a configuração da parte. */
+/**
+ * Roda a ferramenta numa pasta, que é a parte ou uma cópia dela, com a configuração da parte. Ela segue um destino só de
+ * cada apelido, e por isso há uma rodada para cada contexto: sem uso é o que nenhum deles usa.
+ */
 async function runKnip(root, part, directory, include) {
+  let issues
+  for (const aliases of await aliasContexts(root)) {
+    const found = await runKnipWith(aliases, root, part, directory, include)
+    issues = issues ? inBoth(issues, found) : found
+  }
+  return { issues }
+}
+
+// O texto de um `export *` traz o caminho já resolvido, que muda com o contexto. A linha dele não muda.
+const sameFinding = (a, b) => (a.name.startsWith('* from ') ? a.line === b.line : a.name === b.name)
+
+const isWholeFile = ({ files }) => files?.length > 0
+
+/** Os achados que as duas rodadas têm. No arquivo sem uso para uma delas, sobra o que a outra não usa dele. */
+function inBoth(issues, others) {
+  return issues.flatMap((issue) => {
+    const other = others.find(({ file }) => file === issue.file)
+    if (!other || isWholeFile(issue)) return other ?? []
+    if (isWholeFile(other)) return issue
+    const common = (type) => issue[type]?.filter((item) => other[type]?.some((another) => sameFinding(item, another)))
+    return { file: issue.file, ...Object.fromEntries([...DEPENDENCIES, ...EXPORTS].map((type) => [type, common(type)])) }
+  })
+}
+
+async function runKnipWith(aliases, root, part, directory, include) {
   const args = [
     ...['--directory', directory, '--config', path.join(root, `gates/config/knip.${part}.mjs`)],
     ...['--include', include, '--include-entry-exports', '--reporter', 'json'],
     // Sem as duas opções, o .gitignore e um arquivo de supressões escondem achados.
     ...['--no-gitignore', '--no-suppressions', '--no-progress'],
   ]
-  const aliases = JSON.stringify(await loadAliases(root))
-  const env = { ...process.env, BALCAO_ALIASES: aliases, BALCAO_KNIP_DIR: path.resolve(root, directory) }
+  const env = { ...process.env, BALCAO_ALIASES: JSON.stringify(aliases), BALCAO_KNIP_DIR: path.resolve(root, directory) }
   const result = await runToFile((file) =>
     runTool(process.execPath, [KNIP, ...args, '--output-file', file], { cwd: root, env }),
   )
   const { issues } = result.report
   requireExplained(result, issues)
-  return { issues }
+  return issues
 }
 
 function checkPart(root, part) {

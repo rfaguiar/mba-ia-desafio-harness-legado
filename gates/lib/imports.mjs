@@ -1,4 +1,4 @@
-import { loadAliases } from './aliases.mjs'
+import { aliasContexts, loadAliases } from './aliases.mjs'
 import { checkReferences, ruleOf } from './references.mjs'
 import { PARTS } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
@@ -18,16 +18,25 @@ export async function check({ root }) {
   return mergeResults(await Promise.all([cruise(root), references, ...unparsed]))
 }
 
+/**
+ * Uma rodada para cada contexto de apelido, porque a ferramenta segue um destino só de cada import. Juntar os destinos
+ * num grafo só formaria ciclos que não existem em nenhum deles.
+ */
 function cruise(root) {
   return guard(RULES, CONFIG, async () => {
-    const args = ['--config', CONFIG, '--webpack-config', ALIASES, '--output-type', 'json', 'api', 'web']
-    const env = { ...process.env, BALCAO_ALIASES: JSON.stringify(await loadAliases(root)) }
-    const result = await runGateTool('dependency-cruiser/bin/dependency-cruiser.mjs', args, { cwd: root, env })
-    // No modo JSON o código é 0 mesmo com violação, então qualquer outro é quebra.
-    requireExplained(result, [])
-    const found = JSON.parse(result.stdout).summary.violations
-    return { violations: found.flatMap(toViolations), details: found.map(formatDetail).join('\n') }
+    const found = []
+    for (const aliases of await aliasContexts(root)) found.push(...(await cruiseWith(root, aliases)))
+    return { violations: found.flatMap(toViolations), details: [...new Set(found.map(formatDetail))].join('\n') }
   })
+}
+
+async function cruiseWith(root, aliases) {
+  const args = ['--config', CONFIG, '--webpack-config', ALIASES, '--output-type', 'json', 'api', 'web']
+  const env = { ...process.env, BALCAO_ALIASES: JSON.stringify(aliases) }
+  const result = await runGateTool('dependency-cruiser/bin/dependency-cruiser.mjs', args, { cwd: root, env })
+  // No modo JSON o código é 0 mesmo com violação, então qualquer outro é quebra.
+  requireExplained(result, [])
+  return JSON.parse(result.stdout).summary.violations
 }
 
 /** Cada ciclo é citado num arquivo só, e vira uma linha por arquivo dele. */

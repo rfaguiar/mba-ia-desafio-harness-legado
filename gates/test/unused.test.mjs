@@ -269,6 +269,22 @@ test('não acusa como sem uso o que só é citado por apelido ou por composes', 
   assert.deepEqual(list, [])
 })
 
+test('aceita o arquivo e o export que o apelido só alcança no servidor ou no build, e acusa o resto', (t) => {
+  const { list, output } = listOf(t, {
+    'web/vite.config.ts':
+      "import react from '@vitejs/plugin-react'\nexport default ({ command }) => ({ plugins: [react()], resolve: { alias: { '@b': new URL(command === 'serve' ? './src/b-dev.ts' : './src/b-prod.ts', import.meta.url).pathname } } })\n",
+    'web/src/main.tsx': "import { b } from '@b'\nimport { c } from './barril'\nconsole.log(b, c)\n",
+    'web/src/barril.ts': "export * from '@b'\nexport const c = 1\n",
+    'web/src/b-dev.ts': 'export const b = 1\n',
+    'web/src/b-prod.ts': 'export const b = 2\nexport const sobra = 3\n',
+    'web/src/b-outro.ts': 'export const b = 4\n',
+  })
+
+  assert.deepEqual(list, ['G10 web/src/b-outro.ts', 'G10 web/src/b-prod.ts', 'G10 web/src/barril.ts'], output)
+  assert.match(output, /b-prod\.ts:2 sem uso: sobra/)
+  assert.doesNotMatch(output, /b-prod\.ts sem uso/)
+})
+
 test('não acusa e-mail nem @ solto em comentário que não esconde nada', (t) => {
   const { code, list, output } = listOf(t, {
     ...withTest('contato', '// Dúvidas: suporte@beta.com.br ou admin@public.net, ou @alias\nexport const outro = usado'),

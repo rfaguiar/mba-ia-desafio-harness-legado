@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { escapeRegExp } from './literals.mjs'
-import { PARTS, VITE_CONFIG } from './sources.mjs'
+import { escapeRegExp, readLiterals } from './literals.mjs'
+import { isBuilt, listFiles, PARTS, SOURCE, STYLE, VITE_CONFIG } from './sources.mjs'
 import { runTool, runToFile } from './tool.mjs'
 
 const TSCONFIG = /^[tj]sconfig(\.[\w-]+)*\.json$/
@@ -100,4 +100,38 @@ function located(root, viteRoot, from, value) {
   if (value.startsWith('/')) return path.posix.join(path.posix.relative(root, viteRoot ?? root), value)
   if (value.startsWith('.')) return path.posix.join(path.posix.dirname(from), value)
   return value
+}
+
+/** O destino que vale para quem só segue um: o primeiro arquivo que existe e, sem nenhum, o primeiro nome de pacote. */
+export function aliasTarget(aliases, from, written) {
+  const targets = aliasTargets(aliases, from, written)
+  const files = targets.map((target) => findFile(aliases.root, target)).filter(Boolean)
+  return files.length > 0 ? path.join(aliases.root, files[0]) : targets.find((target) => /^(@[\w-]+\/)?[\w-]/.test(target))
+}
+
+/** Os mesmos apelidos, com a configuração `index` de cada parte respondendo antes das outras. */
+function startingAt(aliases, index) {
+  const ordered = PARTS.map((part) => {
+    const first = aliases[part][index]
+    return [part, first ? [first, ...aliases[part].filter((set) => set !== first)] : aliases[part]]
+  })
+  return { ...aliases, ...Object.fromEntries(ordered) }
+}
+
+/**
+ * Os apelidos como cada configuração os vê, para as ferramentas que seguem um destino só: o mesmo texto pode levar a um
+ * arquivo no servidor e a outro no build. A configuração que não muda nenhum destino escrito no código fica de fora.
+ */
+export async function aliasContexts(root) {
+  const aliases = await loadAliases(root)
+  const files = PARTS.flatMap((part) => listFiles(root, part)).filter((file) => !isBuilt(file) && (SOURCE.test(file) || STYLE.test(file)))
+  const written = files.flatMap((file) => [...new Set(readLiterals(root, file))].map((literal) => [file, literal]))
+  const count = Math.max(1, ...PARTS.map((part) => aliases[part].length))
+  const contexts = new Map()
+  for (let index = 0; index < count; index++) {
+    const context = startingAt(aliases, index)
+    const targets = JSON.stringify(written.map(([file, literal]) => aliasTarget(context, file, literal) ?? null))
+    if (!contexts.has(targets)) contexts.set(targets, context)
+  }
+  return [...contexts.values()]
 }
