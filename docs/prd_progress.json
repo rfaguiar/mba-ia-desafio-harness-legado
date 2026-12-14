@@ -57,10 +57,10 @@
       "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": "docs/F04-codigo-em-conformidade-com-comportamento-preservado/eval-report-2026-12-14T22-19-30Z.md",
+      "report_path": "docs/F04-codigo-em-conformidade-com-comportamento-preservado/eval-report-2026-12-14T22-36-12Z.md",
       "started_at": "2026-12-14T21:13:19Z",
-      "updated_at": "2026-12-14T22:27:19Z",
-      "completed_at": "2026-12-14T22:27:19Z"
+      "updated_at": "2026-12-14T22:48:19Z",
+      "completed_at": "2026-12-14T22:48:19Z"
     },
     "F05": {
       "name": "Regras próprias G11 a G14",

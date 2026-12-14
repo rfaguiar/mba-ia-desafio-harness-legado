@@ -20,6 +20,7 @@
 | 0 | `evaluator` | `clean`: 39 de 39 itens, 10 de 10 critérios. 185 respostas iguais às de `5192577`; 4 de 4 instalações frias passaram nos gates | `eval-report-2026-12-14T22-19-30Z.md`, sobre `7d24464` |
 | Revisão | `code-review` contra `origin/main` | Standards: 0 violações duras, 7 observações de julgamento. Spec: 0 achados relevantes, 2 observações baixas | - |
 | Revisão | Correção | Teste da ordem 403 antes do 409, middleware de autenticação pela tabela única de erros e nome do teste da sugestão; API 115/115, gates 0, kit 19/19 `barrada`, suíte base 51/51 | `b78c64f` e `80d9861` |
+| Revisão | `evaluator` | `clean`: 39 de 39 itens, 10 de 10 critérios. 646 casos de 401 e 403 contra `5192577`: 645 iguais, e o diferente é o cliente perdendo a resposta durante um envio grande, o que ocorre nas duas revisões | `eval-report-2026-12-14T22-36-12Z.md`, sobre `f77e491` |
 
 ### Desvios e premissas
 
@@ -52,3 +53,6 @@
 | 8 | Avaliação do ciclo 0 | O roteiro do navegador supôs que o clique de login tinha chegado, e uma rodada do E2E foi perdida. É o mesmo problema do item 5 | Nenhuma. Mesma candidata do item 5 | - |
 | 9 | Correção do `code-review` | O agente procurou `api/src/app.ts`, que não existe: o `CLAUDE.md` cita só `app.ts`, e o arquivo é `api/src/http/app.ts`. Sem efeito no código | Nenhuma ainda. A F07 troca o `CLAUDE.md` | - |
 | 10 | Correção do `code-review` | Três arquivos auxiliares foram gravados na raiz do scratchpad, e não na subpasta indicada | Nenhuma | - |
+| 11 | Avaliação da revisão | O kit passou do limite de tempo, foi para segundo plano e rodou junto com a suíte e um plantio na mesma cópia, contra a regra de um processo pesado por vez. Tudo descartado e refeito em série | Nenhuma. Candidata: os gates recusarem rodar quando outra execução está ativa na mesma cópia | - |
+| 12 | Avaliação da revisão | A espera pela volta do banco não esperava de fato, e o script de comparação tinha um erro nos argumentos. Corrigidos e refeitos | Nenhuma | - |
+| 13 | Avaliação da revisão | O relatório gerado dizia "646 casos iguais", e o avaliador corrigiu à mão para 645 antes de entregar | Nenhuma | - |
