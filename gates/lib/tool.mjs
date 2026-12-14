@@ -6,7 +6,7 @@ import { onInterrupt } from './interrupt.mjs'
 import { withTemporary } from './temporary.mjs'
 
 const MODULES = fileURLToPath(new URL('../node_modules', import.meta.url))
-const TIMEOUT = 5 * 60 * 1000
+export const TIMEOUT = 5 * 60 * 1000
 
 /** Roda um executável JavaScript das ferramentas dos gates, identificado a partir de node_modules. */
 export function runGateTool(script, args, options) {
@@ -23,24 +23,28 @@ function killGroup({ pid }) {
   }
 }
 
-/** Devolve código e saída. Falha quando a ferramenta não inicia ou não termina por conta própria. */
-export function runTool(command, args, { cwd, env, timeout = TIMEOUT } = {}) {
+/**
+ * Devolve código e saída. Falha quando a ferramenta não inicia ou não termina por conta própria. Quem sabe dizer que a
+ * ferramenta parou passa o `signal` que a encerra. Sem ele, vale o tempo total.
+ */
+export function runTool(command, args, { cwd, env, timeout = TIMEOUT, signal = AbortSignal.timeout(timeout) } = {}) {
   return new Promise((resolve, reject) => {
     // Num grupo próprio, porque o Vitest abre outros processos, que continuariam vivos sem ele.
     const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     child.on('error', reject)
     if (!child.pid) return
-    const timer = setTimeout(() => killGroup(child), timeout)
-    const forget = onInterrupt(() => killGroup(child))
+    const kill = () => killGroup(child)
+    signal.addEventListener('abort', kill)
+    const forget = onInterrupt(kill)
     const output = { stdout: '', stderr: '' }
     for (const stream of ['stdout', 'stderr']) {
       child[stream].setEncoding('utf8').on('data', (chunk) => (output[stream] += chunk))
     }
-    child.on('close', (code, signal) => {
-      clearTimeout(timer)
+    child.on('close', (code, killedBy) => {
+      signal.removeEventListener('abort', kill)
       forget()
-      if (!signal) return resolve({ code, ...output })
-      reject(new Error(`A ferramenta não terminou e foi encerrada por ${signal}.\n${output.stderr}`))
+      if (!killedBy) return resolve({ code, ...output })
+      reject(new Error(`A ferramenta não terminou e foi encerrada por ${killedBy}.\n${output.stderr}`))
     })
   })
 }

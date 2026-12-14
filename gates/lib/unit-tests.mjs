@@ -1,73 +1,79 @@
-import fs from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { listSources } from './sources.mjs'
-import { withTemporary } from './temporary.mjs'
-import { guard, requireExplained, runTool } from './tool.mjs'
+import { guard, requireExplained, TIMEOUT } from './tool.mjs'
+import { runVitest } from './vitest-run.mjs'
 
 const CONFIG = 'api/vitest.config.mts'
-const ERRORS_REPORTER = fileURLToPath(new URL('unhandled-errors.mjs', import.meta.url))
+// Seis vezes o maior tempo padrão do Vitest, o de preparo (10 s). O teste que pede mais tempo aumenta esta espera.
+const SILENCE = 60 * 1000
 
-/** A G3 pede que os testes rodem e passem, então cada arquivo do padrão precisa aparecer e passar no relatório. */
-export function check({ root }) {
+/**
+ * A G3 pede que os testes rodem e passem, então cada arquivo do padrão precisa aparecer e passar. `silence` é quanto o
+ * Vitest pode ficar sem avançar, e depois de `total` nenhuma rodada nova começa.
+ */
+export function check({ root, silence = SILENCE, total = TIMEOUT }) {
   return guard(['G3'], CONFIG, async () => {
-    const api = path.join(root, 'api')
-    // Sem `--outputFile` fora do repositório, o relatório cria api/.vitest/.
-    return withTemporary('g3', async (temporary) => {
-      const reportFile = path.join(temporary, 'report.json')
-      const vitest = path.join(api, 'node_modules/vitest/vitest.mjs')
-      const errorsFile = path.join(temporary, 'errors.json')
-      // O reporter padrão é o que mostra os erros de fora dos testes, e o dos gates diz de que arquivo eles vêm.
-      const reporters = ['default', 'json', ERRORS_REPORTER].map((reporter) => `--reporter=${reporter}`)
-      // O comando não altera o repositório: sem `--update=none`, o snapshot que falta é gravado, até dentro do teste,
-      // e passa sem comparar nada.
-      const readOnly = ['--update=none', '--coverage.enabled=false', `--attachmentsDir=${path.join(temporary, 'anexos')}`]
-      const args = [vitest, 'run', ...readOnly, ...reporters, `--outputFile.json=${reportFile}`]
-      const env = { ...process.env, BALCAO_G3_ERRORS: errorsFile }
-      const result = await runTool(process.execPath, args, { cwd: api, env })
+    const rounds = await runRounds(path.join(root, 'api'), { silence, total })
+    const last = rounds.at(-1)
+    const seen = new Set(rounds.flatMap((round) => [...round.ended, ...round.running]).map(({ file }) => path.relative(root, file)))
+    // Os arquivos do padrão fixo `api/src/**\/*.test.ts`, sem depender da configuração do Vitest.
+    const missing = listSources(root, 'api/src').filter((file) => file.endsWith('.test.ts') && !seen.has(file))
 
-      const ran = readReport(root, reportFile)
-      // Os arquivos do padrão fixo `api/src/**\/*.test.ts`, sem depender da configuração do Vitest.
-      const expected = listSources(root, 'api/src').filter((file) => file.endsWith('.test.ts'))
-      const failed = expected.flatMap((file) => {
-        const problem = problemOf(ran.get(file))
-        return problem ? [{ file, problem }] : []
-      })
-      const problems = [...failed, ...unhandled(root, errorsFile)]
-      const violations = problems.map(({ file }) => ({ rule: 'G3', file }))
-      requireExplained(result, violations)
-      const listed = problems.map(({ file, problem }) => `${file}: ${problem}`)
+    const problems = [...rounds.flatMap((round) => problemsOf(root, round)), ...problemsOfMissing(missing, last)]
+    const violations = problems.map(({ file }) => ({ rule: 'G3', file }))
+    const listed = problems.map(({ file, problem }) => `${file}: ${problem}`)
+    if (!last.stalled) {
+      requireExplained(last, violations)
       // Um arquivo que nem rodou não traz a causa: ela está no que o Vitest escreveu ao quebrar.
-      const broke = result.code !== 0 && expected.some((file) => !ran.has(file))
-      const cause = broke ? [`${CONFIG}: o Vitest saiu com código ${result.code}.\n${result.stderr || result.stdout}`] : []
-      return { violations, details: [...cause, ...listed].join('\n') }
-    })
+      const broke = last.code !== 0 && missing.length > 0
+      if (broke) listed.unshift(`${CONFIG}: o Vitest saiu com código ${last.code}.\n${last.stderr || last.stdout}`)
+    }
+    return { violations, details: listed.join('\n') }
   })
 }
 
-/** Sem relatório, o Vitest quebrou antes de rodar: nenhum arquivo consta. */
-function readReport(root, reportFile) {
-  if (!fs.existsSync(reportFile)) return new Map()
-  const { testResults } = JSON.parse(fs.readFileSync(reportFile, 'utf8'))
-  return new Map(testResults.map((result) => [path.relative(root, result.name), result]))
+/**
+ * O arquivo que não termina prende um processo do Vitest, e os que esperavam por ele na fila não têm culpa. Eles rodam de
+ * novo, sem os que já tiveram a vez, até que não falte nenhum ou que passe o tempo `total`.
+ */
+async function runRounds(api, { silence, total }) {
+  const start = Date.now()
+  const rounds = []
+  const settled = new Set()
+  let files = []
+  for (;;) {
+    const round = await runVitest(api, files, silence)
+    rounds.push(round)
+    const known = settled.size
+    for (const { file } of [...round.ended, ...round.running]) settled.add(file)
+    files = round.planned.filter((file) => !settled.has(file))
+    // Sem nenhum arquivo novo, outra rodada pararia no mesmo lugar.
+    const advanced = settled.size > known
+    if (!round.stalled || files.length === 0 || !advanced || Date.now() - start >= total) return rounds
+  }
 }
 
-/** Cada erro de fora dos testes vale mesmo com outras falhas. Sem arquivo conhecido, aponta a configuração. */
-function unhandled(root, errorsFile) {
-  if (!fs.existsSync(errorsFile)) return []
-  return JSON.parse(fs.readFileSync(errorsFile, 'utf8')).map(({ file, message }) => ({
-    file: file ? path.relative(root, file) : CONFIG,
-    problem: `erro fora dos testes: ${message}`,
-  }))
+/** O que a rodada mostrou de errado. Um erro de fora dos testes sem arquivo conhecido aponta a configuração. */
+function problemsOf(root, { ended, running, errors }) {
+  const found = [
+    ...ended.filter(({ problem }) => problem),
+    ...running.map(({ file, loaded }) => ({ file, problem: unfinished(loaded) })),
+    ...errors.map(({ file, message }) => ({ file, problem: `erro fora dos testes: ${message}` })),
+  ]
+  return found.map(({ file, problem }) => ({ file: file ? path.relative(root, file) : CONFIG, problem }))
 }
 
-function problemOf(result) {
-  if (!result) return 'não rodou'
-  const tests = result.assertionResults
-  const failure = tests.find((test) => test.status === 'failed')
-  if (failure) return `falhou: ${failure.fullName}\n${failure.failureMessages.join('\n')}`
-  if (result.status !== 'passed') return `falhou: ${result.message}`
-  if (tests.length === 0) return 'não tem teste'
-  const skipped = tests.find((test) => test.status !== 'passed')
-  return skipped ? `teste não executado: ${skipped.fullName}` : null
+function unfinished(loaded) {
+  const where = loaded ? 'um teste ou um preparo dele' : 'o carregamento dele, ou de um módulo que ele importa,'
+  return `não terminou: ${where} prendeu o Vitest, que foi encerrado`
+}
+
+/** Se o Vitest parou sem nenhum arquivo rodando, a culpa é da configuração, e não dos arquivos que faltam. */
+function problemsOfMissing(missing, { stalled, running }) {
+  if (stalled && running.length === 0) {
+    const waiting = missing.length > 0 ? ` Não rodaram: ${missing.join(', ')}.` : ''
+    return [{ file: CONFIG, problem: `o Vitest parou fora dos testes, sem terminar.${waiting}` }]
+  }
+  const problem = stalled ? 'não rodou: esperava na fila, atrás dos que não terminaram' : 'não rodou'
+  return missing.map((file) => ({ file, problem }))
 }
