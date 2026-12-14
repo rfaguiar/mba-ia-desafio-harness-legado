@@ -32,6 +32,7 @@
 | 7 | `fix-runner` (autorizado) | `EVAL-AC06-16` corrigido: o TypeScript diz quais nomes de um módulo são lidos; gates 91/91, kit 19/19 `barrada` | `b4410b9` |
 | 7 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 16 casos anteriores, 162 plantios novos acusados e 51 casos legítimos aceitos. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T03-16-17Z.md`, sobre `af64837` |
 | Revisão | `code-review` e correção | 6 bugs corrigidos e spec atualizada; gates 100/100, kit 19/19 `barrada`, 52 linhas no legado | `dfc614e` a `ffe0432` |
+| Revisão | `evaluator` | `fail`: 30 de 30 itens, os 16 casos anteriores e os 6 achados do `code-review`; 1 plantio novo falhou (`EVAL-AC06-17`, teste que nunca termina não aparece com o arquivo). 9 de 10 critérios | `eval-report-2026-12-14T12-26-37Z.md`, sobre `e926125` |
 
 ### Desvios e premissas (implementação)
 
@@ -175,3 +176,4 @@ Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da61
 | 32 | Ciclo 0, achado no `code-review` | Uma pasta temporária sem caminho real gerava G10 falsa quando o `TMPDIR` é symlink, como no macOS | Um só auxiliar de pasta temporária, em `gates/lib/temporary.mjs`, com teste | `846144e` |
 | 33 | Correção do `code-review` | Um comando errado criou um arquivo vazio em `.claude/worktrees/`, fora da worktree da feature, e travou. O agente encerrou o comando e apagou o arquivo | Nenhuma | - |
 | 34 | Ciclo 7 e correção do `code-review` | Cinco pastas temporárias de um ensaio interrompido ficaram em `/tmp`, e o `code-simplifier` só rodou depois do sexto commit | Pastas: limpeza na interrupção do comando. `code-simplifier`: nenhuma | `5fd99fb` |
+| 35 | Ciclo 0, achado na avaliação da revisão | No tempo limite, a G3 apontava só a configuração do Vitest, e não o teste que travou. Três avaliações listaram o laço infinito como não verificado, e ninguém o testou antes | Correção no ciclo 8 | - |
