@@ -1,5 +1,6 @@
 import { loadAliases } from './aliases.mjs'
 import { checkReferences, ruleOf } from './references.mjs'
+import { PARTS } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 import { checkUnparsed } from './unparsed.mjs'
 
@@ -13,7 +14,7 @@ export async function check({ root }) {
   )
   const rules = RULES.map(ruleOf)
   const rulesOf = (file) => rules.filter((rule) => rule.applies(file)).map(({ name }) => name)
-  const unparsed = ['api', 'web'].map((part) => guard(RULES, CONFIG, async () => checkUnparsed(root, part, rulesOf)))
+  const unparsed = PARTS.map((part) => guard(RULES, CONFIG, async () => checkUnparsed(root, part, rulesOf)))
   return mergeResults(await Promise.all([cruise(root), references, ...unparsed]))
 }
 

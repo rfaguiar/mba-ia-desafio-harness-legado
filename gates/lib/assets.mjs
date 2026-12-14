@@ -3,7 +3,7 @@ import path from 'node:path'
 import { aliasTargets, loadAliases } from './aliases.mjs'
 import { globToRegExp, readLiterals, walk } from './literals.mjs'
 import { parseSource } from './parse.mjs'
-import { listFiles, SOURCE, STYLE } from './sources.mjs'
+import { isBuilt, listFiles, SOURCE, STYLE } from './sources.mjs'
 import { guard } from './tool.mjs'
 
 // A ferramenta só confere código e folha de estilo. O resto é usado quando alguém escreve o caminho dele.
@@ -84,7 +84,7 @@ export function checkAssets(root, part) {
     const assets = listFiles(root, `${part}/src`).filter((file) => !CHECKED_BY_TOOL(file))
     if (assets.length === 0) return { violations: [], details: '' }
     const referrers = listFiles(root, part)
-      .filter((file) => REFERRER(file) && !file.startsWith(`${part}/dist/`))
+      .filter((file) => REFERRER(file) && !isBuilt(file))
       .map((from) => referrerOf(root, from))
     const aliases = await loadAliases(root)
     const cites = (file, referrer) =>

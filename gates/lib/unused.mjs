@@ -7,11 +7,10 @@ import { conventions } from './conventions.mjs'
 import { dependencyUse } from './dependency-use.mjs'
 import { checkManifest, checkOwnConfig, readManifest, SECTIONS } from './manifest.mjs'
 import { checkNamedFiles } from './named-files.mjs'
-import { listFiles } from './sources.mjs'
+import { listFiles, PARTS } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runTool, runToFile } from './tool.mjs'
 import { checkUnparsed } from './unparsed.mjs'
 
-const PARTS = ['api', 'web']
 const ISSUES = 'files,dependencies,exports,types,nsExports,nsTypes,namespaceMembers'
 const DEPENDENCIES = ['dependencies', 'devDependencies', 'optionalPeerDependencies']
 const EXPORTS = ['exports', 'types', 'nsExports', 'nsTypes', 'namespaceMembers']

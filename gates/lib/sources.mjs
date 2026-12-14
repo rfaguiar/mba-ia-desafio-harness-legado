@@ -1,8 +1,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+/** As partes do projeto que os gates conferem. */
+export const PARTS = ['api', 'web']
+
 export const SOURCE = /\.[cm]?[jt]sx?$/
 export const STYLE = /\.(css|scss|sass|less)$/
+
+export const VITE_CONFIG = /(^|\/)vite(st)?(\.[\w-]+)*\.config\.[cm]?[jt]s$/
+
+/** Saída do build, que não é código do projeto. */
+export const isBuilt = (file) => /^(api|web)\/dist\//.test(file)
 
 /** Uma pasta `node_modules` dentro de src/ guarda código do projeto, e não dependência instalada. */
 export const isInstalled = (file) => /(^|\/)node_modules\//.test(file) && !/^(api|web)\/src\//.test(file)

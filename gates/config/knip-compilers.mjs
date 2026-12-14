@@ -5,7 +5,7 @@ import { exportName } from '../lib/module-reads.mjs'
 import { aliasTargets, findFile } from '../lib/aliases.mjs'
 import { walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
-import { listSources } from '../lib/sources.mjs'
+import { isBuilt, listSources } from '../lib/sources.mjs'
 import { vitestLoads } from '../lib/vitest-loads.mjs'
 import { reexportCompilers } from './namespace-reexports.mjs'
 
@@ -110,7 +110,7 @@ function styleImports(part, source, file) {
 /** O texto que a ferramenta lê de cada arquivo de código da pasta conferida. */
 export function readSources() {
   const part = path.relative(aliases.root, process.env.BALCAO_KNIP_DIR)
-  const files = listSources(aliases.root, part).filter((file) => !file.startsWith(`${part}/dist/`))
+  const files = listSources(aliases.root, part).filter((file) => !isBuilt(file))
   const read = compilers(part)
   return new Map(
     files.map((file) => {

@@ -4,7 +4,7 @@ import { findFile } from './aliases.mjs'
 import { mockedModule } from './conventions.mjs'
 import { readLiterals } from './literals.mjs'
 import { readManifest } from './manifest.mjs'
-import { listSources } from './sources.mjs'
+import { isBuilt, listSources } from './sources.mjs'
 import { guard } from './tool.mjs'
 
 const BENCHMARK = /\.bench\.[cm]?[jt]sx?$/
@@ -12,7 +12,7 @@ const BENCHMARK = /\.bench\.[cm]?[jt]sx?$/
 /** Um código da parte escreve o caminho relativo do arquivo. */
 function isCited(root, part, file) {
   return listSources(root, part)
-    .filter((from) => from !== file && !from.startsWith(`${part}/dist/`))
+    .filter((from) => from !== file && !isBuilt(from))
     .some((from) =>
       readLiterals(root, from).some(
         (literal) => literal.startsWith('.') && findFile(root, path.posix.join(path.posix.dirname(from), literal)) === file,

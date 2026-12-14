@@ -68,12 +68,12 @@ export function globToRegExp(glob) {
     if (part === '**') return '.*'
     if (part === '*') return '[^/]*'
     if (part === '?') return '[^/]'
-    if (part.startsWith('{')) return `(?:${part.slice(1, -1).split(',').map(escape).join('|')})`
-    return escape(part)
+    if (part.startsWith('{')) return `(?:${part.slice(1, -1).split(',').map(escapeRegExp).join('|')})`
+    return escapeRegExp(part)
   })
   return new RegExp(`^${source.join('')}$`)
 }
 
-function escape(text) {
+export function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

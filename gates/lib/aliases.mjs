@@ -2,11 +2,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
+import { escapeRegExp } from './literals.mjs'
+import { PARTS, VITE_CONFIG } from './sources.mjs'
 import { runTool, runToFile } from './tool.mjs'
 
-const PARTS = ['api', 'web']
 const TSCONFIG = /^[tj]sconfig(\.[\w-]+)*\.json$/
-const VITE_CONFIG = /^vite(st)?(\.[\w-]+)*\.config\.[cm]?[jt]s$/
 export const EXTENSIONS = ['', '.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.d.ts', '.json', '.css', '.scss', '.sass', '.less']
 const VITE_LOADER = fileURLToPath(new URL('./vite-aliases.mjs', import.meta.url))
 const loading = new Map()
@@ -19,8 +19,6 @@ export function findFile(root, stem) {
   return stems.flatMap((base) => EXTENSIONS.map((extension) => base + extension)).find((file) => isFile(root, file))
 }
 
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 /** `paths` e `baseUrl` de um tsconfig, já com o `extends`, no mesmo formato do apelido do Vite. */
 function typescriptSet(file) {
   const host = { ...ts.sys, readDirectory: () => [] }
@@ -30,7 +28,7 @@ function typescriptSet(file) {
   // O padrão de prefixo mais longo vence, como no compilador.
   const patterns = Object.keys(paths).sort((a, b) => b.split('*')[0].length - a.split('*')[0].length)
   const entries = patterns.map((pattern) => ({
-    find: [`^${pattern.split('*').map(escape).join('(.*)')}$`, ''],
+    find: [`^${pattern.split('*').map(escapeRegExp).join('(.*)')}$`, ''],
     to: paths[pattern].map((target) => path.resolve(baseUrl ?? pathsBasePath, target).replace('*', '$1')),
   }))
   if (baseUrl) entries.push({ find: ['^(.*)$', ''], to: [`${baseUrl}/$1`] })

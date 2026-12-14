@@ -3,9 +3,9 @@ import fs from 'node:fs'
 import { isBuiltin } from 'node:module'
 import path from 'node:path'
 import ts from 'typescript'
-import { readLiterals, walk } from './literals.mjs'
+import { escapeRegExp, readLiterals, walk } from './literals.mjs'
 import { parseSource } from './parse.mjs'
-import { listFiles, SOURCE } from './sources.mjs'
+import { isBuilt, listFiles, SOURCE, VITE_CONFIG } from './sources.mjs'
 import { compilerOptions } from './tsconfig.mjs'
 
 // Nomes que ela credita pelo próprio nome, pela declaração ou por um plugin.
@@ -17,8 +17,6 @@ const CREDITED = [
   ...['git-hooks', 'hardhat', '(@fastify/)?pre-commit', '@react-native-community/cli.*', '@iconify(/json|-json/.+)'],
 ].join('|')
 const CREDITED_NAMES = new RegExp(`^(${CREDITED})$`)
-
-const VITE_CONFIG = /(^|\/)vite(st)?(\.[\w-]+)*\.config\.[cm]?[jt]s$/
 
 // Usos que não citam o nome do pacote: `files` pelo nome de um arquivo, `literal` por um texto do código, `code` por um
 // trecho dele (só nos arquivos de `inside`), `script` por um comando e `key` por uma chave do package.json.
@@ -85,7 +83,7 @@ function usesNode(code, file) {
 /** O que a parte mostra sobre o uso de cada dependência dela. */
 function evidenceOf(root, part, manifest) {
   const directory = path.join(root, part)
-  const files = listFiles(root, part).filter((file) => !file.startsWith(`${part}/dist/`))
+  const files = listFiles(root, part).filter((file) => !isBuilt(file))
   const sources = files.filter((file) => SOURCE.test(file))
   const scripts = Object.values(manifest.scripts ?? {}).flatMap(words)
   const literals = sources.flatMap((file) => readLiterals(root, file))
@@ -128,7 +126,7 @@ function optionalPeers(root, part, names) {
 /** Os pacotes que o campo `imports` apelida, com o padrão das chaves de cada um. */
 function aliasedByImports({ imports = {} }) {
   return Object.entries(imports).flatMap(([key, target]) => {
-    const pattern = new RegExp(`^${key.split('*').map((text) => text.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`)
+    const pattern = new RegExp(`^${key.split('*').map(escapeRegExp).join('.*')}$`)
     const targets = JSON.stringify(target).match(/"[^".#!][^"]*"/g) ?? []
     return targets.map((text) => [text.slice(1, -1).match(/^(@[^/]+\/)?[^/]+/)[0], pattern])
   })

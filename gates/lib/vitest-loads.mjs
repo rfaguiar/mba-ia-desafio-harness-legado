@@ -11,6 +11,12 @@ function bare(node) {
   return wrapped ? bare(node.expression) : node
 }
 
+/** O nome do pacote de um `import()` ou `require()`. */
+function loadedPackage(node) {
+  if (node?.type === 'ImportExpression') return node.source.value
+  return node?.type === 'CallExpression' && node.callee.name === 'require' ? node.arguments[0]?.value : undefined
+}
+
 const nameOf = (node, computed) => (computed ? node?.value : (node?.name ?? node?.value))
 
 /** Os nomes que, no arquivo, valem o utilitário do Vitest, o pacote inteiro ou uma das funções dele. */
@@ -24,9 +30,7 @@ function vitestNames(parsed) {
     if (node?.type === 'Identifier') return names.get(node.name)
     if (node?.type === 'MemberExpression') return memberOf(kindOf(node.object), nameOf(node.property, node.computed))
     if (node?.type === 'AwaitExpression') return kindOf(node.argument)
-    const loaded = node?.type === 'ImportExpression' ? node.source : undefined
-    const required = node?.type === 'CallExpression' && node.callee.name === 'require' ? node.arguments[0] : undefined
-    return (loaded ?? required)?.value === 'vitest' ? 'package' : undefined
+    return loadedPackage(node) === 'vitest' ? 'package' : undefined
   }
 
   function memberOf(kind, name) {
@@ -35,8 +39,7 @@ function vitestNames(parsed) {
   }
 
   function learn(local, kind) {
-    if (!kind || local?.type !== 'Identifier') return
-    names.set(local.name, kind)
+    if (kind && local?.type === 'Identifier') names.set(local.name, kind)
   }
 
   walk(parsed, (node) => {

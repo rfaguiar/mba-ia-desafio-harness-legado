@@ -5,7 +5,7 @@ import path from 'node:path'
 import { aliasTargets, findFile } from './aliases.mjs'
 import { globToRegExp, readLiterals, walk } from './literals.mjs'
 import { parseSource } from './parse.mjs'
-import { listSources } from './sources.mjs'
+import { isBuilt, listSources } from './sources.mjs'
 
 // Só na raiz da parte, onde a ferramenta procura a própria configuração.
 const TOOL_CONFIG = /^([^/]+\.(config|workspace|projects)|\.[\w-]+rc)\.[cm]?[jt]s$/
@@ -34,7 +34,7 @@ function exportedNames(root, file) {
 /** O padrão de cada `import.meta.glob` da parte: os exports dos arquivos que ele carrega são lidos em execução. */
 function globPatterns(root, aliases, part) {
   return listSources(root, part)
-    .filter((file) => !file.startsWith(`${part}/dist/`))
+    .filter((file) => !isBuilt(file))
     .flatMap((from) => {
       const parsed = parse(root, from)
       const written = []

@@ -5,6 +5,7 @@ import { check as imports } from './lib/imports.mjs'
 import { check as lint } from './lib/lint.mjs'
 import { formatList } from './lib/report.mjs'
 import { RULES } from './lib/rules.mjs'
+import { PARTS } from './lib/sources.mjs'
 import { guard } from './lib/tool.mjs'
 import { check as types } from './lib/types.mjs'
 import { check as unitTests } from './lib/unit-tests.mjs'
@@ -12,7 +13,7 @@ import { check as unused } from './lib/unused.mjs'
 
 const ROOT = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)))
 const TOOLS = { types, lint, 'unit-tests': unitTests, imports, unused }
-const PARTS = ['gates', 'api', 'web']
+const INSTALLED = ['gates', ...PARTS]
 
 function requestedRules(args) {
   const valid = RULES.map((rule) => rule.id)
@@ -24,7 +25,7 @@ function requestedRules(args) {
 }
 
 function assertInstalled() {
-  const missing = PARTS.map((part) => `${part}/node_modules`).filter((dir) => !fs.existsSync(path.join(ROOT, dir)))
+  const missing = INSTALLED.map((part) => `${part}/node_modules`).filter((dir) => !fs.existsSync(path.join(ROOT, dir)))
   if (missing.length > 0) {
     throw new Error(`Faltam dependências instaladas: ${missing.join(', ')}. Rode \`npm run up\` e tente de novo.`)
   }

@@ -5,12 +5,11 @@ import { aliasTargets, EXTENSIONS, findFile } from './aliases.mjs'
 import { isIndirectReference, isLoaderMember, requireReferences } from './indirect-require.mjs'
 import { globToRegExp, readLiterals, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
-import { listFiles, listSources } from './sources.mjs'
+import { isBuilt, listFiles, listSources, PARTS } from './sources.mjs'
 import { vitestLoads } from './vitest-loads.mjs'
 
 const RELATIVE = /^\.\.?(\/|$)|^\//
 const GLOB = /[*?{]/
-const BUILD = /^(api|web)\/dist\//
 
 /** A origem e os destinos proibidos de cada regra, os mesmos que o dependency-cruiser usa. */
 export function ruleOf(name) {
@@ -65,7 +64,7 @@ function inspect(parsed) {
 /** Vínculos das camadas da API que não passam por um import: G4, G6 e G7. */
 function apiReferences(root, aliases) {
   const rules = ['G4', 'G6', 'G7'].map(ruleOf)
-  const files = ['api', 'web'].flatMap((part) => listSources(root, part)).filter((file) => !BUILD.test(file))
+  const files = PARTS.flatMap((part) => listSources(root, part)).filter((file) => !isBuilt(file))
   return files.flatMap((file) => {
     const applicable = rules.filter((rule) => rule.applies(file))
     if (applicable.length === 0) return []
@@ -107,8 +106,8 @@ function reachesApi(root, aliases, from, literal, apiFiles) {
 
 /** O front também carrega arquivo por `import.meta.glob`, `new URL()`, folha de estilo, HTML e apelido: G8. */
 function webReferences(root, aliases) {
-  const apiFiles = listFiles(root, 'api').filter((file) => !BUILD.test(file))
-  const files = listFiles(root, 'web').filter((file) => !BUILD.test(file) && !file.endsWith('/package-lock.json'))
+  const apiFiles = listFiles(root, 'api').filter((file) => !isBuilt(file))
+  const files = listFiles(root, 'web').filter((file) => !isBuilt(file) && !file.endsWith('/package-lock.json'))
   return files.flatMap((file) => {
     const target = readLiterals(root, file).find((literal) => reachesApi(root, aliases, file, literal, apiFiles))
     return target ? [{ rule: 'G8', file, target }] : []

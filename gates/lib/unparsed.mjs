@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseSource } from './parse.mjs'
-import { listSources } from './sources.mjs'
+import { isBuilt, listSources } from './sources.mjs'
 
 /**
  * Uma violação para cada regra que deixa de conferir um arquivo da parte porque ele tem erro de sintaxe. Sem isso, o
@@ -9,7 +9,7 @@ import { listSources } from './sources.mjs'
  */
 export function checkUnparsed(root, part, rulesOf) {
   const violations = listSources(root, part)
-    .filter((file) => !file.startsWith(`${part}/dist/`))
+    .filter((file) => !isBuilt(file))
     .flatMap((file) => {
       const rules = rulesOf(file)
       const unread = rules.length > 0 && !parseSource(fs.readFileSync(path.join(root, file), 'utf8'), file)

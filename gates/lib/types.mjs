@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { isInstalled, listSources } from './sources.mjs'
+import { isBuilt, isInstalled, listSources } from './sources.mjs'
 import { withTemporary } from './temporary.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 
@@ -9,8 +9,8 @@ const TOOL_CONFIGS = ['api/vitest.config.mts', 'api/vitest.integration.config.mt
 const ERROR = /^(.+?)\(\d+,\d+\): error TS\d+:/
 /** Os arquivos de cada projeto. As opções do compilador de cada um estão em gates/config/. */
 function projects(root) {
-  const api = listSources(root, 'api').filter((file) => !file.startsWith('api/dist/'))
-  const web = listSources(root, 'web').filter((file) => !file.startsWith('web/dist/'))
+  const api = listSources(root, 'api').filter((file) => !isBuilt(file))
+  const web = listSources(root, 'web').filter((file) => !isBuilt(file))
   return {
     'tsconfig.api.json': api.filter((file) => !TOOL_CONFIGS.includes(file)),
     'tsconfig.api-tools.json': api.filter((file) => TOOL_CONFIGS.includes(file)),
