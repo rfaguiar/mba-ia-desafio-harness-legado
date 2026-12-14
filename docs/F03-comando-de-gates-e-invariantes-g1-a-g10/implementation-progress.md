@@ -71,6 +71,10 @@
 - Um `peer` opcional vale como usado se um texto do código for igual ao nome dele.
 - `gates/package.json` passa a rodar no máximo dois arquivos de teste em paralelo.
 
+## Segunda retomada: ciclos autorizados até a aprovação
+
+Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos necessários para concluir a F03 e pediu que o `ENUNCIADO.md` guiasse a solução. O limite de três ciclos do prompt deixa de valer para esta feature. Continuam valendo os demais limites: nenhum teste, gate ou contrato enfraquecido, e o merge é de um humano. Se dois ciclos seguidos reprovarem os mesmos itens sem avanço, a execução para de novo.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
