@@ -37,6 +37,7 @@
 | 8 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores e os 6 achados do `code-review`. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T12-54-13Z.md`, sobre `965be12` |
 | PR #5 | 1ª revisão do Copilot e correção | 6 comentários, todos procedentes e corrigidos, mais o limite da G4 com a pasta em constante; gates 118/118, kit 19/19 `barrada`, 52 linhas no legado | `3fdf61c` a `c463594` |
 | PR #5 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores, os 6 achados do `code-review` e os 6 do Copilot. Observações sem reprovação no relatório | `eval-report-2026-12-14T15-28-36Z.md`, sobre `0313895` |
+| PR #5 | 2ª revisão do Copilot e correção | 4 comentários, todos procedentes e corrigidos, mais o glob com crase; kit 19/19 `barrada`, 52 linhas no legado | `8d188e8` a `cbe9aeb` |
 
 ### Desvios e premissas (implementação)
 
@@ -140,6 +141,19 @@ Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da61
 
 Também `c463594`, que não veio do Copilot: a constante do próprio arquivo entra no caminho montado, e a pasta em constante passa a sair como G4, G6, G7 ou G8, e não só como G2. Arquivos novos: `gates/lib/styles.mjs` e `gates/lib/glob-reads.mjs`.
 
+### 2ª revisão do Copilot no PR #5 (sobre `87d5525`)
+
+| Comentário | Correção |
+|---|---|
+| `new.target.env` recebia G5 | `8d188e8` |
+| Apelidos de outro comando completavam o contexto e criavam ciclo falso | `992d37a` |
+| A G8 ignorava a exclusão de um `import.meta.glob` | `40a36f4` |
+| Sem `gates/node_modules`, o comando quebrava sem orientar | `cbe9aeb` |
+
+Também `9f59fb6`, do avaliador: glob com crase. A observação sobre `web/global.d.ts` não procede: o `include` do `web/tsconfig.json` só cobre `src`, e o `tsc` do projeto dá o mesmo erro.
+
+Limite novo conhecido: se um `import.meta.glob` carrega um barril com `export * from`, os exports da origem saem como sem uso na G10.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -206,3 +220,5 @@ Também `c463594`, que não veio do Copilot: a constante do próprio arquivo ent
 | 38 | Ciclos 0 a 8, achado pelo Copilot | Seis lacunas que nenhuma avaliação viu: destino de apelido só do build, `@use`/`@forward`, `@import` em comentário, folha de estilo na API, `.d.ts` do front fora de `src/` e `import.meta.glob` com a opção `import` | Correções com teste | `3fdf61c` a `feef951` |
 | 39 | Correção da 1ª revisão do Copilot | O agente parou no limite de uso antes do relatório final. O coordenador leu o diff e rodou de novo as suítes e o kit | Nenhuma | - |
 | 40 | Coordenador | Um comando sem `cd` rodou o kit na pasta principal. O kit recusou a pasta com pendências e não alterou nada | Nenhuma | - |
+| 41 | Correção da 1ª revisão do Copilot | A separação dos apelidos por contexto ainda completava um contexto com os apelidos de outro, o que criava ciclo falso na G9. Achado pelo Copilot na 2ª revisão | Contextos completos por si, com testes | `992d37a` |
+| 42 | Correção da 1ª revisão do Copilot | O agente rodou testes e o comando de gates junto da suíte completa, contra a regra de um processo pesado por vez | Nenhuma | - |
