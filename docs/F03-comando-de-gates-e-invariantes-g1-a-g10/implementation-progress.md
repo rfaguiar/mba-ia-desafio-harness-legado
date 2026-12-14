@@ -42,6 +42,7 @@
 | 9 | `fix-runner` (autorizado) | `EVAL-AC06-18` corrigido; sondagem de 256 combinações de apelido por regra e alvo; gates 146/146, kit 19/19 `barrada` | `0a39ff2`, `d283a54` e `8efc695` |
 | 9 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 18 casos anteriores, os achados do `code-review` e das duas revisões do Copilot. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T18-17-00Z.md`, sobre `b0b5498` |
 | PR #5 | 3ª e última revisão do Copilot e correção | 5 comentários, todos procedentes e corrigidos; gates 158/158, kit 19/19 `barrada`, 52 linhas no legado | `bd7f1f8` a `3b9f043` |
+| PR #5 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, todos os casos anteriores e 185 plantios novos. Fica uma observação: um `extends` inexistente em `gates/config/tsconfig.api-tools.json` não é acusado pela G1 | `eval-report-2026-12-14T19-12-28Z.md`, sobre `832adea` |
 
 ### Desvios e premissas (implementação)
 
@@ -175,6 +176,8 @@ Limite novo conhecido: se um `import.meta.glob` carrega um barril com `export * 
 | O curinga `?` era cortado no glob com apelido | `4ec6ea2` |
 | Classe de caracteres no glob virava texto | `1aa4b75`: gramática do Vite em `gates/lib/vite-glob.mjs` |
 | Arquivo especial importado por apelido não contava como uso | `3b9f043` |
+
+Pendência conhecida, não corrigida: se o `extends` de `gates/config/tsconfig.api-tools.json` apontar para um arquivo que não existe, o `tsc` falha sem citar arquivo, a G1 não acusa nada e o comando pode sair com 0. Contraria a spec ("qualquer falha de ferramenta impede o código 0"), mas só ocorre editando a configuração dos gates, e nenhuma violação em `src/` escapa.
 
 É a terceira revisão, o limite do prompt. Os commits a partir de `bd7f1f8` não passam por outra revisão do Copilot.
 
