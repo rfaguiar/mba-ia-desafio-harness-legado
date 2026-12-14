@@ -10,9 +10,9 @@ import { listFiles } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runTool, runToFile } from './tool.mjs'
 
 const PARTS = ['api', 'web']
-const ISSUES = 'files,dependencies,exports,types,nsExports,nsTypes'
+const ISSUES = 'files,dependencies,exports,types,nsExports,nsTypes,namespaceMembers'
 const DEPENDENCIES = ['dependencies', 'devDependencies', 'optionalPeerDependencies']
-const EXPORTS = ['exports', 'types', 'nsExports', 'nsTypes']
+const EXPORTS = ['exports', 'types', 'nsExports', 'nsTypes', 'namespaceMembers']
 const CODE = ['files', ...EXPORTS]
 const KNIP = fileURLToPath(new URL('./knip.mjs', import.meta.url))
 

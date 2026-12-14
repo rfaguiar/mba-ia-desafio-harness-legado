@@ -2,6 +2,7 @@
 // roda aqui dentro, pode deixar aberto um recurso que o manteria vivo, como uma conexão.
 import '../config/knip-entry-exports.mjs'
 import '../config/knip-optional-peers.mjs'
+import '../config/knip-own-file-uses.mjs'
 
 await import('../node_modules/knip/dist/cli.js')
 process.exit()

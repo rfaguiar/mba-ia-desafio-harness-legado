@@ -9,8 +9,8 @@ import { reexportCompilers } from './namespace-reexports.mjs'
 // A ferramenta deixa de acusar o export com uma destas marcações, em qualquer comentário, e não há opção para
 // desligar isso. O fim do nome é o mesmo que ela usa.
 const EXEMPTING_TAG = /@(?=(public|beta|alias)(?![A-Za-z0-9_]))/g
-// Num arquivo TypeScript o compilador ignora o tipo citado em JSDoc, e a ferramenta o conta como uso do pacote.
-const JSDOC_IMPORT = /\bimport(?=\(\s*['"][^'"./])|@import(?=\s[^'"]*['"][^'"./])/g
+// Num arquivo TypeScript o compilador ignora o tipo citado em JSDoc, e a ferramenta o conta como uso.
+const JSDOC_IMPORT = /\bimport(?=\(\s*['"])|@import(?=\s[^'"]*['"])/g
 const TYPESCRIPT = /\.[cm]?tsx?$/
 const STYLE_IMPORT = /(?:@import\s+(?:url\(\s*)?|(?:\bcomposes|@value)\b[^;{}]*?\bfrom\s+)['"]?([^'")\s;]+)/g
 
@@ -42,6 +42,24 @@ function unaliased(part, file, written) {
 const replace = (code, edits) =>
   edits.sort(([a], [b]) => b[0] - a[0]).reduce((out, [[start, end], text]) => out.slice(0, start) + text + out.slice(end), code)
 
+// Pede ao módulo um nome que não existe: a ferramenta segue o arquivo sem dar como usado o que ele exporta.
+const ONLY_EFFECT = '.then(({ __efeito }) => __efeito)'
+
+/** O que uma instrução roda, sem contar `await`, `void`, `.catch()` e `.finally()`. */
+function bareExpression(node) {
+  if (node.type === 'AwaitExpression' || node.type === 'UnaryExpression') return bareExpression(node.argument)
+  if (/^(catch|finally)$/.test(node.callee?.property?.name)) return bareExpression(node.callee.object)
+  return node
+}
+
+/** O `import()` que roda sem ninguém usar o módulo: solto numa instrução ou com um `.then()` sem parâmetro. */
+function effectOnlyImport(node) {
+  let found
+  if (node.type === 'ExpressionStatement') found = bareExpression(node.expression)
+  if (node.callee?.property?.name === 'then' && node.arguments[0]?.params?.length === 0) found = node.callee.object
+  return found?.type === 'ImportExpression' ? found : undefined
+}
+
 function rewriteCode(part, code, file) {
   const parsed = parseSource(code, file)
   if (!parsed) return code.replace(EXEMPTING_TAG, '@_')
@@ -51,6 +69,8 @@ function rewriteCode(part, code, file) {
   }
   const edits = parsed.ast.comments.map(({ range }) => [range, comment(code.slice(...range))])
   walk(parsed, (node) => {
+    const effect = effectOnlyImport(node)
+    if (effect) edits.push([[effect.range[1], effect.range[1]], ONLY_EFFECT])
     const template = node.type === 'TemplateLiteral' && node.expressions.length === 0
     const written = template ? node.quasis[0].value.cooked : node.value
     if ((node.type !== 'Literal' && !template) || typeof written !== 'string') return

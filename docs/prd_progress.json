@@ -39,11 +39,11 @@
         "F01"
       ],
       "status": "fail",
-      "cycles": 5,
+      "cycles": 6,
       "failure_reason": "1 plantio reprovado (AC06 e AC08): EVAL-AC06-15 — G10 não acusa export sem import citado só na assinatura de outro export usado; contrato 30/30",
       "report_path": "docs/F03-comando-de-gates-e-invariantes-g1-a-g10/eval-report-2026-12-14T00-48-03Z.md",
       "started_at": "2026-12-13T00:02:18Z",
-      "updated_at": "2026-12-14T01:09:31Z",
+      "updated_at": "2026-12-14T01:16:40Z",
       "completed_at": null
     },
     "F04": {
