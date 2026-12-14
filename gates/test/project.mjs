@@ -8,6 +8,7 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url))
 
 // Configurações do repositório real, para o teste exercitar a herança usada de verdade.
 const COPIED = [
+  'gates/package.json',
   'gates/run.mjs',
   'gates/lib',
   'gates/config',

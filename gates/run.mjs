@@ -1,18 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { check as imports } from './lib/imports.mjs'
-import { check as lint } from './lib/lint.mjs'
 import { formatList } from './lib/report.mjs'
 import { RULES } from './lib/rules.mjs'
 import { PARTS } from './lib/sources.mjs'
 import { guard } from './lib/tool.mjs'
-import { check as types } from './lib/types.mjs'
-import { check as unitTests } from './lib/unit-tests.mjs'
-import { check as unused } from './lib/unused.mjs'
 
 const ROOT = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)))
-const TOOLS = { types, lint, 'unit-tests': unitTests, imports, unused }
 const INSTALLED = ['gates', ...PARTS]
 
 function requestedRules(args) {
@@ -24,20 +18,37 @@ function requestedRules(args) {
   return args.length > 0 ? RULES.filter((rule) => args.includes(rule.id)) : RULES
 }
 
+const INSTALL = 'Rode `npm run up` e tente de novo.'
+
 function assertInstalled() {
-  const missing = INSTALLED.map((part) => `${part}/node_modules`).filter((dir) => !fs.existsSync(path.join(ROOT, dir)))
-  if (missing.length > 0) {
-    throw new Error(`Faltam dependências instaladas: ${missing.join(', ')}. Rode \`npm run up\` e tente de novo.`)
+  const { devDependencies } = JSON.parse(fs.readFileSync(path.join(ROOT, 'gates/package.json'), 'utf8'))
+  const isMissing = (folder) => !fs.existsSync(path.join(ROOT, folder))
+  const folders = INSTALLED.map((part) => `${part}/node_modules`).filter(isMissing)
+  const packages = Object.keys(devDependencies).map((name) => `gates/node_modules/${name}`).filter(isMissing)
+  // Sem a pasta inteira, citar cada pacote dela não ajuda.
+  const missing = folders.includes('gates/node_modules') ? folders : [...folders, ...packages]
+  if (missing.length > 0) throw new Error(`Faltam dependências instaladas: ${missing.join(', ')}. ${INSTALL}`)
+}
+
+/** Carregado só depois de conferir a instalação, porque cada módulo importa pacotes dela. */
+async function loadTool(name) {
+  try {
+    const { check } = await import(`./lib/${name}.mjs`)
+    return { name, check }
+  } catch (err) {
+    if (!['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND'].includes(err.code)) throw err
+    throw new Error(`A instalação de gates/ está incompleta: ${err.message}. ${INSTALL}`)
   }
 }
 
 /** Roda ao mesmo tempo as ferramentas das regras pedidas, e nenhuma falha interrompe as outras. */
 async function runTools(rules) {
   const names = [...new Set(rules.map((rule) => rule.tool))]
+  const tools = await Promise.all(names.map(loadTool))
   return Promise.all(
-    names.map((name) => {
+    tools.map(({ name, check }) => {
       const ids = rules.filter((rule) => rule.tool === name).map((rule) => rule.id)
-      return guard(ids, `gates/lib/${name}.mjs`, () => TOOLS[name]({ root: ROOT }))
+      return guard(ids, `gates/lib/${name}.mjs`, () => check({ root: ROOT }))
     }),
   )
 }
