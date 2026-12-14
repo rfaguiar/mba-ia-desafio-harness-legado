@@ -99,3 +99,18 @@ test('não grava snapshot, nem deixa o snapshot que falta passar', (t) => {
   assert.deepEqual(files(), before)
   assert.equal(fs.readFileSync(path.join(project.root, 'api/src/em-linha.test.ts'), 'utf8'), inline)
 })
+
+test('mostra por que o Vitest quebrou antes de rodar os testes', (t) => {
+  const project = createProject({ 'api/src/um.test.ts': source("it('passa', () => {})") })
+  t.after(project.remove)
+  project.write('api/preparo.ts', "export default () => { throw new Error('faltou a variável LIMITE') }\n")
+
+  for (const config of ["throw new Error('faltou a variável LIMITE')", "export default { test: { globalSetup: './preparo.ts' } }"]) {
+    project.write('api/vitest.config.mts', `${config}\n`)
+    const { code, list, output } = project.gates('G3')
+
+    assert.equal(code, 1)
+    for (const file of ['api/src/base.test.ts', 'api/src/um.test.ts']) assert.ok(list.includes(`G3 ${file}`), output)
+    assert.match(output, /faltou a variável LIMITE/)
+  }
+})

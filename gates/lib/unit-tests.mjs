@@ -36,7 +36,11 @@ export function check({ root }) {
       const problems = [...failed, ...unhandled(root, errorsFile)]
       const violations = problems.map(({ file }) => ({ rule: 'G3', file }))
       requireExplained(result, violations)
-      return { violations, details: problems.map(({ file, problem }) => `${file}: ${problem}`).join('\n') }
+      const listed = problems.map(({ file, problem }) => `${file}: ${problem}`)
+      // Um arquivo que nem rodou não traz a causa: ela está no que o Vitest escreveu ao quebrar.
+      const broke = result.code !== 0 && expected.some((file) => !ran.has(file))
+      const cause = broke ? [`${CONFIG}: o Vitest saiu com código ${result.code}.\n${result.stderr || result.stdout}`] : []
+      return { violations, details: [...cause, ...listed].join('\n') }
     })
   })
 }
