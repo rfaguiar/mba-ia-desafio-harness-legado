@@ -39,6 +39,7 @@
 | PR #5 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores, os 6 achados do `code-review` e os 6 do Copilot. Observações sem reprovação no relatório | `eval-report-2026-12-14T15-28-36Z.md`, sobre `0313895` |
 | PR #5 | 2ª revisão do Copilot e correção | 4 comentários, todos procedentes e corrigidos, mais o glob com crase; kit 19/19 `barrada`, 52 linhas no legado | `8d188e8` a `cbe9aeb` |
 | PR #5 | `evaluator` | `fail`: 30 de 30 itens e todos os casos anteriores; 1 plantio novo falhou (`EVAL-AC06-18`, apelido do Vite para um pacote proibido, com o `tsconfig` apontando para um arquivo). 9 de 10 critérios. Não é regressão: `0313895` dava o mesmo | `eval-report-2026-12-14T16-52-29Z.md`, sobre `910faea` |
+| 9 | `fix-runner` (autorizado) | `EVAL-AC06-18` corrigido; sondagem de 256 combinações de apelido por regra e alvo; gates 146/146, kit 19/19 `barrada` | `0a39ff2`, `d283a54` e `8efc695` |
 
 ### Desvios e premissas (implementação)
 
@@ -155,6 +156,14 @@ Também `9f59fb6`, do avaliador: glob com crase. A observação sobre `web/globa
 
 Limite novo conhecido: se um `import.meta.glob` carrega um barril com `export * from`, os exports da origem saem como sem uso na G10.
 
+### Ciclo 9
+
+- `0a39ff2`: cada configuração de apelido responde na ordem em que a ferramenta a lê, com arquivo ou pacote. O `tsconfig` só responde pelo que o Vite não resolve.
+- `d283a54`: a opção `base` do `import.meta.glob` é lida. Antes, um glob com `base` também escapava da G8.
+- `8efc695`: o barril carregado por glob dá uso aos exports da origem. O limite declarado na 2ª revisão deixa de existir.
+- A observação do avaliador sobre `!**/api/**` não procede: no `vite build`, essa exclusão não alcança a API, e o arquivo dela entra no bundle.
+- Limite: `customResolver` e plugin do Vite com `resolveId` não são executados pelos gates.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -223,4 +232,5 @@ Limite novo conhecido: se um `import.meta.glob` carrega um barril com `export * 
 | 40 | Coordenador | Um comando sem `cd` rodou o kit na pasta principal. O kit recusou a pasta com pendências e não alterou nada | Nenhuma | - |
 | 41 | Correção da 1ª revisão do Copilot | A separação dos apelidos por contexto ainda completava um contexto com os apelidos de outro, o que criava ciclo falso na G9. Achado pelo Copilot na 2ª revisão | Contextos completos por si, com testes | `992d37a` |
 | 42 | Correção da 1ª revisão do Copilot | O agente rodou testes e o comando de gates junto da suíte completa, contra a regra de um processo pesado por vez | Nenhuma | - |
-| 43 | Ciclo 2, achado na avaliação da 2ª revisão | A leitura de apelidos preferia um arquivo existente ao pacote que o Vite de fato carrega, e `openai` chegava ao build do front sem G7 | Correção no ciclo 9 | - |
+| 43 | Ciclo 2, achado na avaliação da 2ª revisão | A leitura de apelidos preferia um arquivo existente ao pacote que o Vite de fato carrega, e `openai` chegava ao build do front sem G7 | Cada configuração responde na sua ordem, com testes | `0a39ff2` |
+| 44 | Ciclo 9 | A primeira versão dos testes juntava o import fixo e o `import()` no mesmo arquivo, e um escondia a falha do outro. Separados antes da correção | Nenhuma | - |
