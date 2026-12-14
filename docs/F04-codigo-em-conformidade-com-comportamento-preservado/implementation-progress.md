@@ -18,6 +18,8 @@
 |---|---|---|---|
 | 0 | `implement-feature` | 5 de 5 fases. Linhas nos gates por fase: 52, 31, 24, 16 e 0. Suíte do repositório base 51/51 ao fim de cada uma, 145 respostas reais iguais às de antes, kit 19/19 `barrada` | `3bdc309` a `5c24ed9` |
 | 0 | `evaluator` | `clean`: 39 de 39 itens, 10 de 10 critérios. 185 respostas iguais às de `5192577`; 4 de 4 instalações frias passaram nos gates | `eval-report-2026-12-14T22-19-30Z.md`, sobre `7d24464` |
+| Revisão | `code-review` contra `origin/main` | Standards: 0 violações duras, 7 observações de julgamento. Spec: 0 achados relevantes, 2 observações baixas | - |
+| Revisão | Correção | Teste da ordem 403 antes do 409, middleware de autenticação pela tabela única de erros e nome do teste da sugestão; API 115/115, gates 0, kit 19/19 `barrada`, suíte base 51/51 | `b78c64f` e `80d9861` |
 
 ### Desvios e premissas
 
@@ -27,6 +29,14 @@
 - Detalhe que some entre duas consultas continua 500, agora por erro explícito. Só o texto do log mudou.
 - PT-02 vai um pouco além da spec: o worker também falha ao iniciar com `NODE_ENV` fora da lista de `config/env.ts`. A subida remove essa variável.
 - PT-04 se confirmou: o npm 11 remarca campos `peer`. Só as entradas das dependências retiradas saíram dos lockfiles.
+- O worker com `NODE_ENV` fora da lista foi a única diferença de comportamento que o avaliador achou. Aceita: nenhuma resposta da API muda, e a API já falhava assim.
+- `web/src/utils/error-message.ts` mostra "Erro inesperado" para um valor que não é `Error`. Nenhum caminho atual chega ali.
+
+### Achados da revisão não aplicados
+
+- `safeParse` com o mesmo tratamento em quatro lugares, objetos de criação repetidos em dois repositórios e o tipo do papel em `user-repository.ts`: já existiam, e a spec não pede a mudança.
+- `suggestion` do front não aceita `null` (`web/src/api/tickets.ts`): anterior à feature e só alcançável no modo `openai`.
+- Teste do prompt e do formato da classificação no modo `openai`: o texto não mudou, e o modo real está fora do escopo.
 
 ### Erros de agente
 
@@ -40,3 +50,5 @@
 | 6 | Avaliação do ciclo 0 | O avaliador tentou apagar volumes do Docker pelo padrão `^balcao-`, o que apagaria também o volume de outra cópia. O controle de permissões negou antes de rodar. Cinco volumes do avaliador ficaram na máquina | Nenhuma. Candidata: um guia que mande apagar volume só pelo nome da própria cópia | - |
 | 7 | Avaliação do ciclo 0 | A porta 4190, usada no servidor que imita a IA, é bloqueada pelo `fetch` do Node, e as duas versões deram 500. Refeito com outra porta | Nenhuma | - |
 | 8 | Avaliação do ciclo 0 | O roteiro do navegador supôs que o clique de login tinha chegado, e uma rodada do E2E foi perdida. É o mesmo problema do item 5 | Nenhuma. Mesma candidata do item 5 | - |
+| 9 | Correção do `code-review` | O agente procurou `api/src/app.ts`, que não existe: o `CLAUDE.md` cita só `app.ts`, e o arquivo é `api/src/http/app.ts`. Sem efeito no código | Nenhuma ainda. A F07 troca o `CLAUDE.md` | - |
+| 10 | Correção do `code-review` | Três arquivos auxiliares foram gravados na raiz do scratchpad, e não na subpasta indicada | Nenhuma | - |
