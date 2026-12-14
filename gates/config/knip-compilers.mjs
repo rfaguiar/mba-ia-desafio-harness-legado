@@ -6,6 +6,7 @@ import { aliasTargets, findFile } from '../lib/aliases.mjs'
 import { walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
 import { listSources } from '../lib/sources.mjs'
+import { vitestLoads } from '../lib/vitest-loads.mjs'
 import { reexportCompilers } from './namespace-reexports.mjs'
 
 // A ferramenta deixa de acusar o export com uma destas marcações, em qualquer comentário, e não há opção para
@@ -62,10 +63,11 @@ function effectOnlyImport(node) {
   return found?.type === 'ImportExpression' ? found : undefined
 }
 
-/** O trecho de `vi.importActual` que, trocado por `import`, deixa o `import()` que ele é. A ferramenta não o conhece. */
-function importActual({ type, callee, typeArguments, arguments: args }) {
-  const known = type === 'CallExpression' && /^(vi|vitest)$/.test(callee.object?.name) && callee.property?.name === 'importActual'
-  return known && typeof args[0]?.value === 'string' ? [callee.range[0], (typeArguments ?? callee).range[1]] : undefined
+/** Os trechos, como `vi.importActual`, que trocados por `import` deixam o `import()` que são. A ferramenta não os conhece. */
+function importHeads(parsed) {
+  return vitestLoads(parsed)
+    .filter(({ direct, path: loaded }) => direct && typeof loaded.value === 'string')
+    .map(({ node: { callee, typeArguments } }) => [callee.range[0], (typeArguments ?? callee).range[1]])
 }
 
 function rewriteCode(part, code, file) {
@@ -76,10 +78,8 @@ function rewriteCode(part, code, file) {
     return TYPESCRIPT.test(file) ? kept.replace(JSDOC_IMPORT, '$&_') : kept
   }
   const edits = parsed.ast.comments.map(({ range }) => [range, comment(code.slice(...range))])
-  const heads = []
+  const heads = importHeads(parsed)
   walk(parsed, (node, parent) => {
-    const actual = importActual(node)
-    if (actual) heads.push(actual)
     const effect = effectOnlyImport(node)
     if (effect) edits.push([[effect.range[1], effect.range[1]], ONLY_EFFECT])
     const template = node.type === 'TemplateLiteral' && node.expressions.length === 0

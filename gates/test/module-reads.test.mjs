@@ -40,6 +40,9 @@ const READS_A = {
   'import-igual': "import m = require('MODULO')\nconsole.log(m.a)",
   'import-actual': "const { a } = await vi.importActual('MODULO')\nconsole.log(a)",
   'import-actual-com-tipo': "const m = await vi.importActual<typeof import('MODULO')>('MODULO')\nconsole.log(m.a)",
+  'import-actual-com-apelido': "import { vi as v } from 'vitest'\nconst { a } = await v.importActual('MODULO')\nconsole.log(a)",
+  'import-actual-por-namespace': "import * as tudo from 'vitest'\nconst { a } = await tudo.vitest.importActual('MODULO')\nconsole.log(a)",
+  'import-mock': "const { a } = await vi.importMock('MODULO')\nconsole.log(a)",
 }
 
 const planted = (source, uses = READS_A) => Object.fromEntries(Object.entries(uses).map(([name, use]) => [name, [source, use]]))

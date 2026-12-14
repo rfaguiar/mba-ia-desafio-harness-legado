@@ -331,3 +331,42 @@ test('acusa o módulo da camada proibida que o Vitest carrega de verdade', (t) =
   ]
   assert.deepEqual(list, expected, output)
 })
+
+// Cada forma de chegar às funções do Vitest que carregam o módulo de verdade.
+const VITEST_FORMS = {
+  'outro-nome': "import { vitest } from 'vitest'\nawait vitest.importActual('ALVO')",
+  'com-apelido': "import { vi as v } from 'vitest'\nawait v.importActual('ALVO')",
+  'vitest-com-apelido': "import { vitest as v } from 'vitest'\nawait v.importMock('ALVO')",
+  'por-namespace': "import * as tudo from 'vitest'\nawait tudo.vi.importActual('ALVO')",
+  'namespace-vitest': "import * as tudo from 'vitest'\nawait tudo.vitest.importActual('ALVO')",
+  'sem-import': "export {}\nawait vi.importActual('ALVO')",
+  'por-colchete': "import { vi } from 'vitest'\nawait vi['importActual']('ALVO')",
+  'com-conversao': "import { vi } from 'vitest'\nawait (vi as any).importActual('ALVO')",
+  'em-constante': "import { vi } from 'vitest'\nconst v = vi\nawait v.importActual('ALVO')",
+  desestruturado: "import { vi } from 'vitest'\nconst { importActual: real } = vi\nawait real('ALVO')",
+  'import-dinamico': "const { vi: v } = await import('vitest')\nawait v.importActual('ALVO')\nexport {}",
+  'por-original': "import { vi } from 'vitest'\nvi.mock('ALVO', async (importOriginal) => ({ ...(await importOriginal()) }))",
+  'por-original-com-apelido': "import { vi as v } from 'vitest'\nv.doMock('ALVO', async (original) => await original())",
+}
+
+test('acusa o módulo real que o Vitest carrega, em cada forma de chegar a ele', (t) => {
+  const targets = [
+    ['G4', 'api/src/http', '../repositories/dados'],
+    ['G6', 'api/src/services', '../http/erro'],
+    ['G7', 'api/src/utils', 'openai'],
+  ]
+  const planted = targets.flatMap(([rule, folder, target]) =>
+    Object.entries(VITEST_FORMS).map(([name, code]) => [rule, `${folder}/${name}.test.ts`, code.replace('ALVO', target)]),
+  )
+  const project = createProject({
+    ...TARGETS,
+    ...Object.fromEntries(planted.map(([, file, code]) => [file, `${code}\n`])),
+    'api/src/utils/so-troca.test.ts': "import { vi } from 'vitest'\nvi.mock('openai', () => ({ a: 1 }))\n",
+    'api/src/utils/de-outro.test.ts': "const loja = { importActual: (a: string) => a }\nloja.importActual('openai')\nexport {}\n",
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G4', 'G6', 'G7')
+
+  assert.deepEqual(list, planted.map(([rule, file]) => `${rule} ${file}`).sort(), output)
+})

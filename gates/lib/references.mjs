@@ -6,6 +6,7 @@ import { isIndirectReference, isLoaderMember, requireReferences } from './indire
 import { globToRegExp, readLiterals, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { listFiles, listSources } from './sources.mjs'
+import { vitestLoads } from './vitest-loads.mjs'
 
 const RELATIVE = /^\.\.?(\/|$)|^\//
 const GLOB = /[*?{]/
@@ -34,19 +35,10 @@ function loaded(root, aliases, from, literal) {
   return [direct, ...aliased].filter(Boolean)
 }
 
-// Chamadas do Vitest que carregam o módulo real, sem passar por um import.
-const VITEST_LOADS = ['importActual', 'importMock']
-
 /** O que um `require()` ou `import()` recebe, ou undefined quando o nó não é um deles. */
 function loadArgument({ type, callee, source, arguments: args }) {
   if (type === 'ImportExpression') return source
   return type === 'CallExpression' && callee.name === 'require' ? args[0] : undefined
-}
-
-/** O texto que a chamada manda o Vitest carregar, ou undefined. */
-function loadedByVitest({ type, callee, arguments: args }) {
-  if (type !== 'CallExpression' || callee.object?.name !== 'vi' || !VITEST_LOADS.includes(callee.property.name)) return
-  return args[0] && writtenText(args[0])
 }
 
 /**
@@ -54,14 +46,14 @@ function loadedByVitest({ type, callee, arguments: args }) {
  * por outra via. Caminho que não é um texto simples também escapa delas.
  */
 function inspect(parsed) {
-  const found = { indirect: false, declared: [], express: false }
+  const found = { indirect: false, declared: vitestLoads(parsed).map(({ path }) => writtenText(path)), express: false }
   const references = new Set(requireReferences(parsed.scopeManager.globalScope))
   walk(parsed, (node, parent) => {
     if (references.has(node)) found.indirect ||= isIndirectReference(node, parent)
     if (isLoaderMember(node) || (node.type === 'Identifier' && node.name === 'createRequire')) found.indirect = true
     if (node.type === 'TSModuleDeclaration' && node.id.type === 'Literal') found.declared.push(node.id.value)
     const argument = loadArgument(node)
-    const loaded = argument ? writtenText(argument) : loadedByVitest(node)
+    const loaded = argument && writtenText(argument)
     if (loaded) found.declared.push(loaded)
     // O resto do caminho pode estar em outro texto do arquivo, como o de uma constante.
     if (argument && loaded.includes('*')) found.indirect = true
