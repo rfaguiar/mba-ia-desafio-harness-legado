@@ -1,8 +1,7 @@
 import { Router } from 'express'
 import multer from 'multer'
-import OpenAI from 'openai'
 import { env } from '../../config/env'
-import { BusinessError } from '../../domain/errors'
+import { AiClient } from '../../integrations/ai-client'
 import { asyncHandler } from '../errors'
 import { requireAuth } from '../middlewares/auth'
 import { TicketService } from '../../services/ticket-service'
@@ -11,10 +10,13 @@ import { replyRepository } from '../../repositories/reply-repository'
 import { attachmentRepository } from '../../repositories/attachment-repository'
 import { AttachmentService } from '../../services/attachment-service'
 import { userRepository } from '../../repositories/user-repository'
+import { SuggestionService } from '../../services/suggestion-service'
 
 const router = Router()
 const ticketService = new TicketService(ticketRepository, replyRepository)
 const attachmentService = new AttachmentService(attachmentRepository, ticketService, env.UPLOAD_DIR)
+const aiClient = new AiClient({ mode: env.AI_MODE, apiKey: env.OPENAI_API_KEY })
+const suggestionService = new SuggestionService(ticketService, userRepository, aiClient)
 const upload = multer({ storage: multer.memoryStorage() })
 
 function toTicketJson(t: any) {
@@ -110,31 +112,7 @@ router.post(
 router.post(
   '/:id/suggest-reply',
   asyncHandler(async (req, res) => {
-    if (req.user.role === 'customer') {
-      throw new BusinessError('forbidden', 'Só atendentes e admins podem pedir sugestão')
-    }
-    const ticket = await ticketService.getById(req.user, req.params.id)
-    const customer = await userRepository.findById(ticket.customerId)
-    const customerName = customer ? customer.name : 'cliente'
-
-    if (env.AI_MODE === 'openai') {
-      const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY })
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [
-          {
-            role: 'system',
-            content: 'Você é um atendente de suporte. Escreva uma resposta curta e educada, em português, para o chamado.',
-          },
-          { role: 'user', content: `Cliente: ${customerName}\nTítulo: ${ticket.title}\n\n${ticket.description}` },
-        ],
-      })
-      return res.json({ suggestion: completion.choices[0].message.content })
-    }
-
-    res.json({
-      suggestion: `Olá, ${customerName}! Recebemos o seu chamado "${ticket.title}" e a nossa equipe já está analisando.`,
-    })
+    res.json({ suggestion: await suggestionService.suggestReply(req.user, req.params.id) })
   }),
 )
 

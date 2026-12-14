@@ -44,4 +44,14 @@ describe('AuthService', () => {
       code: 'invalid_credentials',
     })
   })
+
+  it('devolve o usuário atual sem expor o hash e recusa o que não existe mais', async () => {
+    const service = new AuthService(new FakeUserRepository())
+    const user = await service.register({ name: 'Maria', email: 'maria@x.com', password: '12345678' })
+    expect(await service.getCurrentUser(user.id)).toEqual(user)
+    await expect(service.getCurrentUser('outro')).rejects.toMatchObject({
+      code: 'unauthorized',
+      message: 'Usuário não encontrado',
+    })
+  })
 })

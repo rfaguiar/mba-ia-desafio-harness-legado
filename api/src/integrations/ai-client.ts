@@ -78,11 +78,14 @@ export class AiClient {
     const completion = await this.openai().chat.completions.create({
       model: MODEL,
       messages: [
-        { role: 'system', content: 'Você é um atendente de suporte educado. Escreva uma resposta curta em português.' },
+        {
+          role: 'system',
+          content: 'Você é um atendente de suporte. Escreva uma resposta curta e educada, em português, para o chamado.',
+        },
         { role: 'user', content: `Cliente: ${input.customerName}\nTítulo: ${input.title}\n\n${input.description}` },
       ],
     })
-    return completion.choices[0].message.content || ''
+    return completion.choices[0].message.content
   }
 
   // Criado só na chamada, porque a API precisa subir sem chave.

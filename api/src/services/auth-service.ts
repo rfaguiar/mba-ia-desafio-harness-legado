@@ -14,7 +14,7 @@ export const loginSchema = z.object({
   password: z.string(),
 })
 
-export function serializeUser(user: any) {
+function serializeUser(user: any) {
   return { id: user.id, name: user.name, email: user.email, role: user.role }
 }
 
@@ -34,6 +34,12 @@ export class AuthService {
     if (!user) throw new BusinessError('invalid_credentials', 'E-mail ou senha inválidos')
     const ok = await bcrypt.compare(input.password, user.passwordHash)
     if (!ok) throw new BusinessError('invalid_credentials', 'E-mail ou senha inválidos')
+    return serializeUser(user)
+  }
+
+  async getCurrentUser(id: string) {
+    const user = await this.users.findById(id)
+    if (!user) throw new BusinessError('unauthorized', 'Usuário não encontrado')
     return serializeUser(user)
   }
 }

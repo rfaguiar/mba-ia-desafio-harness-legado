@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { BusinessError } from '../../domain/errors'
 import { asyncHandler } from '../errors'
 import { requireAuth, signToken } from '../middlewares/auth'
-import { AuthService, loginSchema, registerSchema, serializeUser } from '../../services/auth-service'
+import { AuthService, loginSchema, registerSchema } from '../../services/auth-service'
 import { userRepository } from '../../repositories/user-repository'
 
 const router = Router()
@@ -35,9 +35,7 @@ router.get(
   '/me',
   requireAuth,
   asyncHandler(async (req, res) => {
-    const user = await userRepository.findById(req.user.id)
-    if (!user) throw new BusinessError('unauthorized', 'Usuário não encontrado')
-    res.json(serializeUser(user))
+    res.json(await authService.getCurrentUser(req.user.id))
   }),
 )
 
