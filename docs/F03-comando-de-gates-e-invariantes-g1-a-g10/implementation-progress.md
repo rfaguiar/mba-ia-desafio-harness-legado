@@ -38,6 +38,7 @@
 | PR #5 | 1ª revisão do Copilot e correção | 6 comentários, todos procedentes e corrigidos, mais o limite da G4 com a pasta em constante; gates 118/118, kit 19/19 `barrada`, 52 linhas no legado | `3fdf61c` a `c463594` |
 | PR #5 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores, os 6 achados do `code-review` e os 6 do Copilot. Observações sem reprovação no relatório | `eval-report-2026-12-14T15-28-36Z.md`, sobre `0313895` |
 | PR #5 | 2ª revisão do Copilot e correção | 4 comentários, todos procedentes e corrigidos, mais o glob com crase; kit 19/19 `barrada`, 52 linhas no legado | `8d188e8` a `cbe9aeb` |
+| PR #5 | `evaluator` | `fail`: 30 de 30 itens e todos os casos anteriores; 1 plantio novo falhou (`EVAL-AC06-18`, apelido do Vite para um pacote proibido, com o `tsconfig` apontando para um arquivo). 9 de 10 critérios. Não é regressão: `0313895` dava o mesmo | `eval-report-2026-12-14T16-52-29Z.md`, sobre `910faea` |
 
 ### Desvios e premissas (implementação)
 
@@ -222,3 +223,4 @@ Limite novo conhecido: se um `import.meta.glob` carrega um barril com `export * 
 | 40 | Coordenador | Um comando sem `cd` rodou o kit na pasta principal. O kit recusou a pasta com pendências e não alterou nada | Nenhuma | - |
 | 41 | Correção da 1ª revisão do Copilot | A separação dos apelidos por contexto ainda completava um contexto com os apelidos de outro, o que criava ciclo falso na G9. Achado pelo Copilot na 2ª revisão | Contextos completos por si, com testes | `992d37a` |
 | 42 | Correção da 1ª revisão do Copilot | O agente rodou testes e o comando de gates junto da suíte completa, contra a regra de um processo pesado por vez | Nenhuma | - |
+| 43 | Ciclo 2, achado na avaliação da 2ª revisão | A leitura de apelidos preferia um arquivo existente ao pacote que o Vite de fato carrega, e `openai` chegava ao build do front sem G7 | Correção no ciclo 9 | - |
