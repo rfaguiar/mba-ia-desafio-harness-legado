@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { onInterrupt } from './interrupt.mjs'
 import { withTemporary } from './temporary.mjs'
 
 const MODULES = fileURLToPath(new URL('../node_modules', import.meta.url))
@@ -12,16 +13,32 @@ export function runGateTool(script, args, options) {
   return runTool(process.execPath, [path.join(MODULES, script), ...args], options)
 }
 
+/** Encerra o processo e os que ele abriu, que estão todos no grupo dele. */
+function killGroup({ pid }) {
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch (err) {
+    // O grupo já terminou. O macOS responde EPERM quando só resta processo por recolher.
+    if (!['ESRCH', 'EPERM'].includes(err.code)) throw err
+  }
+}
+
 /** Devolve código e saída. Falha quando a ferramenta não inicia ou não termina por conta própria. */
 export function runTool(command, args, { cwd, env, timeout = TIMEOUT } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd, env, timeout, killSignal: 'SIGKILL', stdio: ['ignore', 'pipe', 'pipe'] })
+    // Num grupo próprio, porque o Vitest abre outros processos, que continuariam vivos sem ele.
+    const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    child.on('error', reject)
+    if (!child.pid) return
+    const timer = setTimeout(() => killGroup(child), timeout)
+    const forget = onInterrupt(() => killGroup(child))
     const output = { stdout: '', stderr: '' }
     for (const stream of ['stdout', 'stderr']) {
       child[stream].setEncoding('utf8').on('data', (chunk) => (output[stream] += chunk))
     }
-    child.on('error', reject)
     child.on('close', (code, signal) => {
+      clearTimeout(timer)
+      forget()
       if (!signal) return resolve({ code, ...output })
       reject(new Error(`A ferramenta não terminou e foi encerrada por ${signal}.\n${output.stderr}`))
     })
