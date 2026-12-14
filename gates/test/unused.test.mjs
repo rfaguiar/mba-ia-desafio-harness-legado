@@ -197,7 +197,7 @@ test('acusa dependência sem uso em qualquer seção do package.json', (t) => {
 })
 
 test('acusa arquivo sem uso que não é código nem folha de estilo', (t) => {
-  const orphans = ['api/src/utils/tabela.json', 'web/src/utils/dados.json', 'web/src/logo.svg', 'web/src/leia.txt']
+  const orphans = ['api/src/utils/tabela.json', 'web/src/icones/excluido.svg', 'web/src/utils/dados.json', 'web/src/logo.svg', 'web/src/leia.txt']
   const used = {
     'api/src/dados/importado.json': '{}\n',
     'api/src/dados/lido.txt': 'x\n',
@@ -218,7 +218,7 @@ test('acusa arquivo sem uso que não é código nem folha de estilo', (t) => {
     'web/index.html': '<link rel="icon" href="/src/no-html.svg">\n<script type="module" src="/src/main.tsx"></script>\n',
     'web/src/main.tsx': [
       "import './estilo.css'",
-      "console.log(new URL('./por-url.svg', import.meta.url), import.meta.glob('./icones/*.svg'))",
+      "console.log(new URL('./por-url.svg', import.meta.url), import.meta.glob(['./icones/*.svg', '!./icones/excluido.svg']))",
       '',
     ].join('\n'),
     'web/src/estilo.css': '.a { background: url(no-css.svg); }\n',

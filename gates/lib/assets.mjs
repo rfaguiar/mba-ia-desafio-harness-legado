@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { aliasTargets, loadAliases } from './aliases.mjs'
-import { globToRegExp, readLiterals, walk } from './literals.mjs'
+import { globReads, literalsOutsideGlobs } from './glob-reads.mjs'
+import { globToRegExp, walk } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listFiles, SOURCE, STYLE } from './sources.mjs'
 import { findStyle } from './styles.mjs'
@@ -79,7 +80,7 @@ function readsFromFolder({ from, literals, listsFolder, ownFolder }, file) {
 /** O que um arquivo da parte diz sobre outros: os textos e, no código, como ele lê pastas. */
 function referrerOf(root, from) {
   const code = SOURCE.test(from) ? fs.readFileSync(path.join(root, from), 'utf8') : ''
-  return { from, literals: readLiterals(root, from), listsFolder: LISTS_FOLDER.test(code), ownFolder: OWN_FOLDER.test(code) }
+  return { from, literals: literalsOutsideGlobs(root, from), listsFolder: LISTS_FOLDER.test(code), ownFolder: OWN_FOLDER.test(code) }
 }
 
 /** Arquivo de src/ que a ferramenta não confere e que nenhum arquivo da parte cita. */
@@ -94,7 +95,9 @@ export function checkAssets(root, part) {
     const cites = (file, referrer) =>
       referrer.literals.some((literal) => references(aliases, part, referrer.from, literal, file)) ||
       readsFromFolder(referrer, file)
-    const used = (file) => isSnapshotInUse(root, file) || referrers.some((referrer) => cites(file, referrer))
+    const globs = globReads(root, aliases, part)
+    const globbed = (file) => globs.some(({ loads }) => loads(file))
+    const used = (file) => isSnapshotInUse(root, file) || globbed(file) || referrers.some((referrer) => cites(file, referrer))
     const unused = assets.filter((file) => !used(file))
     return {
       violations: unused.map((file) => ({ rule: 'G10', file })),

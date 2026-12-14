@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import cruiser from '../config/dependency-cruiser.cjs'
 import { aliasTargets, EXTENSIONS, findFile } from './aliases.mjs'
+import { globReads, literalsOutsideGlobs } from './glob-reads.mjs'
 import { isIndirectReference, isLoaderMember, requireReferences } from './indirect-require.mjs'
 import { globToRegExp, readLiterals, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
@@ -111,8 +112,11 @@ function reachesApi(root, aliases, from, literal, apiFiles) {
 function webReferences(root, aliases) {
   const apiFiles = listFiles(root, 'api').filter((file) => !isBuilt(file))
   const files = listFiles(root, 'web').filter((file) => !isBuilt(file) && !file.endsWith('/package-lock.json'))
+  const globs = globReads(root, aliases, 'web')
   return files.flatMap((file) => {
-    const target = readLiterals(root, file).find((literal) => reachesApi(root, aliases, file, literal, apiFiles))
+    const literals = literalsOutsideGlobs(root, file)
+    const globbed = () => apiFiles.find((target) => globs.some(({ from, loads }) => from === file && loads(target)))
+    const target = literals.find((literal) => reachesApi(root, aliases, file, literal, apiFiles)) ?? globbed()
     return target ? [{ rule: 'G8', file, target }] : []
   })
 }

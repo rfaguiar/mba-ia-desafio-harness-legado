@@ -224,6 +224,33 @@ test('acusa o que o front carrega da API por caminho: G8', (t) => {
   })
 })
 
+test('desconta do import.meta.glob o que ele mesmo exclui: G8', (t) => {
+  const domain = '../../api/src/domain'
+  const planted = {
+    'exclui-outro': `import.meta.glob(['../../*/src/domain/*.ts', '!${domain}/outro.ts'])`,
+    'exclui-em-outra-chamada': `[import.meta.glob('../../*/src/domain/*.ts'), import.meta.glob(['./*.ts', '!${domain}/*.ts'])]`,
+    'exclui-e-importa': `[import.meta.glob(['../../*/src/domain/*.ts', '!${domain}/*.ts']), new URL('${domain}/papel.ts', import.meta.url)]`,
+    'com-crase': `import.meta.glob(\`${domain}/*.ts\`)`,
+  }
+  const accepted = {
+    'exclui-a-pasta': `import.meta.glob(['../../*/src/domain/*.ts', '!${domain}/*.ts'])`,
+    'exclui-o-arquivo': `import.meta.glob([\`../../*/src/domain/*.ts\`, \`!${domain}/papel.ts\`])`,
+    'exclui-por-apelido': "import.meta.glob(['../../*/src/domain/*.ts', '!@api/src/domain/*.ts'])",
+    'exclui-antes': `import.meta.glob(['!${domain}/**', '../../*/src/domain/*.ts'])`,
+  }
+  const files = Object.entries({ ...planted, ...accepted }).map(([name, code]) => [`web/src/${name}.ts`, `export const a = ${code}\n`])
+  const project = createProject({
+    ...TARGETS,
+    ...Object.fromEntries(files),
+    'web/tsconfig.json': JSON.stringify({ compilerOptions: { paths: { '@api/*': ['../api/*'] } } }),
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G8')
+
+  assert.deepEqual(list.filter((line) => !line.endsWith('.json')), Object.keys(planted).map((name) => `G8 web/src/${name}.ts`).sort(), output)
+})
+
 test('aceita no front o caminho que não alcança a API', (t) => {
   const project = createProject({
     ...TARGETS,

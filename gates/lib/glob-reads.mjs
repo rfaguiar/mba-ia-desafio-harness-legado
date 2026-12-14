@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { aliasTargets } from './aliases.mjs'
-import { bare, fixedText, globToRegExp, isImportMeta, walk, writtenText } from './literals.mjs'
+import { bare, fixedText, globToRegExp, isImportMeta, readLiterals, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listSources } from './sources.mjs'
 
@@ -41,7 +41,19 @@ export function globPatterns({ type, callee, arguments: args }) {
   return isGlob ? [bare(args[0])?.elements ?? args[0]].flat().map(bare).filter((node) => fixedText(node) !== undefined) : []
 }
 
-/** Os `import.meta.glob` da parte: `loads` diz se ele carrega um arquivo, e `reads`, se lê um export dele. */
+/** Os textos do arquivo, sem os padrões de `import.meta.glob`: sozinho, um deles não diz o que a chamada exclui. */
+export function literalsOutsideGlobs(root, file) {
+  return readLiterals(root, file, (parsed) => {
+    const patterns = new Set()
+    walk(parsed, (node) => globPatterns(node).forEach((pattern) => patterns.add(pattern)))
+    return patterns
+  })
+}
+
+/**
+ * Os `import.meta.glob` da parte: `from` é o arquivo da chamada, `loads` diz se ela carrega um arquivo, e `reads`, se lê
+ * um export dele.
+ */
 export function globReads(root, aliases, part) {
   const found = []
 
@@ -61,7 +73,7 @@ export function globReads(root, aliases, part) {
       const included = patterns.filter((pattern) => !pattern.startsWith('!')).map((pattern) => matcher(from, pattern))
       const excluded = patterns.filter((pattern) => pattern.startsWith('!')).map((pattern) => matcher(from, pattern.slice(1)))
       const loads = (file) => included.some((matches) => matches(file)) && !excluded.some((matches) => matches(file))
-      found.push({ loads, reads: readerOf(nameRead(node.arguments[1])) })
+      found.push({ from, loads, reads: readerOf(nameRead(node.arguments[1])) })
     })
   }
   return found

@@ -90,9 +90,10 @@ export function writtenText(expression, parsed, seen = []) {
 }
 
 /** Os textos escritos num código. O emendado com `+` entra também inteiro, e o que usa constante, também com o valor dela. */
-function codeLiterals(parsed) {
+function codeLiterals(parsed, ignored) {
   const found = []
   walk(parsed, (node, parent) => {
+    if (ignored.has(node)) return
     const single = (node.type === 'Literal' && typeof node.value === 'string') || node.type === 'TemplateLiteral'
     const whole = isJoin(node) && !isJoin(parent)
     if (!single && !whole) return
@@ -104,12 +105,15 @@ function codeLiterals(parsed) {
   return found
 }
 
-/** Os textos de um arquivo que podem ser um caminho: de código, folha de estilo, HTML ou JSON. */
-export function readLiterals(root, file) {
+/**
+ * Os textos de um arquivo que podem ser um caminho: de código, folha de estilo, HTML ou JSON. `ignore` recebe o código
+ * lido e devolve os nós que ficam de fora.
+ */
+export function readLiterals(root, file, ignore = () => new Set()) {
   const read = () => fs.readFileSync(path.join(root, file), 'utf8')
   if (SOURCE.test(file)) {
     const parsed = parseSource(read(), file)
-    return parsed ? codeLiterals(parsed) : []
+    return parsed ? codeLiterals(parsed, ignore(parsed)) : []
   }
   if (!STYLE.test(file) && !/\.(html|json)$/.test(file)) return []
   const text = STYLE.test(file) ? withoutComments(read(), file) : read().replace(COMMENTS, ' ')
