@@ -41,6 +41,7 @@
 | PR #5 | `evaluator` | `fail`: 30 de 30 itens e todos os casos anteriores; 1 plantio novo falhou (`EVAL-AC06-18`, apelido do Vite para um pacote proibido, com o `tsconfig` apontando para um arquivo). 9 de 10 critérios. Não é regressão: `0313895` dava o mesmo | `eval-report-2026-12-14T16-52-29Z.md`, sobre `910faea` |
 | 9 | `fix-runner` (autorizado) | `EVAL-AC06-18` corrigido; sondagem de 256 combinações de apelido por regra e alvo; gates 146/146, kit 19/19 `barrada` | `0a39ff2`, `d283a54` e `8efc695` |
 | 9 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 18 casos anteriores, os achados do `code-review` e das duas revisões do Copilot. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T18-17-00Z.md`, sobre `b0b5498` |
+| PR #5 | 3ª e última revisão do Copilot e correção | 5 comentários, todos procedentes e corrigidos; gates 158/158, kit 19/19 `barrada`, 52 linhas no legado | `bd7f1f8` a `3b9f043` |
 
 ### Desvios e premissas (implementação)
 
@@ -165,6 +166,18 @@ Limite novo conhecido: se um `import.meta.glob` carrega um barril com `export * 
 - A observação do avaliador sobre `!**/api/**` não procede: no `vite build`, essa exclusão não alcança a API, e o arquivo dela entra no bundle.
 - Limite: `customResolver` e plugin do Vite com `resolveId` não são executados pelos gates.
 
+### 3ª revisão do Copilot no PR #5 (sobre `1185e0f`)
+
+| Comentário | Correção |
+|---|---|
+| Erro ao carregar uma ferramenta derrubava o comando antes de qualquer regra | `bd7f1f8` |
+| Chave exata de `paths` perdia para padrão com curinga | `df02327` |
+| O curinga `?` era cortado no glob com apelido | `4ec6ea2` |
+| Classe de caracteres no glob virava texto | `1aa4b75`: gramática do Vite em `gates/lib/vite-glob.mjs` |
+| Arquivo especial importado por apelido não contava como uso | `3b9f043` |
+
+É a terceira revisão, o limite do prompt. Os commits a partir de `bd7f1f8` não passam por outra revisão do Copilot.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -235,3 +248,4 @@ Limite novo conhecido: se um `import.meta.glob` carrega um barril com `export * 
 | 42 | Correção da 1ª revisão do Copilot | O agente rodou testes e o comando de gates junto da suíte completa, contra a regra de um processo pesado por vez | Nenhuma | - |
 | 43 | Ciclo 2, achado na avaliação da 2ª revisão | A leitura de apelidos preferia um arquivo existente ao pacote que o Vite de fato carrega, e `openai` chegava ao build do front sem G7 | Cada configuração responde na sua ordem, com testes | `0a39ff2` |
 | 44 | Ciclo 9 | A primeira versão dos testes juntava o import fixo e o `import()` no mesmo arquivo, e um escondia a falha do outro. Separados antes da correção | Nenhuma | - |
+| 45 | Correção da 2ª revisão do Copilot, achado na 3ª | O carregamento tardio das ferramentas (`cbe9aeb`) juntou todas num só passo, e um erro na configuração de uma impedia as outras de rodar | Falha isolada por ferramenta, com testes | `bd7f1f8` |
