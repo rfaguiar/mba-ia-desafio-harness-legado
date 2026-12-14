@@ -15,9 +15,10 @@ async function main([resultFile, ...configs]) {
   const vite = await import(pathToFileURL(path.resolve('node_modules/vite/dist/node/index.js')).href)
   const sets = []
   // O apelido pode depender do comando: valem os do servidor e os do build.
-  for (const configFile of configs) {
+  // Os caminhos são resolvidos antes, porque a configuração pode trocar a pasta do processo.
+  for (const configFile of configs.map((config) => path.resolve(config))) {
     for (const [command, mode] of [['serve', 'development'], ['build', 'production']]) {
-      const config = await vite.resolveConfig({ configFile: path.resolve(configFile), logLevel: 'silent' }, command, mode)
+      const config = await vite.resolveConfig({ configFile, logLevel: 'silent' }, command, mode)
       for (const alias of [config.resolve.alias, entries(config.test?.alias)]) {
         sets.push({ root: config.root, entries: alias.map(serialize) })
       }

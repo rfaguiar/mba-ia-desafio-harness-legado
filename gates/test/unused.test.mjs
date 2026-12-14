@@ -415,7 +415,7 @@ test('aceita o arquivo de nome montado em execução numa pasta citada, e acusa 
   assert.deepEqual(list, ['G10 api/src/avisos/resto.txt', 'G10 api/src/outra/resto.html', 'G10 api/src/templates/resto.txt'], output)
 })
 
-// O que um arquivo de configuração do projeto pode escrever enquanto a ferramenta o executa.
+// O que um arquivo de configuração do projeto pode fazer enquanto a ferramenta o executa.
 const NOISE = {
   'uma linha': "console.log('configurando')",
   'sem quebra de linha': "process.stdout.write('configurando')",
@@ -425,6 +425,7 @@ const NOISE = {
   'saída de erro': "console.error('aviso'); process.stderr.write('sem quebra')",
   'ao terminar': "process.on('exit', () => process.stdout.write('fim'))",
   'recurso aberto': 'setInterval(() => {}, 1000)',
+  'outra pasta': "process.chdir('/')",
 }
 
 const noisyConfigs = (noise) => ({
@@ -432,7 +433,7 @@ const noisyConfigs = (noise) => ({
   'web/vite.config.ts': [
     "import react from '@vitejs/plugin-react'",
     noise,
-    "export default { plugins: [react()], resolve: { alias: { '@nucleo': '/src/nucleo' } } }",
+    "export default { plugins: [react()], resolve: { alias: { '@nucleo': new URL('./src/nucleo', import.meta.url).pathname } } }",
     '',
   ].join('\n'),
 })
@@ -463,6 +464,35 @@ test('acusa o que não tem uso mesmo quando a configuração do projeto escreve 
 
 test('aprova o projeto limpo mesmo quando a configuração dele escreve na saída', (t) => {
   const { code, list, output } = listOf(t, noisyConfigs(Object.values(NOISE).join('\n')))
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+const ORPHANS = {
+  'api/server.js': 'export {}\n',
+  'web/server.js': 'export {}\n',
+  'api/src/lento.bench.ts': 'export {}\n',
+  'api/src/__mocks__/nada.ts': 'export {}\n',
+}
+
+test('acusa o arquivo sem uso que a ferramenta aceita só pelo nome', (t) => {
+  const { list, output } = listOf(t, ORPHANS)
+
+  assert.deepEqual(list, Object.keys(ORPHANS).map((file) => `G10 ${file}`).sort(), output)
+})
+
+test('aceita o arquivo de nome especial que tem uso', (t) => {
+  const { 'api/package.json': manifest } = packages()
+  const { scripts, ...rest } = JSON.parse(manifest)
+  const { code, list, output } = listOf(t, {
+    ...ORPHANS,
+    'api/package.json': json({ ...rest, scripts: { ...scripts, bench: 'vitest bench', start: 'node server.js' } }),
+    'web/vite.config.ts': "import react from '@vitejs/plugin-react'\nimport './server'\nexport default { plugins: [react()] }\n",
+    'api/src/nada.ts': 'export {}\n',
+    'api/src/nada.test.ts': "import './nada'\n",
+    'api/src/__mocks__/fs.ts': 'export const readFileSync = () => 1\n',
+  })
 
   assert.equal(code, 0, output)
   assert.deepEqual(list, [])

@@ -6,6 +6,7 @@ import { checkAssets } from './assets.mjs'
 import { conventions } from './conventions.mjs'
 import { dependencyUse } from './dependency-use.mjs'
 import { checkManifest, checkOwnConfig, readManifest, SECTIONS } from './manifest.mjs'
+import { checkNamedFiles } from './named-files.mjs'
 import { listFiles } from './sources.mjs'
 import { guard, mergeResults, requireExplained, runTool, runToFile } from './tool.mjs'
 
@@ -18,7 +19,7 @@ const KNIP = fileURLToPath(new URL('./knip.mjs', import.meta.url))
 
 export async function check({ root }) {
   const manifest = (root, part) => checkManifest(root, part, (directory, include) => runKnip(root, part, directory, include))
-  const checks = [checkPart, checkOwnConfig, manifest, checkAssets, checkHidden]
+  const checks = [checkPart, checkOwnConfig, manifest, checkAssets, checkNamedFiles, checkHidden]
   return mergeResults(await Promise.all(PARTS.flatMap((part) => checks.map((run) => run(root, part)))))
 }
 

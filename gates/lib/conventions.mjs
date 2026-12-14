@@ -1,5 +1,6 @@
 // Exports que ninguém importa e que mesmo assim têm uso: uma ferramenta os lê pelo nome ou pelo lugar do arquivo.
 import fs from 'node:fs'
+import { isBuiltin } from 'node:module'
 import path from 'node:path'
 import { aliasTargets, findFile } from './aliases.mjs'
 import { globToRegExp, readLiterals, walk } from './literals.mjs'
@@ -65,17 +66,20 @@ function citedByConfig(root, part) {
   )
 }
 
-/** O `__mocks__/x` troca o módulo `x` ao lado, ou o pacote `x`: vale o que o original exporta. */
-function mocked(root, part, file) {
+/** O módulo que o `__mocks__/x` troca: o arquivo `x` ao lado, o pacote `x` ou nada, quando não existe nenhum. */
+export function mockedModule(root, part, file) {
   const [folder, rest] = file.split(/__mocks__\/(.*)/)
   const name = rest.replace(/\.[cm]?[jt]sx?$/, '')
-  const sibling = findFile(root, `${folder}${name}`)
-  if (sibling) {
-    const names = exportedNames(root, sibling)
-    return (exported) => names.includes(exported) || names.includes(ANY_NAME)
-  }
-  const installed = fs.existsSync(path.join(root, part, 'node_modules', name, 'package.json'))
-  return () => installed
+  const installed = isBuiltin(name) || fs.existsSync(path.join(root, part, 'node_modules', name, 'package.json'))
+  return findFile(root, `${folder}${name}`) ?? (installed ? name : undefined)
+}
+
+/** Vale num `__mocks__/x` o que o original exporta. De um pacote, vale qualquer nome. */
+function mocked(root, part, file) {
+  const original = mockedModule(root, part, file)
+  if (!original?.startsWith(`${part}/`)) return () => Boolean(original)
+  const names = exportedNames(root, original)
+  return (exported) => names.includes(exported) || names.includes(ANY_NAME)
 }
 
 /** Diz, para os exports sem import de uma parte, quais têm uso por convenção. */
