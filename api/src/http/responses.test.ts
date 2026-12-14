@@ -13,14 +13,15 @@ let tokens: Record<'customer' | 'agent' | 'admin', string>
 
 beforeAll(async () => {
   vi.spyOn(console, 'log').mockImplementation(() => {})
-  const { app } = await import('./app')
+  const { createApp } = await import('./app')
+  const { services } = await import('../composition/container')
   const { signToken } = await import('./middlewares/auth')
   tokens = {
     customer: signToken({ id: 'c1', role: 'customer' }),
     agent: signToken({ id: 'a1', role: 'agent' }),
     admin: signToken({ id: 'adm', role: 'admin' }),
   }
-  server = await startTestServer(app)
+  server = await startTestServer(createApp(services))
 })
 
 afterAll(async () => {

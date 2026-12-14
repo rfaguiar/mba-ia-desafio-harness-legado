@@ -1,17 +1,16 @@
-import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { startTestServer } from './test-server'
 
 // A origem é respondida pelo CORS antes de qualquer rota: nada aqui consulta o banco.
 async function allowedOrigin() {
-  const { app } = await import('./app')
-  const server = app.listen(0)
+  const { createApp } = await import('./app')
+  const { services } = await import('../composition/container')
+  const server = await startTestServer(createApp(services))
   try {
-    await new Promise((resolve) => server.once('listening', resolve))
-    const { port } = server.address() as AddressInfo
-    const response = await fetch(`http://127.0.0.1:${port}/api/rota-inexistente`, { headers: { connection: 'close' } })
+    const response = await fetch(`${server.url}/api/rota-inexistente`)
     return response.headers.get('access-control-allow-origin')
   } finally {
-    await new Promise((resolve) => server.close(resolve))
+    await server.close()
   }
 }
 
