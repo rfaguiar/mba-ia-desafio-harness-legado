@@ -347,6 +347,10 @@ const VITEST_FORMS = {
   'import-dinamico': "const { vi: v } = await import('vitest')\nawait v.importActual('ALVO')\nexport {}",
   'por-original': "import { vi } from 'vitest'\nvi.mock('ALVO', async (importOriginal) => ({ ...(await importOriginal()) }))",
   'por-original-com-apelido': "import { vi as v } from 'vitest'\nv.doMock('ALVO', async (original) => await original())",
+  'por-funcao': "import { vi } from 'vitest'\nvi.mock('ALVO', fabrica)\nasync function fabrica(original) { return { ...(await original()) } }",
+  'por-constante': "import { vi } from 'vitest'\nconst fabrica = async (original) => ({ ...(await original()) })\nvi.doMock('ALVO', fabrica)",
+  'por-constante-com-conversao': "import { vi } from 'vitest'\nconst fabrica = (async function (original) { return await original() }) as any\nvi.doMock('ALVO', fabrica!)",
+  'por-outra-constante': "import { vi } from 'vitest'\nconst outra = fabrica\nvi.doMock('ALVO', outra)\nasync function fabrica(original) { return await original() }",
 }
 
 test('acusa o módulo real que o Vitest carrega, em cada forma de chegar a ele', (t) => {
@@ -362,6 +366,8 @@ test('acusa o módulo real que o Vitest carrega, em cada forma de chegar a ele',
     ...TARGETS,
     ...Object.fromEntries(planted.map(([, file, code]) => [file, `${code}\n`])),
     'api/src/utils/so-troca.test.ts': "import { vi } from 'vitest'\nvi.mock('openai', () => ({ a: 1 }))\n",
+    'api/src/utils/so-troca-por-nome.test.ts':
+      "import { vi } from 'vitest'\nconst ida = volta\nconst volta = ida\nvi.mock('openai', fabrica)\nvi.doMock('openai', ida)\nfunction fabrica() { return { a: 1 } }\n",
     'api/src/utils/de-outro.test.ts': "const loja = { importActual: (a: string) => a }\nloja.importActual('openai')\nexport {}\n",
   })
   t.after(project.remove)

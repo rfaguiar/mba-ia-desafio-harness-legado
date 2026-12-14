@@ -62,19 +62,38 @@ function vitestNames(parsed) {
   return kindOf
 }
 
+/** Diz se uma expressão é função que recebe parâmetro, escrita no lugar ou declarada no arquivo com um nome. */
+function parameterReader(parsed) {
+  const declared = new Map()
+  walk(parsed, (node) => {
+    if (node.type === 'FunctionDeclaration' && node.id) declared.set(node.id.name, node)
+    if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier') declared.set(node.id.name, node.init)
+  })
+  return function takesParameter(expression) {
+    const passed = new Set()
+    let node = bare(expression)
+    while (node?.type === 'Identifier' && !passed.has(node.name)) {
+      passed.add(node.name)
+      node = bare(declared.get(node.name))
+    }
+    return node?.params?.length > 0
+  }
+}
+
 /**
  * Cada chamada que carrega o módulo real, com o nó do caminho dele (`path`). `direct` diz que a própria chamada entrega o
  * módulo. Com `vi.mock(caminho, (importOriginal) => ...)`, quem o entrega é o parâmetro da função.
  */
 export function vitestLoads(parsed) {
   const kindOf = vitestNames(parsed)
+  const takesParameter = parameterReader(parsed)
   const found = []
   walk(parsed, (node) => {
     if (node.type !== 'CallExpression' || !node.arguments[0]) return
     const [path, factory] = node.arguments
     const kind = kindOf(node.callee)
     const direct = LOADERS.includes(kind)
-    if (direct || (MOCKERS.includes(kind) && factory?.params?.length > 0)) found.push({ node, path, direct })
+    if (direct || (MOCKERS.includes(kind) && takesParameter(factory))) found.push({ node, path, direct })
   })
   return found
 }
