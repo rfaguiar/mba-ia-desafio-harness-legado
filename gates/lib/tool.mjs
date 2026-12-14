@@ -75,7 +75,7 @@ export async function guard(rules, config, work) {
   try {
     return await work()
   } catch (err) {
-    return { violations: rules.map((rule) => ({ rule, file: config })), details: `${config}: ${err.message}` }
+    return { violations: rules.map((rule) => ({ rule, file: config })), details: `${config}: ${err?.message ?? err}` }
   }
 }
 

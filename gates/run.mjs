@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { formatList } from './lib/report.mjs'
 import { RULES } from './lib/rules.mjs'
 import { PARTS } from './lib/sources.mjs'
-import { guard } from './lib/tool.mjs'
+import { guard, runTool } from './lib/tool.mjs'
 
 const ROOT = fs.realpathSync(fileURLToPath(new URL('..', import.meta.url)))
 const INSTALLED = ['gates', ...PARTS]
@@ -30,14 +30,34 @@ function assertInstalled() {
   if (missing.length > 0) throw new Error(`Faltam dependências instaladas: ${missing.join(', ')}. ${INSTALL}`)
 }
 
+/** Falta um pacote, e não um arquivo dos próprios gates. */
+function isMissingPackage(err) {
+  if (!['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND'].includes(err?.code)) return false
+  const [, missing] = err.message.match(/'([^']+)'/) ?? []
+  return !/^[./]/.test(missing) || missing.includes('/node_modules/')
+}
+
+/**
+ * O arquivo dos gates que não carrega, e por quê. O erro de sintaxe não diz o arquivo a quem faz o `import()`: só o Node
+ * escreve o lugar dele, quando o módulo é o programa.
+ */
+async function loadFailure(module) {
+  const { stderr } = await runTool(process.execPath, [path.join(ROOT, module)], { cwd: ROOT })
+  const [reason] = stderr.split('\n    at ')
+  const [file = module] = reason.match(/\bgates\/(lib|config)\/[\w./-]+\.[cm]?js\b/) ?? []
+  return { file, reason: reason.trim() }
+}
+
 /** Carregado só depois de conferir a instalação, porque cada módulo importa pacotes dela. */
 async function loadTool(name) {
+  const module = `gates/lib/${name}.mjs`
   try {
     const { check } = await import(`./lib/${name}.mjs`)
-    return { name, check }
+    return { name, config: module, check: () => check({ root: ROOT }) }
   } catch (err) {
-    if (!['ERR_MODULE_NOT_FOUND', 'MODULE_NOT_FOUND'].includes(err.code)) throw err
-    throw new Error(`A instalação de gates/ está incompleta: ${err.message}. ${INSTALL}`)
+    if (isMissingPackage(err)) throw new Error(`A instalação de gates/ está incompleta: ${err.message}. ${INSTALL}`)
+    const { file, reason } = await loadFailure(module)
+    return { name, config: file, check: () => Promise.reject(new Error(reason)) }
   }
 }
 
@@ -46,9 +66,9 @@ async function runTools(rules) {
   const names = [...new Set(rules.map((rule) => rule.tool))]
   const tools = await Promise.all(names.map(loadTool))
   return Promise.all(
-    tools.map(({ name, check }) => {
+    tools.map(({ name, config, check }) => {
       const ids = rules.filter((rule) => rule.tool === name).map((rule) => rule.id)
-      return guard(ids, `gates/lib/${name}.mjs`, () => check({ root: ROOT }))
+      return guard(ids, config, check)
     }),
   )
 }

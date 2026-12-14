@@ -61,6 +61,53 @@ test('mostra as outras regras quando uma ferramenta quebra', (t) => {
   for (const line of ['G1 api/src/erro.ts', `G2 ${config}`, `G5 ${config}`]) assert.ok(list.includes(line), line)
 })
 
+// As regras que deixam de ser conferidas com cada arquivo quebrado, inclusive o que mais de uma ferramenta carrega.
+const BROKEN_MODULES = {
+  'gates/config/dependency-cruiser.cjs': ['G4', 'G6', 'G7', 'G8', 'G9'],
+  'gates/lib/literals.mjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G10'],
+  'gates/lib/unit-tests.mjs': ['G3'],
+}
+const BROKEN_FORMS = {
+  'com erro de sintaxe': 'const = 1\n',
+  'que falha ao carregar': "throw new Error('estourou')\n",
+}
+for (const [file, rules] of Object.entries(BROKEN_MODULES)) {
+  for (const [form, code] of Object.entries(BROKEN_FORMS)) {
+    test(`aponta o módulo ${form} nas regras dele e roda as outras: ${file}`, (t) => {
+      const project = createProject({ 'api/src/erro.ts': "export const prazo: number = 'dez'\n" })
+      t.after(project.remove)
+      project.write(file, `${fs.readFileSync(path.join(project.root, file), 'utf8')}\n${code}`)
+
+      const { code: exit, list, output } = project.gates('G1', ...rules)
+
+      assert.equal(exit, 1, output)
+      assert.deepEqual(list, ['G1 api/src/erro.ts', ...rules.map((rule) => `${rule} ${file}`)], output)
+    })
+  }
+}
+
+test('conta a ferramenta que falha sem dizer nada', (t) => {
+  const project = createProject()
+  t.after(project.remove)
+  project.write('gates/lib/unit-tests.mjs', 'throw undefined\n')
+
+  const { code, list, output } = project.gates('G1', 'G3')
+
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, ['G3 gates/lib/unit-tests.mjs'], output)
+})
+
+test('aponta o módulo dos gates que falta, em vez de culpar a instalação', (t) => {
+  const project = createProject()
+  t.after(project.remove)
+  fs.rmSync(path.join(project.root, 'gates/lib/references.mjs'))
+
+  const { code, list, output } = project.gates('G1', 'G4')
+
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, ['G4 gates/lib/references.mjs'], output)
+})
+
 test('filtra pelas regras pedidas e recusa regra desconhecida', (t) => {
   const project = createProject({ 'api/src/erro.ts': "export const prazo: number = 'dez'\n" })
   t.after(project.remove)
