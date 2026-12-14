@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import { isBuiltin } from 'node:module'
 import path from 'node:path'
-import { findFile } from './aliases.mjs'
+import { aliasTargets, findFile } from './aliases.mjs'
 import { globReads } from './glob-reads.mjs'
 import { readLiterals } from './literals.mjs'
 import { parseSource } from './parse.mjs'
@@ -89,9 +89,43 @@ function accused(root, file, name) {
   return source ? exportsOf(root, source).filter((exported) => exported.name !== 'default') : [{ name: ANY_NAME, type: false }]
 }
 
+const nameOf = (node) => node.name ?? node.value
+
+/** O que de um módulo um `export ... from` repassa, para quem lê com `reads` os exports do arquivo em que ele está. */
+function passing({ type, exported, specifiers }, reads) {
+  const isRead = (name) => reads({ name, type: false })
+  if (type === 'ExportNamedDeclaration') {
+    const names = specifiers.filter((specifier) => isRead(nameOf(specifier.exported))).map(({ local }) => nameOf(local))
+    return (found) => !found.type && (names.includes(found.name) || (found.name === ANY_NAME && names.some((name) => name !== 'default')))
+  }
+  if (exported) return (found) => !found.type && isRead(nameOf(exported))
+  return (found) => found.name !== 'default' && reads(found)
+}
+
+/** O que se lê dos módulos que um arquivo lido repassa, direto ou por outro que também repassa. */
+function forwarded(root, aliases, file, reads, seen = [file]) {
+  const statements = parse(root, file)?.ast.body ?? []
+  const reexports = statements.filter(({ type, source, exportKind }) => /^Export/.test(type) && source && exportKind !== 'type')
+  return reexports.flatMap((node) => {
+    const { value } = node.source
+    const targets = value.startsWith('.') ? [path.posix.join(path.posix.dirname(file), value)] : aliasTargets(aliases, file, value)
+    const sources = targets.map((target) => findFile(root, target)).filter((source) => source && !seen.includes(source))
+    const passed = passing(node, reads)
+    return sources.flatMap((source) => [{ file: source, reads: passed }, ...forwarded(root, aliases, source, passed, [...seen, source])])
+  })
+}
+
+/** Os arquivos que um `import.meta.glob` só lê porque um módulo carregado por ele os repassa. */
+function forwardedReads(root, aliases, part, globs) {
+  const files = globs.length > 0 ? listSources(root, part).filter((file) => !isBuilt(file)) : []
+  const found = globs.flatMap(({ loads, reads }) => files.filter(loads).flatMap((file) => forwarded(root, aliases, file, reads)))
+  return found.map(({ file, reads }) => ({ loads: (other) => other === file, reads }))
+}
+
 /** Diz, para os exports sem import de uma parte, quais têm uso por convenção. */
 export function conventions(root, aliases, part) {
-  const globs = globReads(root, aliases, part)
+  const direct = globReads(root, aliases, part)
+  const globs = [...direct, ...forwardedReads(root, aliases, part, direct)]
   const cited = citedByConfig(root, part)
   return (file) => {
     const globbed = globs.filter(({ loads }) => loads(file))

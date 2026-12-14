@@ -533,6 +533,35 @@ test('lê o import.meta.glob com a opção base, com ** e com exclusão por apel
   assert.deepEqual(list, unused.map((name) => `G10 web/src/${name}.ts`), output)
 })
 
+test('conta no import.meta.glob o que o barril carregado repassa, e só o que ele lê', (t) => {
+  const { list, output } = listOf(t, {
+    'web/src/main.tsx':
+      "console.log(import.meta.glob('./telas/*/index.ts'), import.meta.glob('./nomeadas/index.ts', { import: 'titulo' }), import.meta.glob('./textos/index.ts', { query: '?raw' }))\n",
+    'web/src/telas/uma/index.ts': "export * from '../../origem'\nexport { b } from '../../escrito'\nexport * as tudo from '../../espaco'\n",
+    'web/src/origem.ts': "export const a = 1\nexport * from './mais-fundo'\n",
+    'web/src/mais-fundo.ts': "export const c = 1\nexport * from './origem'\n",
+    'web/src/escrito.ts': 'export const b = 1\n',
+    'web/src/telas/tres/index.ts': "export { h as i, default } from '../../trocado'\nexport { j } from '@/apelidado'\n",
+    'web/src/trocado.ts': 'export const h = 1\nexport default 2\nexport const i = 3\n',
+    'web/src/apelidado.ts': 'export const j = 1\n',
+    'web/tsconfig.json': json({ compilerOptions: { paths: { '@/*': ['./src/*'] } } }),
+    'web/src/espaco.ts': 'export const d = 1\nexport default 2\n',
+    'web/src/telas/duas/index.ts': "export * from '../../com-padrao'\n",
+    'web/src/com-padrao.ts': 'export const e = 1\nexport default 2\n',
+    'web/src/telas/tipos/index.ts': "export * from '../../com-tipo'\n",
+    'web/src/com-tipo.ts': 'export const f = 1\nexport type Sobra = 2\n',
+    'web/src/nomeadas/index.ts': "export * from '../nomeada'\n",
+    'web/src/nomeada.ts': 'export const titulo = 1\nexport const sobra = 2\n',
+    'web/src/textos/index.ts': "export * from '../em-texto'\n",
+    'web/src/em-texto.ts': 'export const g = 1\n',
+  })
+
+  const unused = ['com-padrao', 'com-tipo', 'em-texto', 'nomeada', 'textos/index', 'trocado']
+  assert.deepEqual(list, unused.map((name) => `G10 web/src/${name}.ts`), output)
+  assert.match(output, /trocado\.ts:3 sem uso: i\n/)
+  assert.doesNotMatch(output, /trocado\.ts:[12] /)
+})
+
 test('acusa o que sobra num __mocks__', (t) => {
   const { list, output } = listOf(t, {
     'api/src/fonte.ts': 'export const ler = () => 1\n',
