@@ -441,6 +441,46 @@ test('aceita o export que a ferramenta consome por convenção', (t) => {
   assert.deepEqual(list, [])
 })
 
+test('só conta no import.meta.glob o export que ele lê, e nunca o de tipo', (t) => {
+  const module = 'export default 1\nexport const titulo = 2\nexport enum Cor { A }\n'
+  const types = 'interface Interna { a: 1 }\nexport type { Interna }\nexport type { Interna as Outra }\n'
+  const folders = {
+    tudo: ['', [module, 'const a = 1\nexport { a }\nexport function f() {}\nexport class C {}\n'], ['export interface I { a: 1 }\n', 'export type T = 1\n', types]],
+    asterisco: [", { import: '*' }", [module], ['export type T = 1\n']],
+    padrao: [", { import: 'default' }", ['export default 1\n', 'const a = 1\nexport { a as default }\n'], [module, 'export const a = 1\n']],
+    nomeado: [", { 'import': `titulo`, eager: true }", ['export const titulo = 1\n'], [module]],
+    convertido: [", { import: 'default' } as const", ['export default 1\n'], [module]],
+    'em-texto': [", { query: '?raw', import: 'default' }", ['export {}\n'], [module, 'export default 1\n']],
+    'em-endereco': [", { as: 'url' }", ['export {}\n'], ['export default 1\n']],
+    'em-consulta': [", { query: { raw: true } }", [], ['export default 1\n']],
+    'com-dado': [", { query: { versao: '1' } }", ['export default 1\n'], []],
+    desconhecido: [', { import: nome() }', [module], ['export type T = 1\n']],
+  }
+  const files = {}
+  const orphans = []
+  for (const [folder, [, used, unused]] of Object.entries(folders)) {
+    used.forEach((source, index) => (files[`web/src/${folder}/usado-${index}.ts`] = source))
+    unused.forEach((source, index) => {
+      files[`web/src/${folder}/sobra-${index}.ts`] = source
+      orphans.push(`G10 web/src/${folder}/sobra-${index}.ts`)
+    })
+  }
+  const globs = Object.entries(folders).map(([folder, [options]]) => `console.log(import.meta.glob('./${folder}/*.ts'${options}))`)
+  const { list, output } = listOf(t, {
+    ...files,
+    'web/src/fora/usado.ts': 'export const a = 1\n',
+    'web/src/fora/excluido.ts': 'export const a = 1\n',
+    'web/src/main.tsx': [
+      "const nome = () => 'x'",
+      ...globs,
+      "console.log(import.meta.glob(['./fora/*.ts', '!./fora/excluido.ts']))",
+      '',
+    ].join('\n'),
+  })
+
+  assert.deepEqual(list, [...orphans, 'G10 web/src/fora/excluido.ts'].sort(), output)
+})
+
 test('acusa o que sobra num __mocks__', (t) => {
   const { list, output } = listOf(t, {
     'api/src/fonte.ts': 'export const ler = () => 1\n',

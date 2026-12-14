@@ -1,15 +1,9 @@
 // As chamadas do Vitest que carregam o módulo real, sem passar por um import. Quem usa é a leitura de vínculos e a G10.
-import { walk } from './literals.mjs'
+import { bare, walk } from './literals.mjs'
 
 const UTILITIES = ['vi', 'vitest']
 const LOADERS = ['importActual', 'importMock']
 const MOCKERS = ['mock', 'doMock']
-
-/** A expressão sem conversão de tipo, `!` nem `?.` em volta. */
-function bare(node) {
-  const wrapped = /^(TS(As|Satisfies|NonNull)Expression|TSTypeAssertion|ChainExpression)$/.test(node?.type)
-  return wrapped ? bare(node.expression) : node
-}
 
 /** O nome do pacote de um `import()` ou `require()`. */
 function loadedPackage(node) {

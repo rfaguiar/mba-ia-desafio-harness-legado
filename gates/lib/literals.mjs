@@ -22,6 +22,12 @@ export function walk({ ast, visitorKeys }, visit) {
   }
 }
 
+/** A expressão sem conversão de tipo, `!` nem `?.` em volta. */
+export function bare(node) {
+  const wrapped = /^(TS(As|Satisfies|NonNull)Expression|TSTypeAssertion|ChainExpression)$/.test(node?.type)
+  return wrapped ? bare(node.expression) : node
+}
+
 const isJoin = (node) => node?.type === 'BinaryExpression' && node.operator === '+'
 
 /** O texto que uma expressão forma, emendado ou não. O que só se conhece em execução vira `*`. */
