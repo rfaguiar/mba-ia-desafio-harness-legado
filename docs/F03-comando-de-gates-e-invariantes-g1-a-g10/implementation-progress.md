@@ -75,6 +75,13 @@
 
 Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos necessários para concluir a F03 e pediu que o `ENUNCIADO.md` guiasse a solução. O limite de três ciclos do prompt deixa de valer para esta feature. Continuam valendo os demais limites: nenhum teste, gate ou contrato enfraquecido, e o merge é de um humano. Se dois ciclos seguidos reprovarem os mesmos itens sem avanço, a execução para de novo.
 
+### Ciclo 5
+
+- `3d1e3b8`: o resultado do Knip e o dos apelidos passam por arquivo temporário, e não pela saída padrão. Corrige `EVAL-AC06-14`. Os demais leitores não são atingidos (conferido com plantio). Arquivo novo fora do Component Overview da spec: `gates/lib/knip.mjs`.
+- `4d8a7fd`: caminho emendado, constante e `require` entre parênteses passam a ser seguidos.
+- Validação: raiz 78/78, API 35/35, gates 68/68, kit 19/19 `barrada`, `npm run gates` com as mesmas 50 linhas do legado.
+- Limites: configuração do Vite que lança erro vira a linha da configuração do gate (previsto na spec); `process.chdir()` na configuração derruba a G10 da parte.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -122,6 +129,8 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 | 19 | Ciclo 3 | Na correção do snapshot, a implementação foi escrita antes de ver os testes falharem. Retirada, confirmado o vermelho e reaplicada | Nenhuma | - |
 | 20 | Avaliação do ciclo 3 | O avaliador rodou a suíte dos gates e o kit ao mesmo tempo, contra a instrução, e saturou a máquina; o resultado foi descartado | Nenhuma. Limitar a concorrência do script de teste de `gates/` é o candidato | - |
 | 21 | Avaliação do ciclo 3 | O avaliador usou `down -- --wipe` no clone, onde o contrato pedia só `down`, sem conferir antes a pasta de anexos compartilhada. A limpeza só apaga arquivo com o nome que a API grava | Nenhuma. A F02 dá uma pasta de anexos por cópia | - |
-| 22 | Ciclo 4, achado na avaliação | A G10 lia a saída do Knip inteira como JSON, e um texto escrito por um arquivo de configuração apagava todos os achados da parte. A leitura dos apelidos já se protegia disso | Nenhuma ainda (ciclo não autorizado) | - |
+| 22 | Ciclo 4, achado na avaliação | A G10 lia a saída do Knip inteira como JSON, e um texto escrito por um arquivo de configuração apagava todos os achados da parte | O resultado passa por arquivo, com testes (ciclo 5) | `3d1e3b8` |
 | 23 | Avaliação do ciclo 4 | Um plantio em lote incluiu um `console.log` em `web/vite.config.ts` e misturou os resultados da rodada; isso levou ao achado, confirmado depois isolado. Também um `tail` com opção inválida e linhas de plantio sem efeito | Nenhuma | - |
 | 24 | Avaliação do ciclo 4 | O avaliador deixou o clone de 700 MB no scratchpad em `/tmp`. O coordenador apagou | Nenhuma | - |
+| 25 | Ciclo 0, achado no ciclo 5 | Módulo carregado por caminho emendado, constante ou `(require)(...)` escapava de G4, G6, G7 e, em parte, G8 | Regra e testes novos em `gates/` | `4d8a7fd` |
+| 26 | Ciclo 5 | Uma sondagem com recurso aberto travou e foi encerrada; sobraram 5 pastas temporárias, apagadas à mão. Isso revelou que o Knip não terminava com recurso aberto na configuração | `gates/lib/knip.mjs` e teste | `3d1e3b8` |
