@@ -33,6 +33,7 @@
 | 7 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 16 casos anteriores, 162 plantios novos acusados e 51 casos legítimos aceitos. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T03-16-17Z.md`, sobre `af64837` |
 | Revisão | `code-review` e correção | 6 bugs corrigidos e spec atualizada; gates 100/100, kit 19/19 `barrada`, 52 linhas no legado | `dfc614e` a `ffe0432` |
 | Revisão | `evaluator` | `fail`: 30 de 30 itens, os 16 casos anteriores e os 6 achados do `code-review`; 1 plantio novo falhou (`EVAL-AC06-17`, teste que nunca termina não aparece com o arquivo). 9 de 10 critérios | `eval-report-2026-12-14T12-26-37Z.md`, sobre `e926125` |
+| 8 | `fix-runner` (autorizado) | `EVAL-AC06-17` corrigido; gates 107/107, kit 19/19 `barrada`; teste travado acusado em cerca de 63 s, antes 301 s | `6c72294` e `a2982e2` |
 
 ### Desvios e premissas (implementação)
 
@@ -116,6 +117,13 @@ Os bugs e a spec são corrigidos numa rodada própria, com nova avaliação.
 
 Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da6146`, `e25ab70`, `5fd99fb`, `9393903`), a duplicação barata foi reunida (`549e635`) e a spec passou a descrever o que existe (`ffe0432`). A spec agora declara que um parâmetro sem uso com nome iniciado por `_` é aceito na G2; o enunciado exige variável ou import. Ficam sem mudança, por julgamento: `module-reads.mjs` e `knip-compilers.mjs` concentram muita lógica, e os ajustes internos do Knip pedem revisão a cada troca de versão.
 
+### Ciclo 8
+
+- `a2982e2`: os gates registram cada arquivo de teste que começa e termina. Sem avanço por 60 s, o Vitest é encerrado, a G3 acusa o arquivo que travou e os que estavam na fila rodam de novo sem ele. As pastas temporárias do Vitest ficam dentro da pasta dos gates.
+- `6c72294`: a fábrica de `vi.mock` passada por nome também é lida pela G4, G6 e G7.
+- Arquivos novos: `gates/lib/vitest-progress.mjs` (no lugar de `unhandled-errors.mjs`) e `gates/lib/vitest-run.mjs`.
+- Limites: preparo de teste com mais de 60 s precisa de `hookTimeout` maior na configuração; `vi.mock` com fábrica importada de outro arquivo não é visto.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -176,4 +184,5 @@ Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da61
 | 32 | Ciclo 0, achado no `code-review` | Uma pasta temporária sem caminho real gerava G10 falsa quando o `TMPDIR` é symlink, como no macOS | Um só auxiliar de pasta temporária, em `gates/lib/temporary.mjs`, com teste | `846144e` |
 | 33 | Correção do `code-review` | Um comando errado criou um arquivo vazio em `.claude/worktrees/`, fora da worktree da feature, e travou. O agente encerrou o comando e apagou o arquivo | Nenhuma | - |
 | 34 | Ciclo 7 e correção do `code-review` | Cinco pastas temporárias de um ensaio interrompido ficaram em `/tmp`, e o `code-simplifier` só rodou depois do sexto commit | Pastas: limpeza na interrupção do comando. `code-simplifier`: nenhuma | `5fd99fb` |
-| 35 | Ciclo 0, achado na avaliação da revisão | No tempo limite, a G3 apontava só a configuração do Vitest, e não o teste que travou. Três avaliações listaram o laço infinito como não verificado, e ninguém o testou antes | Correção no ciclo 8 | - |
+| 35 | Ciclo 0, achado na avaliação da revisão | No tempo limite, a G3 apontava só a configuração do Vitest, e não o teste que travou. Três avaliações listaram o laço infinito como não verificado, e ninguém o testou antes | Registro do andamento do Vitest, com testes | `a2982e2` |
+| 36 | Ciclo 8 | O primeiro dos dois commits entrou sem a suíte rodada só nele. O coordenador rodou depois num clone de `6c72294`: 100/100 | Nenhuma | - |
