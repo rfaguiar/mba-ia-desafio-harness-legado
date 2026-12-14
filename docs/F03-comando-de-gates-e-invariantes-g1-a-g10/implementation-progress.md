@@ -34,6 +34,7 @@
 | Revisão | `code-review` e correção | 6 bugs corrigidos e spec atualizada; gates 100/100, kit 19/19 `barrada`, 52 linhas no legado | `dfc614e` a `ffe0432` |
 | Revisão | `evaluator` | `fail`: 30 de 30 itens, os 16 casos anteriores e os 6 achados do `code-review`; 1 plantio novo falhou (`EVAL-AC06-17`, teste que nunca termina não aparece com o arquivo). 9 de 10 critérios | `eval-report-2026-12-14T12-26-37Z.md`, sobre `e926125` |
 | 8 | `fix-runner` (autorizado) | `EVAL-AC06-17` corrigido; gates 107/107, kit 19/19 `barrada`; teste travado acusado em cerca de 63 s, antes 301 s | `6c72294` e `a2982e2` |
+| 8 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores e os 6 achados do `code-review`. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T12-54-13Z.md`, sobre `965be12` |
 
 ### Desvios e premissas (implementação)
 
@@ -186,3 +187,4 @@ Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da61
 | 34 | Ciclo 7 e correção do `code-review` | Cinco pastas temporárias de um ensaio interrompido ficaram em `/tmp`, e o `code-simplifier` só rodou depois do sexto commit | Pastas: limpeza na interrupção do comando. `code-simplifier`: nenhuma | `5fd99fb` |
 | 35 | Ciclo 0, achado na avaliação da revisão | No tempo limite, a G3 apontava só a configuração do Vitest, e não o teste que travou. Três avaliações listaram o laço infinito como não verificado, e ninguém o testou antes | Registro do andamento do Vitest, com testes | `a2982e2` |
 | 36 | Ciclo 8 | O primeiro dos dois commits entrou sem a suíte rodada só nele. O coordenador rodou depois num clone de `6c72294`: 100/100 | Nenhuma | - |
+| 37 | Avaliação do ciclo 8 | O avaliador iniciou um roteiro com outro ainda rodando no mesmo clone; descartou e refez o novo. Dois casos lentos terminaram durante a sobreposição e não foram repetidos | Nenhuma | - |
