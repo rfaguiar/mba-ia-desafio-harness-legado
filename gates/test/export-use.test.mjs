@@ -117,3 +117,111 @@ test('aceita o tipo da assinatura que outro arquivo importa, em cada forma', (t)
   assert.equal(code, 0, output)
   assert.deepEqual(list, [])
 })
+
+const DEPENDENCIES = {
+  'api/package.json': json({ name: 'api', private: true, scripts: SCRIPTS, dependencies: { zod: '*' }, devDependencies: { vitest: '*' } }),
+  'web/package.json': json({ name: 'web', private: true, scripts: { dev: 'vite' }, dependencies: { axios: '*' }, devDependencies: { vite: '*' } }),
+}
+// Tem uso direto em cada parte, então o que os barris abaixo repassam dela não aparece por conta própria.
+const FONTE = { fonte: ['export const y = 1\nexport type T = 1', "import { y, type T } from 'MODULO'\nconsole.log(y as T)"] }
+const STAR = "export * from './fonte'"
+
+test('acusa o barril com um `export *` que não leva nenhum nome usado', (t) => {
+  const own = 'export const usado = 1'
+  const modules = {
+    valor: [`${STAR}\n${own}`, VALUE],
+    tipo: [`export type * from './fonte'\n${own}`, VALUE],
+    'so-o-asterisco': [STAR, "import 'MODULO'"],
+    'ponte-sem-uso': [`${STAR}\n${own}`, VALUE],
+    'sobre-ponte': ["export * from './ponte-sem-uso'\nexport const outro = 1", VALUE.replaceAll('usado', 'outro')],
+    'por-namespace': [`${STAR}\n${own}`, "import * as m from 'MODULO'\nconsole.log(m.usado)"],
+    'por-import-dinamico': [`${STAR}\n${own}`, "const { usado } = await import('MODULO')\nconsole.log(usado)"],
+    'nome-proprio': [`${STAR}\nexport const y = 2`, "import { y } from 'MODULO'\nconsole.log(y)"],
+    'nome-repassado': [`${STAR}\nexport { y } from './fonte'`, "import { y } from 'MODULO'\nconsole.log(y)"],
+    'um-dos-dois': ["export * from './fonte'\nexport * from './outra'", "import { z } from 'MODULO'\nconsole.log(z)"],
+    'ponte-encoberta': [STAR, "import 'MODULO'"],
+    'sobre-encoberta': ["export * from './ponte-encoberta'\nexport const y = 2", "import { y } from 'MODULO'\nconsole.log(y)"],
+    'so-o-nome': ["export { y } from './ponte-dupla'\nexport const usado = 1", VALUE],
+    vazio: [`export * from './sem-export'\n${own}`, VALUE],
+  }
+  const used = { ...FONTE, outra: ['export const z = 1', "import { z } from 'MODULO'\nconsole.log(z)"], 'sem-export': ['console.log(1)\nexport {}', "import 'MODULO'"] }
+  // A mesma ponte repassada pelo nome, sem uso, e pelo asterisco, com uso: só a primeira sobra.
+  const bridge = { 'ponte-dupla': [STAR, "import 'MODULO'"], 'sobre-dupla': ["export * from './ponte-dupla'", "import { y } from 'MODULO'\nconsole.log(y)"] }
+  const { code, list, output } = listOf(t, { ...modules, ...used, ...bridge })
+
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, inBothParts(Object.keys(modules)), output)
+  assert.match(output, /api\/src\/valor\.ts:1 sem uso: \* from '\.\/fonte'/)
+})
+
+test('acusa o `export *` sem uso na entrada, no teste, na configuração e de um pacote', (t) => {
+  const { list, output } = listOf(t, FONTE, {
+    ...DEPENDENCIES,
+    'api/src/main.ts': `${STAR}\n`,
+    'api/src/outro.test.ts': `${STAR}\n`,
+    'api/src/pacote.ts': "export * from 'zod'\nexport const usado = 1\n",
+    'api/src/pacote.test.ts': "import { usado } from './pacote'\nconsole.log(usado)\n",
+    'api/src/do-node.ts': "export * from 'node:path'\nexport const usado = 1\n",
+    'api/src/do-node.test.ts': "import { usado } from './do-node'\nconsole.log(usado)\n",
+    'web/vite.config.ts': "export * from './src/fonte'\nexport default {}\n",
+    'web/src/main.tsx': `import './fonte.uso'\nimport { usado } from './pacote'\nconsole.log(usado)\n${STAR}\n`,
+    'web/src/pacote.ts': "export * from 'axios'\nexport const usado = 1\n",
+  })
+  const expected = ['api/src/do-node.ts', 'api/src/main.ts', 'api/src/outro.test.ts', 'api/src/pacote.ts', 'web/src/main.tsx', 'web/src/pacote.ts', 'web/vite.config.ts']
+
+  assert.deepEqual(list, expected.map((file) => `G10 ${file}`), output)
+})
+
+test('aceita o `export *` quando um nome passa por ele, em cada forma', (t) => {
+  const named = "import { y } from 'MODULO'\nconsole.log(y)"
+  const { code, list, output } = listOf(t, {
+    ...FONTE,
+    valor: [STAR, named],
+    'por-tipo': [STAR, "import type { T } from 'MODULO'\nconsole.log({} as T)"],
+    'tipo-por-tipo': ["export type * from './fonte'", "import type { T } from 'MODULO'\nconsole.log({} as T)"],
+    'tipo-em-linha': [STAR, "const t = {} as import('MODULO').T\nconsole.log(t)"],
+    'com-outro-nome': [STAR, "import { y as z } from 'MODULO'\nconsole.log(z)"],
+    'ponte-um': [STAR, "import 'MODULO'"],
+    'ponte-dois': ["export * from './ponte-um'", "import 'MODULO'"],
+    cadeia: ["export * from './ponte-dois'", named],
+    'nomeado-depois': ["export { y as w } from './ponte-tres'", "import { w } from 'MODULO'\nconsole.log(w)"],
+    'ponte-tres': [STAR, "import 'MODULO'"],
+    'por-namespace': [STAR, "import * as m from 'MODULO'\nconsole.log(m.y)"],
+    'por-tipo-no-namespace': [STAR, "import * as m from 'MODULO'\nconsole.log({} as m.T)"],
+    'por-modulo-inteiro': [STAR, "import * as m from 'MODULO'\nconsole.log(Object.keys(m))"],
+    'ponte-namespace': [STAR, "import 'MODULO'"],
+    'como-namespace': ["export * as n from './ponte-namespace'", "import { n } from 'MODULO'\nconsole.log(n.y)"],
+    'por-import-dinamico': [STAR, "const { y } = await import('MODULO')\nconsole.log(y)"],
+    'dinamico-entregue': [STAR, "const m = await import('MODULO')\nconsole.log(m)"],
+    'com-then': [STAR, "export {}\nvoid import('MODULO').then(({ y }) => console.log(y))"],
+    'em-ciclo-um': [`${STAR}\nexport * from './em-ciclo-dois'`, "import { y, c } from 'MODULO'\nconsole.log(y, c)"],
+    'em-ciclo-dois': ["export * from './em-ciclo-um'\nexport const c = 1", named],
+    'do-node': ["export * from 'node:path'", "import { join } from 'MODULO'\nconsole.log(join('a'))"],
+    'tipo-do-node': ["export * from 'node:path'", "import type { ParsedPath } from 'MODULO'\nconsole.log({} as ParsedPath)"],
+    'sobre-node': ["export * from './ponte-do-node'", "import { join } from 'MODULO'\nconsole.log(join('a'))"],
+    'ponte-do-node': ["export * from 'node:path'", "import 'MODULO'"],
+  })
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('aceita o `export *` de um pacote em uso, de um mock e de um arquivo citado pela configuração', (t) => {
+  const { code, list, output } = listOf(t, FONTE, {
+    ...DEPENDENCIES,
+    'api/src/pacote.ts': "export * from 'zod'\n",
+    'api/src/pacote.test.ts': "import { z } from './pacote'\nconsole.log(z)\n",
+    'api/src/__mocks__/fonte.ts': "export * from '../fonte'\n",
+    'api/src/mock.test.ts': "import { vi } from 'vitest'\nvi.mock('./fonte')\n",
+    'api/vitest.config.mts': "export default { test: { globalSetup: './src/preparo.ts' } }\n",
+    'api/src/preparo.ts': "export * from './ciclo'\n",
+    'api/src/ciclo.ts': 'export function setup() {}\n',
+    'api/src/ciclo.test.ts': "import { setup } from './ciclo'\nsetup()\n",
+    'web/src/pacote.ts': "export type * from 'axios'\n",
+    'web/src/main.tsx': "import './fonte.uso'\nimport type { AxiosError } from './pacote'\nconsole.log({} as AxiosError)\nconsole.log(import.meta.glob('./telas/*.ts'))\n",
+    'web/src/telas/a.ts': "export * from '../fonte'\n",
+  })
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})

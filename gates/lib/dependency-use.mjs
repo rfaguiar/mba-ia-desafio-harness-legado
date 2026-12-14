@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { readLiterals, walk } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { listFiles, SOURCE } from './sources.mjs'
+import { compilerOptions } from './tsconfig.mjs'
 
 // Nomes que ela credita pelo próprio nome, pela declaração ou por um plugin.
 const CREDITED = [
@@ -50,12 +51,6 @@ const words = (command) => command.split(/[^\w@/-]+/)
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'))
-}
-
-/** As opções do tsconfig da parte, já com o `extends`. */
-function compilerOptions(directory) {
-  const { config = {} } = ts.readConfigFile(path.join(directory, 'tsconfig.json'), ts.sys.readFile)
-  return ts.parseJsonConfigFileContent(config, { ...ts.sys, readDirectory: () => [] }, directory).options
 }
 
 /** O pacote traz os próprios tipos, e o compilador nunca chega ao `@types` dele. */

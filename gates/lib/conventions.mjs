@@ -79,7 +79,15 @@ function mocked(root, part, file) {
   const original = mockedModule(root, part, file)
   if (!original?.startsWith(`${part}/`)) return () => Boolean(original)
   const names = exportedNames(root, original)
-  return (exported) => names.includes(exported) || names.includes(ANY_NAME)
+  return (exported) => names.includes(exported) || names.includes(ANY_NAME) || exported === ANY_NAME
+}
+
+/** Os nomes do export acusado: o próprio ou, num `export * from`, os do módulo de onde ele vem. */
+function namesOf(root, file, name) {
+  const from = name.match(/^\* from '(.+)'$/)?.[1]
+  if (!from) return [name]
+  const source = from.startsWith('.') && findFile(root, path.posix.join(path.posix.dirname(file), from))
+  return source ? exportedNames(root, source).filter((exported) => exported !== 'default') : [ANY_NAME]
 }
 
 /** Diz, para os exports sem import de uma parte, quais têm uso por convenção. */
@@ -90,6 +98,8 @@ export function conventions(root, aliases, part) {
     if (globs.some((pattern) => pattern.test(file))) return () => true
     const replaced = MOCKS.test(file) ? mocked(root, part, file) : () => false
     const config = TOOL_CONFIG.test(path.posix.relative(part, file))
-    return (name) => (config && name === 'default') || (cited.has(file) && CALLED_BY_PATH.includes(name)) || replaced(name)
+    const called = cited.has(file) ? [...CALLED_BY_PATH, ANY_NAME] : []
+    const used = (name) => (config && name === 'default') || called.includes(name) || replaced(name)
+    return (name) => namesOf(root, file, name).some(used)
   }
 }

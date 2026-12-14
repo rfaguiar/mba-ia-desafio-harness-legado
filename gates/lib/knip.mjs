@@ -3,6 +3,7 @@
 import '../config/knip-entry-exports.mjs'
 import '../config/knip-optional-peers.mjs'
 import '../config/knip-own-file-uses.mjs'
+import '../config/knip-star-reexports.mjs'
 
 await import('../node_modules/knip/dist/cli.js')
 process.exit()
