@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { dependencyUse } from './dependency-use.mjs'
+import { withTemporary } from './temporary.mjs'
 import { guard } from './tool.mjs'
 
 // Seções em que a ferramenta não acusa dependência sem uso.
@@ -19,8 +19,7 @@ export function readManifest(root, part) {
 async function unusedInSections(root, part, manifest, runKnip) {
   const moved = Object.assign({}, ...UNREPORTED.map((section) => manifest[section]))
   if (Object.keys(moved).length === 0) return []
-  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'balcao-g10-'))
-  try {
+  return withTemporary('g10', async (temporary) => {
     const copy = path.join(temporary, part)
     const source = path.join(root, part)
     const skipped = ['node_modules', 'dist'].map((name) => path.join(source, name))
@@ -33,9 +32,7 @@ async function unusedInSections(root, part, manifest, runKnip) {
     const { issues } = await runKnip(copy, 'dependencies')
     const unused = issues.flatMap((issue) => issue.dependencies ?? [])
     return unused.map(({ name }) => name).filter((name) => name in moved)
-  } finally {
-    fs.rmSync(temporary, { recursive: true, force: true })
-  }
+  })
 }
 
 /** Dependências sem uso que a ferramenta não acusa sozinha. */

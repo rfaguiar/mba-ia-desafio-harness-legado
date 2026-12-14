@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { withTemporary } from './temporary.mjs'
 
 const MODULES = fileURLToPath(new URL('../node_modules', import.meta.url))
 const TIMEOUT = 5 * 60 * 1000
@@ -33,17 +33,14 @@ export function runTool(command, args, { cwd, env, timeout = TIMEOUT } = {}) {
  * projeto não pode responder pela saída padrão, porque a configuração também escreve nela.
  */
 export async function runToFile(run) {
-  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'balcao-saida-'))
-  try {
+  return withTemporary('saida', async (temporary) => {
     const file = path.join(temporary, 'resultado.json')
     const result = await run(file)
     if (!fs.existsSync(file)) {
       throw new Error(`A ferramenta saiu com código ${result.code} sem gravar o resultado.\n${result.stderr || result.stdout}`)
     }
     return { ...result, report: JSON.parse(fs.readFileSync(file, 'utf8')) }
-  } finally {
-    fs.rmSync(temporary, { recursive: true, force: true })
-  }
+  })
 }
 
 /** O código de saída sozinho não basta: erro sem violação apontada é ferramenta quebrada. */

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { isInstalled, listSources } from './sources.mjs'
+import { withTemporary } from './temporary.mjs'
 import { guard, mergeResults, requireExplained, runGateTool } from './tool.mjs'
 
 const TOOL_CONFIGS = ['api/vitest.config.mts', 'api/vitest.integration.config.mts']
@@ -29,8 +29,7 @@ export async function check({ root }) {
 function checkProject(root, config, files) {
   return guard(['G1'], config, async () => {
     // O projeto com a lista de arquivos fica fora do repositório, que o comando não altera.
-    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'balcao-g1-'))
-    try {
+    return withTemporary('g1', async (temporary) => {
       const project = path.join(temporary, 'tsconfig.json')
       const listed = files.map((file) => path.join(root, file))
       fs.writeFileSync(project, JSON.stringify({ extends: path.join(root, config), include: [], files: listed }))
@@ -43,9 +42,7 @@ function checkProject(root, config, files) {
       // Os `.d.ts` são conferidos para não deixar passar os do projeto. Os das bibliotecas vêm junto e saem aqui.
       const own = errors.filter((error) => !isInstalled(error.file))
       return { violations: own.map(({ file }) => ({ rule: 'G1', file })), details: own.map(({ text }) => text).join('\n') }
-    } finally {
-      fs.rmSync(temporary, { recursive: true, force: true })
-    }
+    })
   })
 }
 

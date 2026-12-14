@@ -45,11 +45,13 @@ export function createProject(files = {}) {
     write,
     remove: () => fs.rmSync(root, { recursive: true, force: true }),
     gates: (...args) => runGates(root, args),
+    gatesWith: (env, ...args) => runGates(root, args, env),
   }
 }
 
-function runGates(root, args) {
-  const result = spawnSync(process.execPath, [path.join(root, 'gates/run.mjs'), ...args], { cwd: root, encoding: 'utf8' })
+function runGates(root, args, env = {}) {
+  const options = { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } }
+  const result = spawnSync(process.execPath, [path.join(root, 'gates/run.mjs'), ...args], options)
   const output = result.stdout + result.stderr
   return { code: result.status, output, list: violationList(output) }
 }

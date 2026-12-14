@@ -1,8 +1,8 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listSources } from './sources.mjs'
+import { withTemporary } from './temporary.mjs'
 import { guard, requireExplained, runTool } from './tool.mjs'
 
 const CONFIG = 'api/vitest.config.mts'
@@ -13,8 +13,7 @@ export function check({ root }) {
   return guard(['G3'], CONFIG, async () => {
     const api = path.join(root, 'api')
     // Sem `--outputFile` fora do repositório, o relatório cria api/.vitest/.
-    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'balcao-g3-'))
-    try {
+    return withTemporary('g3', async (temporary) => {
       const reportFile = path.join(temporary, 'report.json')
       const vitest = path.join(api, 'node_modules/vitest/vitest.mjs')
       const errorsFile = path.join(temporary, 'errors.json')
@@ -38,9 +37,7 @@ export function check({ root }) {
       const violations = problems.map(({ file }) => ({ rule: 'G3', file }))
       requireExplained(result, violations)
       return { violations, details: problems.map(({ file, problem }) => `${file}: ${problem}`).join('\n') }
-    } finally {
-      fs.rmSync(temporary, { recursive: true, force: true })
-    }
+    })
   })
 }
 
