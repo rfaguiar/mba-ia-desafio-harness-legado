@@ -1,31 +1,23 @@
-import express from 'express'
 import { MulterError } from 'multer'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { BusinessError } from '../domain/errors'
-import { asyncHandler, errorHandler } from './errors'
-import { startTestServer } from './test-server'
+import { callWithFakes } from './test-server'
 
-async function responseTo(error: unknown) {
-  const app = express()
-  app.get(
-    '/',
-    asyncHandler(async () => {
-      throw error
-    }),
-  )
-  app.use(errorHandler)
-  const server = await startTestServer(app)
-  try {
-    const response = await fetch(server.url)
-    return { status: response.status, body: await response.json() }
-  } finally {
-    await server.close()
-  }
+vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
+
+/** A resposta de uma rota cujo serviço falhou com `error`. */
+async function responseTo(error: Error) {
+  const { status, text } = await callWithFakes({ tickets: { list: () => Promise.reject(error) } }, '/api/tickets')
+  return { status, body: JSON.parse(text) }
 }
 
 describe('tradução de erros em resposta', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  afterAll(() => {
+    vi.unstubAllEnvs()
   })
 
   it.each([
