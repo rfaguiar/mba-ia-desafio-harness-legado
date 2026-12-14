@@ -503,6 +503,36 @@ test('só conta no import.meta.glob o export que ele lê, e nunca o de tipo', (t
   assert.deepEqual(list, [...orphans, 'G10 web/src/fora/excluido.ts'].sort(), output)
 })
 
+test('lê o import.meta.glob com a opção base, com ** e com exclusão por apelido', (t) => {
+  const one = 'export const a = 1\n'
+  const { list, output } = listOf(t, {
+    'web/tsconfig.json': json({ compilerOptions: { paths: { '~/*': ['./src/*'] } } }),
+    'web/src/relativa/usado.ts': one,
+    'web/src/relativa/excluido.ts': one,
+    'web/src/da-raiz/usado.ts': one,
+    'web/src/com-barra/usado.ts': one,
+    'web/src/vizinha/usado.ts': one,
+    'web/src/fundo/a/em-todo-lugar.ts': one,
+    'web/src/recheada/usado.ts': one,
+    'web/src/recheada/velho.ts': one,
+    'web/src/apelidada/usado.ts': one,
+    'web/src/apelidada/velha.ts': one,
+    // Outro arquivo os importa, mas o que sobra neles não é lido pelo glob.
+    'web/src/recheada/velho-importado.ts': 'export const a = 1\nexport const sobra = 2\n',
+    'web/src/main.tsx': [
+      "import { a } from './recheada/velho-importado'",
+      "console.log(a, import.meta.glob(['./*.ts', '!./excluido.ts'], { base: './relativa' }))",
+      "console.log(import.meta.glob('./*.ts', { base: '/src/da-raiz' }), import.meta.glob('/src/com-barra/*.ts', { base: './nada' }))",
+      "console.log(import.meta.glob('../vizinha/*.ts', { base: './relativa' }), import.meta.glob('**/em-todo-lugar.ts'))",
+      "console.log(import.meta.glob(['./recheada/*.ts', '!**/velho*.ts']), import.meta.glob(['~/apelidada/*.ts', '!~/apelidada/velha.ts']))",
+      '',
+    ].join('\n'),
+  })
+
+  const unused = ['apelidada/velha', 'recheada/velho-importado', 'recheada/velho', 'relativa/excluido']
+  assert.deepEqual(list, unused.map((name) => `G10 web/src/${name}.ts`), output)
+})
+
 test('acusa o que sobra num __mocks__', (t) => {
   const { list, output } = listOf(t, {
     'api/src/fonte.ts': 'export const ler = () => 1\n',

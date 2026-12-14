@@ -18,12 +18,15 @@ function queryText(query) {
   return query.type === 'ObjectExpression' ? query.properties.map(keyOf).join('&') : writtenText(query)
 }
 
-/** O export pedido nas opções: um nome, `*` para todos ou `undefined` para nenhum. */
-function nameRead(options) {
-  const node = bare(options)
-  // Sem opções vale o módulo inteiro. O Vite só aceita um objeto escrito no lugar.
-  if (node?.type !== 'ObjectExpression') return EVERY_NAME
-  const option = (name) => bare(node.properties.find((property) => keyOf(property) === name)?.value)
+/** O valor de uma opção da chamada. O Vite só aceita um objeto escrito no lugar. */
+function optionOf(call, name) {
+  const options = bare(call.arguments[1])
+  return options?.type === 'ObjectExpression' ? bare(options.properties.find((property) => keyOf(property) === name)?.value) : undefined
+}
+
+/** O export pedido nas opções: um nome, `*` para todos ou `undefined` para nenhum. Sem opções vale o módulo inteiro. */
+function nameRead(call) {
+  const option = (name) => optionOf(call, name)
   if (NOT_A_MODULE.test(queryText(option('query') ?? option('as')))) return undefined
   const asked = option('import')
   return asked ? writtenText(asked) : EVERY_NAME
@@ -39,6 +42,18 @@ function readerOf(asked) {
 export function globPatterns({ type, callee, arguments: args }) {
   const isGlob = type === 'CallExpression' && isImportMeta(callee.object) && callee.property.name === 'glob'
   return isGlob ? [bare(args[0])?.elements ?? args[0]].flat().map(bare).filter((node) => fixedText(node) !== undefined) : []
+}
+
+/**
+ * O caminho, a partir da raiz do repositório, de um padrão da chamada sem o `!`, ou undefined quando ele começa por
+ * apelido. A opção `base` troca a pasta de onde parte o padrão relativo.
+ */
+export function globPath(call, part, from, pattern) {
+  // No build, o que começa por `**` só alcança a pasta da parte.
+  if (/^(\/|\*\*)/.test(pattern)) return path.posix.join(part, pattern)
+  if (!pattern.startsWith('.')) return undefined
+  const base = fixedText(optionOf(call, 'base')) ?? '.'
+  return path.posix.join(base.startsWith('/') ? part : path.posix.dirname(from), base, pattern)
 }
 
 /** Os textos do arquivo, sem os padrões de `import.meta.glob`: sozinho, um deles não diz o que a chamada exclui. */
@@ -57,10 +72,9 @@ export function literalsOutsideGlobs(root, file) {
 export function globReads(root, aliases, part) {
   const found = []
 
-  function matcher(from, pattern) {
-    const base = pattern.startsWith('/') ? part : path.posix.dirname(from)
-    const direct = /^[./]/.test(pattern) ? [path.posix.join(base, pattern)] : []
-    const expressions = [...direct, ...aliasTargets(aliases, from, pattern)].map(globToRegExp)
+  function matcher(call, from, pattern) {
+    const direct = globPath(call, part, from, pattern)
+    const expressions = [...(direct ? [direct] : []), ...aliasTargets(aliases, from, pattern)].map(globToRegExp)
     return (file) => expressions.some((expression) => expression.test(file))
   }
 
@@ -70,10 +84,10 @@ export function globReads(root, aliases, part) {
     walk(parsed, (node) => {
       const patterns = globPatterns(node).map(fixedText)
       if (patterns.length === 0) return
-      const included = patterns.filter((pattern) => !pattern.startsWith('!')).map((pattern) => matcher(from, pattern))
-      const excluded = patterns.filter((pattern) => pattern.startsWith('!')).map((pattern) => matcher(from, pattern.slice(1)))
+      const included = patterns.filter((pattern) => !pattern.startsWith('!')).map((pattern) => matcher(node, from, pattern))
+      const excluded = patterns.filter((pattern) => pattern.startsWith('!')).map((pattern) => matcher(node, from, pattern.slice(1)))
       const loads = (file) => included.some((matches) => matches(file)) && !excluded.some((matches) => matches(file))
-      found.push({ from, loads, reads: readerOf(nameRead(node.arguments[1])) })
+      found.push({ from, loads, reads: readerOf(nameRead(node)) })
     })
   }
   return found

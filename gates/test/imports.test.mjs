@@ -231,11 +231,15 @@ test('desconta do import.meta.glob o que ele mesmo exclui: G8', (t) => {
     'exclui-em-outra-chamada': `[import.meta.glob('../../*/src/domain/*.ts'), import.meta.glob(['./*.ts', '!${domain}/*.ts'])]`,
     'exclui-e-importa': `[import.meta.glob(['../../*/src/domain/*.ts', '!${domain}/*.ts']), new URL('${domain}/papel.ts', import.meta.url)]`,
     'com-crase': `import.meta.glob(\`${domain}/*.ts\`)`,
+    'com-base': "import.meta.glob('./api/src/domain/*.ts', { base: '../..' })",
+    // No build, o `**` só alcança a pasta do front, e a API entra no pacote mesmo assim.
+    'exclui-em-qualquer-pasta': "import.meta.glob(['../../*/src/domain/*.ts', '!**/api/**'])",
   }
   const accepted = {
     'exclui-a-pasta': `import.meta.glob(['../../*/src/domain/*.ts', '!${domain}/*.ts'])`,
     'exclui-o-arquivo': `import.meta.glob([\`../../*/src/domain/*.ts\`, \`!${domain}/papel.ts\`])`,
     'exclui-por-apelido': "import.meta.glob(['../../*/src/domain/*.ts', '!@api/src/domain/*.ts'])",
+    'exclui-com-base': "import.meta.glob(['./*/src/domain/*.ts', '!./api/**'], { base: '../..' })",
     'exclui-antes': `import.meta.glob(['!${domain}/**', '../../*/src/domain/*.ts'])`,
   }
   const files = Object.entries({ ...planted, ...accepted }).map(([name, code]) => [`web/src/${name}.ts`, `export const a = ${code}\n`])

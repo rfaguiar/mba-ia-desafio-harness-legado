@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { exportName } from '../lib/module-reads.mjs'
 import { aliasTarget, findFile } from '../lib/aliases.mjs'
-import { globPatterns } from '../lib/glob-reads.mjs'
+import { globPath, globPatterns } from '../lib/glob-reads.mjs'
 import { fixedText, walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
 import { isBuilt, listSources } from '../lib/sources.mjs'
@@ -23,15 +23,34 @@ const aliases = JSON.parse(process.env.BALCAO_ALIASES ?? '{}')
 /** O próprio padrão, quando ele casa com algum arquivo. */
 const matching = (root, pattern) => (fs.globSync(pattern, { cwd: root }).length > 0 ? pattern : undefined)
 
+/** O lugar de um arquivo lido pela ferramenta, a partir da raiz do repositório. */
+const placeOf = (part, file) => path.posix.join(part, path.relative(process.env.BALCAO_KNIP_DIR ?? '', file))
+
+/** O caminho relativo de um arquivo a outro, os dois a partir da raiz. */
+function relativeTo(from, target) {
+  const relative = path.posix.relative(path.posix.dirname(from), target)
+  return relative.startsWith('.') ? relative : `./${relative}`
+}
+
 /** O caminho relativo, ou o pacote, que um texto escrito no arquivo alcança por apelido. */
 function unaliased(part, file, written, find = findFile) {
-  const from = path.posix.join(part, path.relative(process.env.BALCAO_KNIP_DIR ?? '', file))
+  const from = placeOf(part, file)
   const target = aliasTarget(aliases, from, written, (root, name) => (name.includes('*') ? matching : find)(root, name))
   // De um caminho até um pacote instalado vale o nome dele.
   if (!target || !path.isAbsolute(target)) return target
   if (target.includes('/node_modules/')) return target.split('/node_modules/').at(-1)
-  const relative = path.posix.relative(path.posix.dirname(path.join(aliases.root, from)), target)
-  return relative.startsWith('.') ? relative : `./${relative}`
+  return relativeTo(path.join(aliases.root, from), target)
+}
+
+/**
+ * O padrão de um `import.meta.glob` como caminho relativo ao arquivo, com a opção `base` e os apelidos já resolvidos: a
+ * ferramenta não conhece nenhum dos dois, e só lê o padrão que está entre aspas.
+ */
+function plainGlob(call, part, file, written) {
+  const [, excluded, pattern] = written.match(/^(!?)(.*)$/s)
+  const from = placeOf(part, file)
+  const target = globPath(call, part, from, pattern)
+  return excluded + (target ? relativeTo(from, target) : (unaliased(part, file, pattern) ?? pattern))
 }
 
 /** Troca trechos do código, do fim para o começo, para as posições continuarem valendo. */
@@ -72,19 +91,19 @@ function rewriteCode(part, code, file) {
   }
   const edits = parsed.ast.comments.map(({ range }) => [range, comment(code.slice(...range))])
   const heads = importHeads(parsed)
-  const globs = new Set()
+  const globs = new Map()
   walk(parsed, (node, parent) => {
     const effect = effectOnlyImport(node)
     if (effect) edits.push([[effect.range[1], effect.range[1]], ONLY_EFFECT])
-    for (const pattern of globPatterns(node)) globs.add(pattern)
+    for (const pattern of globPatterns(node)) globs.set(pattern, node)
     const written = fixedText(node)
     if (written === undefined) return
     if (/^(Import|Export)(Specifier|AllDeclaration)$/.test(parent.type) && node !== parent.source) {
       edits.push([node.range, exportName(written)])
       return
     }
-    // A ferramenta só lê o padrão do `import.meta.glob` que está entre aspas.
-    const target = unaliased(part, file, written) ?? (globs.has(node) ? written : undefined)
+    const call = globs.get(node)
+    const target = call ? plainGlob(call, part, file, written) : unaliased(part, file, written)
     if (target) edits.push([node.range, JSON.stringify(target)])
   })
   const kept = edits.filter(([[start, end]]) => !heads.some(([from, to]) => from <= start && end <= to))
