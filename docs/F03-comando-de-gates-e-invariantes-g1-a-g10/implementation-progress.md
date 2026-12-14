@@ -27,6 +27,7 @@
 | 4 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 13 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-14`). 9 de 10 critérios | `eval-report-2026-12-13T10-09-32Z.md`, sobre `a677d77` |
 | 5 | `fix-runner` (autorizado) | `EVAL-AC06-14` e caminho emendado corrigidos; gates 68/68, kit 19/19 `barrada` | `3d1e3b8` e `4d8a7fd` |
 | 5 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 14 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-15`). 8 de 10 critérios | `eval-report-2026-12-14T00-48-03Z.md`, sobre `57a4d04` |
+| 6 | `fix-runner` (autorizado) | `EVAL-AC06-15`, demais tolerâncias do Knip e `export *` sem uso corrigidos; gates 78/78, kit 19/19 `barrada` | `4c32360`, `f30cee7` e `fd8bcdd` |
 
 ### Desvios e premissas (implementação)
 
@@ -84,6 +85,14 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 - Validação: raiz 78/78, API 35/35, gates 68/68, kit 19/19 `barrada`, `npm run gates` com as mesmas 50 linhas do legado.
 - Limites: configuração do Vite que lança erro vira a linha da configuração do gate (previsto na spec); `process.chdir()` na configuração derruba a G10 da parte.
 
+### Ciclo 6
+
+- `4c32360`: export que nenhum outro arquivo usa é acusado, mesmo citado na assinatura de outro export. A lista do legado passa de 50 para 52 linhas, com `web/src/api/auth.ts` e `web/src/api/tickets.ts`, achados verdadeiros.
+- `f30cee7`: arquivo que o Knip aceitava só pelo nome (`server.js`, `*.bench.ts`, `__mocks__`) e `process.chdir()` na configuração.
+- `fd8bcdd`: `export *` que não leva nenhum nome usado acusa o arquivo em que está.
+- Arquivos fora do Component Overview da spec: `gates/config/knip-own-file-uses.mjs`, `gates/config/knip-star-reexports.mjs`, `gates/lib/named-files.mjs`, `gates/lib/module-exports.mjs`, `gates/lib/tsconfig.mjs`.
+- Limites: `*` de pacote sem tipos instalados não é acusado; um módulo cujo único uso é `{ ...m }`, `typeof m`, `import m = require()` ou `vi.importActual` tem os exports acusados mesmo em uso; as regras dependem de partes internas do Knip 6.55.0, e os gates param com erro se elas mudarem.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -136,5 +145,6 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 | 24 | Avaliação do ciclo 4 | O avaliador deixou o clone de 700 MB no scratchpad em `/tmp`. O coordenador apagou | Nenhuma | - |
 | 25 | Ciclo 0, achado no ciclo 5 | Módulo carregado por caminho emendado, constante ou `(require)(...)` escapava de G4, G6, G7 e, em parte, G8 | Regra e testes novos em `gates/` | `4d8a7fd` |
 | 26 | Ciclo 5 | Uma sondagem com recurso aberto travou e foi encerrada; sobraram 5 pastas temporárias, apagadas à mão. Isso revelou que o Knip não terminava com recurso aberto na configuração | `gates/lib/knip.mjs` e teste | `3d1e3b8` |
-| 27 | Ciclo 0, achado na avaliação do ciclo 5 | A G10 confiava no Knip, que dá como usado um export citado só na assinatura de outro export do mesmo arquivo. Já ocorre em `web/src/api/auth.ts` e `tickets.ts` | Correção no ciclo 6 | - |
+| 27 | Ciclo 0, achado na avaliação do ciclo 5 | A G10 confiava no Knip, que dá como usado um export citado só na assinatura de outro export do mesmo arquivo. Já ocorre em `web/src/api/auth.ts` e `tickets.ts` | Regra própria sobre o Knip e `gates/test/export-use.test.mjs` | `4c32360` |
 | 28 | Avaliação do ciclo 5 | O avaliador chamou o kit com outro script ainda rodando (o kit recusou sem alterar nada), deixou um plantio ignorado pelo Git por algumas rodadas e refez dois plantios malfeitos | Nenhuma | - |
+| 29 | Ciclo 6 | O teste novo tinha uma configuração sem script que a usasse, então o vermelho inicial misturava duas causas; e a correção do `chdir` foi escrita antes do teste da suíte | Nenhuma | - |
