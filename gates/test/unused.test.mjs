@@ -586,6 +586,34 @@ test('conta no import.meta.glob o que o barril carregado repassa, e só o que el
   assert.doesNotMatch(output, /trocado\.ts:[12] /)
 })
 
+test('conta o uso por apelido e por import.meta.glob do arquivo que só vale com sinal de uso', (t) => {
+  const { list, output } = listOf(t, {
+    'web/tsconfig.json': json({ compilerOptions: { paths: { '@/*': ['./src/*'], raiz: ['./server.js'] } } }),
+    'web/vite.config.ts': "import react from '@vitejs/plugin-react'\nexport default { plugins: [react()], resolve: { alias: { '#lento': new URL('./src/vite.bench.ts', import.meta.url).pathname } } }\n",
+    'web/server.js': 'console.log(1)\n',
+    'web/src/lento.bench.ts': 'console.log(1)\n',
+    'web/src/vite.bench.ts': 'console.log(1)\n',
+    'web/src/consulta.bench.ts': 'console.log(1)\n',
+    'web/src/globo/um.bench.ts': 'console.log(1)\n',
+    'web/src/__mocks__/falso.ts': 'console.log(1)\n',
+    'web/src/solto.bench.ts': 'console.log(1)\n',
+    'web/src/__mocks__/solto.ts': 'console.log(1)\n',
+    // O próprio arquivo não conta como uso dele.
+    'web/src/proprio.bench.ts': "import '@/proprio.bench'\n",
+    'web/src/main.tsx': [
+      "import 'raiz'",
+      "import '@/lento.bench'",
+      "import '#lento'",
+      "import './consulta.bench?worker'",
+      "import '@/__mocks__/falso'",
+      "console.log(import.meta.glob('./globo/*.bench.ts'))",
+      '',
+    ].join('\n'),
+  })
+
+  assert.deepEqual(list, ['__mocks__/solto', 'proprio.bench', 'solto.bench'].map((name) => `G10 web/src/${name}.ts`), output)
+})
+
 test('acusa o que sobra num __mocks__', (t) => {
   const { list, output } = listOf(t, {
     'api/src/fonte.ts': 'export const ler = () => 1\n',
