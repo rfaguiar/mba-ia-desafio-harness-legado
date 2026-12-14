@@ -28,6 +28,7 @@
 | 5 | `fix-runner` (autorizado) | `EVAL-AC06-14` e caminho emendado corrigidos; gates 68/68, kit 19/19 `barrada` | `3d1e3b8` e `4d8a7fd` |
 | 5 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 14 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-15`). 8 de 10 critérios | `eval-report-2026-12-14T00-48-03Z.md`, sobre `57a4d04` |
 | 6 | `fix-runner` (autorizado) | `EVAL-AC06-15`, demais tolerâncias do Knip e `export *` sem uso corrigidos; gates 78/78, kit 19/19 `barrada` | `4c32360`, `f30cee7` e `fd8bcdd` |
+| 6 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 15 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-16`). 8 de 10 critérios. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T01-36-45Z.md`, sobre `8887017` |
 
 ### Desvios e premissas (implementação)
 
@@ -148,3 +149,4 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 | 27 | Ciclo 0, achado na avaliação do ciclo 5 | A G10 confiava no Knip, que dá como usado um export citado só na assinatura de outro export do mesmo arquivo. Já ocorre em `web/src/api/auth.ts` e `tickets.ts` | Regra própria sobre o Knip e `gates/test/export-use.test.mjs` | `4c32360` |
 | 28 | Avaliação do ciclo 5 | O avaliador chamou o kit com outro script ainda rodando (o kit recusou sem alterar nada), deixou um plantio ignorado pelo Git por algumas rodadas e refez dois plantios malfeitos | Nenhuma | - |
 | 29 | Ciclo 6 | O teste novo tinha uma configuração sem script que a usasse, então o vermelho inicial misturava duas causas; e a correção do `chdir` foi escrita antes do teste da suíte | Nenhuma | - |
+| 30 | Ciclo 0, achado na avaliação do ciclo 6 | O Knip dá todos os exports como usados quando o `import()` sai de uma função ou vai para variável já declarada, e os gates não compensavam | Correção no ciclo 7 | - |
