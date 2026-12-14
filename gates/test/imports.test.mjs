@@ -576,6 +576,22 @@ for (const [name, [written, alias, map, reaches]] of Object.entries(PACKAGE_ALIA
   })
 }
 
+test('escolhe o apelido do tsconfig como o compilador: o exato e, depois, o de prefixo mais longo', (t) => {
+  const uses = (name) => `import '${name}'\nexport const a = () => import('${name}')\n`
+  const project = createProject({ 'api/src/neutro.ts': 'export {}\n', 'api/src/repositories/dados.ts': 'export {}\n' })
+  t.after(project.remove)
+  const [neutral, forbidden] = [['./src/neutro.ts'], ['./src/repositories/dados.ts']]
+  const map = { '@repo*': neutral, '@repo': forbidden, '@livre*': forbidden, '@livre': neutral, '@a/*': neutral, '@a/b*': forbidden }
+  project.write('api/tsconfig.json', json({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', paths: map } }))
+  const planted = { exato: '@repo', prefixo: '@a/bc' }
+  const accepted = { 'exato-livre': '@livre', curinga: '@repositorio', curto: '@a/c' }
+  for (const [file, name] of Object.entries({ ...planted, ...accepted })) project.write(`api/src/http/${file}.ts`, uses(name))
+
+  const { list, output } = project.gates('G4')
+
+  assert.deepEqual(list, Object.keys(planted).map((file) => `G4 api/src/http/${file}.ts`).sort(), output)
+})
+
 test('não toma por apelido o texto montado em execução nem o caminho que não é arquivo', (t) => {
   const project = createProject({
     ...TARGETS,

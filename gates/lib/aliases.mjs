@@ -27,8 +27,9 @@ function typescriptSet(file) {
   const { config = {} } = ts.readConfigFile(file, ts.sys.readFile)
   const parsed = ts.parseJsonConfigFileContent(config, host, path.dirname(file), {}, file)
   const { paths = {}, baseUrl, pathsBasePath } = parsed.options
-  // O padrão de prefixo mais longo vence, como no compilador.
-  const patterns = Object.keys(paths).sort((a, b) => b.split('*')[0].length - a.split('*')[0].length)
+  // Vence o nome exato e, depois, o padrão de prefixo mais longo, como no compilador.
+  const precedence = (pattern) => (pattern.includes('*') ? pattern.indexOf('*') : Infinity)
+  const patterns = Object.keys(paths).sort((a, b) => (precedence(a) === precedence(b) ? 0 : precedence(b) - precedence(a)))
   const entries = patterns.map((pattern) => ({
     find: [`^${pattern.split('*').map(escapeRegExp).join('(.*)')}$`, ''],
     to: paths[pattern].map((target) => path.resolve(baseUrl ?? pathsBasePath, target).replace('*', '$1')),
