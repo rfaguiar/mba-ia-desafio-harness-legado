@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import { BusinessError } from '../domain/errors'
+import type { Role } from '../domain/ticket'
 import { UserRepository } from '../repositories/user-repository'
 
 export const registerSchema = z.object({
@@ -14,7 +15,7 @@ export const loginSchema = z.object({
   password: z.string(),
 })
 
-function serializeUser(user: any) {
+function serializeUser(user: { id: string; name: string; email: string; role: Role }) {
   return { id: user.id, name: user.name, email: user.email, role: user.role }
 }
 

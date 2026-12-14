@@ -1,4 +1,4 @@
-import { Attachment } from '@prisma/client'
+import type { Attachment } from '../domain/ticket'
 import { prisma } from './prisma'
 
 type NewAttachment = {

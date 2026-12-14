@@ -13,9 +13,9 @@ const STATUS_BY_CODE: Record<BusinessErrorCode, number> = {
   validation_error: 422,
 }
 
-export function asyncHandler(fn: (req: any, res: Response, next: NextFunction) => Promise<any>) {
+export function asyncHandler(fn: (req: Request, res: Response) => Promise<unknown>) {
   return (req: Request, res: Response, next: NextFunction) => {
-    fn(req, res, next).catch(next)
+    fn(req, res).catch(next)
   }
 }
 
@@ -23,7 +23,7 @@ export function notFoundHandler(_req: Request, res: Response) {
   res.status(404).json({ error: 'not_found', message: 'Rota não encontrada' })
 }
 
-export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
+export function errorHandler(err: Error & { type?: string }, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof BusinessError) {
     return res.status(STATUS_BY_CODE[err.code]).json({ error: err.code, message: err.message })
   }

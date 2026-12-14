@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { BusinessError } from '../../domain/errors'
 import { loginSchema, registerSchema } from '../../services/auth-service'
 import { asyncHandler } from '../errors'
-import { requireAuth, signToken } from '../middlewares/auth'
+import { currentUser, requireAuth, signToken } from '../middlewares/auth'
 import type { Services } from '../services'
 
 export function authRoutes({ auth }: Pick<Services, 'auth'>) {
@@ -35,7 +35,7 @@ export function authRoutes({ auth }: Pick<Services, 'auth'>) {
     '/me',
     requireAuth,
     asyncHandler(async (req, res) => {
-      res.json(await auth.getCurrentUser(req.user.id))
+      res.json(await auth.getCurrentUser(currentUser(req).id))
     }),
   )
 

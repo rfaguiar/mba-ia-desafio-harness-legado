@@ -1,12 +1,13 @@
 import { Router } from 'express'
 import multer from 'multer'
+import type { Reply, Ticket } from '../../domain/ticket'
 import { asyncHandler } from '../errors'
-import { requireAuth } from '../middlewares/auth'
+import { currentUser, requireAuth } from '../middlewares/auth'
 import type { Services } from '../services'
 
 const upload = multer({ storage: multer.memoryStorage() })
 
-function toTicketJson(t: any) {
+function toTicketJson(t: Ticket) {
   return {
     id: t.id,
     title: t.title,
@@ -22,7 +23,7 @@ function toTicketJson(t: any) {
   }
 }
 
-function toReplyJson(r: any) {
+function toReplyJson(r: Reply) {
   return {
     id: r.id,
     ticketId: r.ticketId,
@@ -41,7 +42,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
   router.get(
     '/',
     asyncHandler(async (req, res) => {
-      const result = await tickets.list(req.user, req.query)
+      const result = await tickets.list(currentUser(req), req.query)
       res.json({ ...result, items: result.items.map(toTicketJson) })
     }),
   )
@@ -49,7 +50,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
   router.post(
     '/',
     asyncHandler(async (req, res) => {
-      const ticket = await tickets.create(req.user, req.body)
+      const ticket = await tickets.create(currentUser(req), req.body)
       res.status(201).json(toTicketJson(ticket))
     }),
   )
@@ -57,7 +58,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
   router.get(
     '/:id',
     asyncHandler(async (req, res) => {
-      const ticket = await tickets.getDetails(req.user, req.params.id)
+      const ticket = await tickets.getDetails(currentUser(req), req.params.id)
       res.json({
         ...toTicketJson(ticket),
         replies: ticket.replies.map(toReplyJson),
@@ -69,7 +70,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
   router.post(
     '/:id/assign',
     asyncHandler(async (req, res) => {
-      const ticket = await tickets.assign(req.user, req.params.id)
+      const ticket = await tickets.assign(currentUser(req), req.params.id)
       res.json(toTicketJson(ticket))
     }),
   )
@@ -77,7 +78,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
   router.post(
     '/:id/resolve',
     asyncHandler(async (req, res) => {
-      const ticket = await tickets.resolve(req.user, req.params.id)
+      const ticket = await tickets.resolve(currentUser(req), req.params.id)
       res.json(toTicketJson(ticket))
     }),
   )
@@ -85,7 +86,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
   router.post(
     '/:id/replies',
     asyncHandler(async (req, res) => {
-      const reply = await tickets.addReply(req.user, req.params.id, req.body)
+      const reply = await tickets.addReply(currentUser(req), req.params.id, req.body)
       res.status(201).json(toReplyJson(reply))
     }),
   )
@@ -94,7 +95,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
     '/:id/attachments',
     upload.single('file'),
     asyncHandler(async (req, res) => {
-      const attachment = await attachments.upload(req.user, req.params.id, req.file)
+      const attachment = await attachments.upload(currentUser(req), req.params.id, req.file)
       res.status(201).json(attachment)
     }),
   )
@@ -102,7 +103,7 @@ export function ticketRoutes({ tickets, attachments, suggestions }: Pick<Service
   router.post(
     '/:id/suggest-reply',
     asyncHandler(async (req, res) => {
-      res.json({ suggestion: await suggestions.suggestReply(req.user, req.params.id) })
+      res.json({ suggestion: await suggestions.suggestReply(currentUser(req), req.params.id) })
     }),
   )
 

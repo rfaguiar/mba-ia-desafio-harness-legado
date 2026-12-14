@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { TicketService } from './ticket-service'
 import { BusinessError } from '../domain/errors'
-import { CurrentUser, formatTicketRef, Ticket } from '../domain/ticket'
+import { CurrentUser, formatTicketRef, Reply, Ticket } from '../domain/ticket'
 import { TicketFilter, TicketRepository, TicketUpdate } from '../repositories/ticket-repository'
 import { ReplyRepository } from '../repositories/reply-repository'
 
@@ -54,10 +54,15 @@ class FakeTicketRepository implements TicketRepository {
 }
 
 class FakeReplyRepository implements ReplyRepository {
-  items: any[] = []
+  items: Reply[] = []
 
   async create(data: { ticketId: string; authorId: string; body: string }) {
-    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date() }
+    const reply: Reply = {
+      id: `reply-${this.items.length + 1}`,
+      ...data,
+      createdAt: new Date(),
+      author: { id: data.authorId, name: 'Autor', role: 'customer' },
+    }
     this.items.push(reply)
     return reply
   }
@@ -115,6 +120,36 @@ describe('TicketService', () => {
     const all = await service.list(agent, {})
     expect(all.total).toBe(2)
     expect(all.pageSize).toBe(20)
+  })
+
+  it('status vazio não filtra, e status desconhecido ou repetido é recusado', async () => {
+    const ticket = await service.create(customer, valid)
+    await service.create(customer, valid)
+    await service.assign(agent, ticket.id)
+    expect((await service.list(customer, { status: '' })).total).toBe(2)
+    expect((await service.list(customer, { status: 'in_progress' })).total).toBe(1)
+    await expectBusinessError(service.list(customer, { status: 'zzz' }), 'validation_error')
+    await expectBusinessError(service.list(customer, { status: ['open', 'open'] }), 'validation_error')
+  })
+
+  it.each([
+    [undefined, 1],
+    ['', 1],
+    ['abc', 1],
+    ['0', 1],
+    ['-3', 1],
+    ['2', 2],
+    [['2', '3'], 2],
+  ])('página %j vale %i', async (page, expected) => {
+    expect((await service.list(agent, { page })).page).toBe(expected)
+  })
+
+  it('chamado que some entre as duas consultas do detalhe não vira 404', async () => {
+    const ticket = await service.create(customer, valid)
+    tickets.findByIdWithDetails = async () => null
+    const err = await service.getDetails(customer, ticket.id).catch((e) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect(err).not.toBeInstanceOf(BusinessError)
   })
 
   it('cliente recebe 404 no chamado de outro cliente', async () => {
