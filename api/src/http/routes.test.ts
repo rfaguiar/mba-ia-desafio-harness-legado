@@ -223,7 +223,10 @@ describe('formato das respostas', () => {
     expect(JSON.parse(missing.text)).toEqual({ error: 'unauthorized', message: 'Usuário não encontrado' })
   })
 
-  it.each(['Olá, Carlos!', null])('sugestão igual a %j', async (suggestion) => {
+  it.each([
+    ['sugestão com conteúdo', 'Olá, Carlos!'],
+    ['sugestão sem conteúdo', null],
+  ])('%s', async (_name, suggestion) => {
     const suggestReply = vi.fn(async () => suggestion)
     const { status, text } = await callWithFakes({ suggestions: { suggestReply } }, '/api/tickets/t1/suggest-reply', {
       method: 'POST',

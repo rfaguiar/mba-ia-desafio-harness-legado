@@ -184,6 +184,14 @@ describe('TicketService', () => {
     expect(resolved.status).toBe('resolved')
   })
 
+  it('quem não assumiu recebe 403 antes do 409', async () => {
+    const ticket = await service.create(customer, valid)
+    await expectBusinessError(service.resolve(agent, ticket.id), 'forbidden')
+    await service.assign(agent, ticket.id)
+    await service.resolve(agent, ticket.id)
+    await expectBusinessError(service.resolve(otherAgent, ticket.id), 'forbidden')
+  })
+
   it('não resolve chamado que não está em andamento', async () => {
     const ticket = await service.create(customer, valid)
     await expectBusinessError(service.resolve(admin, ticket.id), 'invalid_transition')
