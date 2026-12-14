@@ -109,27 +109,34 @@ export function aliasTarget(aliases, from, written) {
   return files.length > 0 ? path.join(aliases.root, files[0]) : targets.find((target) => /^(@[\w-]+\/)?[\w-]/.test(target))
 }
 
-/** Os mesmos apelidos, com a configuração `index` de cada parte respondendo antes das outras. */
-function startingAt(aliases, index) {
-  const ordered = PARTS.map((part) => {
-    const first = aliases[part][index]
-    return [part, first ? [first, ...aliases[part].filter((set) => set !== first)] : aliases[part]]
-  })
-  return { ...aliases, ...Object.fromEntries(ordered) }
+/**
+ * As configurações da parte que valem juntas: as do Vite num comando, com as do `tsconfig` de reserva, e as do `tsconfig`
+ * sozinhas, como o compilador as vê. O que só outro comando define fica de fora, porque completaria um ciclo que não existe.
+ */
+function contextsOf(sets) {
+  const typescript = sets.filter((set) => set.typescript)
+  // Cada `tsconfig` responde por arquivos diferentes, e por isso todos ficam, com um deles na frente.
+  const compiled = typescript.map((first) => [first, ...typescript.filter((set) => set !== first)])
+  const vite = Object.values(Object.groupBy(sets.filter((set) => !set.typescript), ({ context }) => context))
+  const bundled = vite.flatMap((own) => (compiled.length > 0 ? compiled.map((reserve) => [...own, ...reserve]) : [own]))
+  const contexts = [...bundled, ...compiled]
+  return contexts.length > 0 ? contexts : [[]]
 }
 
 /**
- * Os apelidos como cada configuração os vê, para as ferramentas que seguem um destino só: o mesmo texto pode levar a um
- * arquivo no servidor e a outro no build. A configuração que não muda nenhum destino escrito no código fica de fora.
+ * Os apelidos em cada contexto, para as ferramentas que seguem um destino só: o mesmo texto pode levar a um arquivo no
+ * servidor e a outro no build. O contexto que não muda nenhum destino escrito no código fica de fora.
  */
 export async function aliasContexts(root) {
   const aliases = await loadAliases(root)
   const files = PARTS.flatMap((part) => listFiles(root, part)).filter((file) => !isBuilt(file) && (SOURCE.test(file) || STYLE.test(file)))
   const written = files.flatMap((file) => [...new Set(readLiterals(root, file))].map((literal) => [file, literal]))
-  const count = Math.max(1, ...PARTS.map((part) => aliases[part].length))
+  const choices = PARTS.map((part) => [part, contextsOf(aliases[part])])
+  const count = Math.max(...choices.map(([, ofPart]) => ofPart.length))
   const contexts = new Map()
   for (let index = 0; index < count; index++) {
-    const context = startingAt(aliases, index)
+    // Um apelido só vale na própria parte, então cada contexto de uma pode rodar junto de qualquer um da outra.
+    const context = { root, ...Object.fromEntries(choices.map(([part, ofPart]) => [part, ofPart[index % ofPart.length]])) }
     const targets = JSON.stringify(written.map(([file, literal]) => aliasTarget(context, file, literal) ?? null))
     if (!contexts.has(targets)) contexts.set(targets, context)
   }

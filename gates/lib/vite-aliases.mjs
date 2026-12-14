@@ -11,17 +11,20 @@ const serialize = ({ find, replacement }) => ({
   to: [replacement],
 })
 
+// O apelido pode depender do comando e do modo: valem os do servidor, os do build e os do Vitest.
+const RUNS = [['serve', 'development'], ['build', 'production'], ['serve', 'test']]
+
 async function main([resultFile, ...configs]) {
   const vite = await import(pathToFileURL(path.resolve('node_modules/vite/dist/node/index.js')).href)
   const sets = []
-  // O apelido pode depender do comando: valem os do servidor e os do build.
   // Os caminhos são resolvidos antes, porque a configuração pode trocar a pasta do processo.
   for (const configFile of configs.map((config) => path.resolve(config))) {
-    for (const [command, mode] of [['serve', 'development'], ['build', 'production']]) {
+    for (const [command, mode] of RUNS) {
       const config = await vite.resolveConfig({ configFile, logLevel: 'silent' }, command, mode)
-      for (const alias of [config.resolve.alias, entries(config.test?.alias)]) {
-        sets.push({ root: config.root, entries: alias.map(serialize) })
-      }
+      // Só o Vitest usa o `test.alias`, e ele responde antes do geral.
+      const aliases = mode === 'test' ? [entries(config.test?.alias), config.resolve.alias] : [config.resolve.alias]
+      const context = `${configFile} ${command} ${mode}`
+      sets.push(...aliases.map((alias) => ({ context, root: config.root, entries: alias.map(serialize) })))
     }
   }
   fs.writeFileSync(resultFile, JSON.stringify(sets))

@@ -442,6 +442,67 @@ test('não junta num ciclo o destino do servidor com o do build', (t) => {
   assert.deepEqual(list, [], output)
 })
 
+/** Dois arquivos que se importam por apelido, com uma configuração que diz para onde cada um leva. */
+const mutual = (part, aliases, files = {}) => ({
+  [`${part}/src/a.ts`]: "import 'para-b'\nexport {}\n",
+  [`${part}/src/b.ts`]: "import 'para-a'\nexport {}\n",
+  ...Object.fromEntries(
+    Object.entries(aliases).map(([config, code]) => [
+      config,
+      `const at = (file: string) => new URL(\`./src/\${file}.ts\`, import.meta.url).pathname\nconst IDA = { 'para-b': at('b') }\nconst VOLTA = { 'para-a': at('a') }\n${code}\nexport const usados = [IDA, VOLTA]\n`,
+    ]),
+  ),
+  ...files,
+})
+const tsconfig = (...names) =>
+  json({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', paths: Object.fromEntries(names.map((name) => [`para-${name}`, [`./src/${name}.ts`]])) } })
+
+const PARTIAL = {
+  'um apelido por comando': mutual('web', {
+    'web/vite.config.ts': "export default ({ command }: { command: string }) => ({ resolve: { alias: command === 'serve' ? IDA : VOLTA } })",
+  }),
+  'um apelido do Vite e outro do Vitest': mutual('web', {
+    'web/vite.config.ts': 'export default { resolve: { alias: IDA } }',
+    'web/vitest.config.ts': 'export default { resolve: { alias: VOLTA } }',
+  }),
+  'um apelido por configuração do Vitest': mutual('api', {
+    'api/vitest.config.mts': 'export default { test: { alias: IDA } }',
+    'api/vitest.integration.config.mts': 'export default { test: { alias: VOLTA } }',
+  }),
+}
+for (const [name, files] of Object.entries(PARTIAL)) {
+  test(`não fecha ciclo com apelidos que não valem juntos: ${name}`, (t) => {
+    const project = createProject(files)
+    t.after(project.remove)
+
+    const { list, output } = project.gates('G9')
+
+    assert.deepEqual(list, [], output)
+  })
+}
+
+const COMPLETE = {
+  'os dois no mesmo comando': mutual('web', {
+    'web/vite.config.ts': "export default ({ command }: { command: string }) => ({ resolve: { alias: command === 'serve' ? IDA : { ...IDA, ...VOLTA } } })",
+  }),
+  'só no modo de teste': mutual('web', {
+    'web/vite.config.ts': "export default ({ mode }: { mode: string }) => ({ resolve: { alias: mode === 'test' ? { ...IDA, ...VOLTA } : IDA } })",
+  }),
+  'o do teste com o geral': mutual('web', { 'web/vite.config.ts': 'export default { resolve: { alias: IDA }, test: { alias: VOLTA } }' }),
+  'um do Vite e outro do tsconfig': mutual('web', { 'web/vite.config.ts': 'export default { resolve: { alias: IDA } }' }, { 'web/tsconfig.json': tsconfig('a') }),
+  'só no tsconfig': mutual('web', { 'web/vite.config.ts': "export default { resolve: { alias: { 'para-a': at('c') } } }" }, { 'web/tsconfig.json': tsconfig('a', 'b'), 'web/src/c.ts': 'export {}\n' }),
+}
+for (const [name, files] of Object.entries(COMPLETE)) {
+  test(`fecha o ciclo com os apelidos que valem juntos: ${name}`, (t) => {
+    const project = createProject(files)
+    t.after(project.remove)
+
+    const { list, output } = project.gates('G9')
+
+    assert.deepEqual(list, ['G9 web/src/a.ts', 'G9 web/src/b.ts'], output)
+  })
+}
+
 test('não toma por apelido o texto montado em execução nem o caminho que não é arquivo', (t) => {
   const project = createProject({
     ...TARGETS,
