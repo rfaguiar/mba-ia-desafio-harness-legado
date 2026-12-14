@@ -31,6 +31,7 @@
 | 6 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 15 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-16`). 8 de 10 critérios. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T01-36-45Z.md`, sobre `8887017` |
 | 7 | `fix-runner` (autorizado) | `EVAL-AC06-16` corrigido: o TypeScript diz quais nomes de um módulo são lidos; gates 91/91, kit 19/19 `barrada` | `b4410b9` |
 | 7 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 16 casos anteriores, 162 plantios novos acusados e 51 casos legítimos aceitos. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T03-16-17Z.md`, sobre `af64837` |
+| Revisão | `code-review` e correção | 6 bugs corrigidos e spec atualizada; gates 100/100, kit 19/19 `barrada`, 52 linhas no legado | `dfc614e` a `ffe0432` |
 
 ### Desvios e premissas (implementação)
 
@@ -112,6 +113,8 @@ Em 2026-12-13, depois da segunda parada, o usuário autorizou todos os ciclos ne
 
 Os bugs e a spec são corrigidos numa rodada própria, com nova avaliação.
 
+Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da6146`, `e25ab70`, `5fd99fb`, `9393903`), a duplicação barata foi reunida (`549e635`) e a spec passou a descrever o que existe (`ffe0432`). A spec agora declara que um parâmetro sem uso com nome iniciado por `_` é aceito na G2; o enunciado exige variável ou import. Ficam sem mudança, por julgamento: `module-reads.mjs` e `knip-compilers.mjs` concentram muita lógica, e os ajustes internos do Knip pedem revisão a cada troca de versão.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -168,5 +171,7 @@ Os bugs e a spec são corrigidos numa rodada própria, com nova avaliação.
 | 28 | Avaliação do ciclo 5 | O avaliador chamou o kit com outro script ainda rodando (o kit recusou sem alterar nada), deixou um plantio ignorado pelo Git por algumas rodadas e refez dois plantios malfeitos | Nenhuma | - |
 | 29 | Ciclo 6 | O teste novo tinha uma configuração sem script que a usasse, então o vermelho inicial misturava duas causas; e a correção do `chdir` foi escrita antes do teste da suíte | Nenhuma | - |
 | 30 | Ciclo 0, achado na avaliação do ciclo 6 | O Knip dá todos os exports como usados quando o `import()` sai de uma função ou vai para variável já declarada, e os gates não compensavam | Regra própria e `gates/test/module-reads.test.mjs` | `b4410b9` |
-| 31 | Ciclos 0 a 7, achado no `code-review` | O reconhecimento de `importActual` foi escrito em dois lugares que divergiram: `vitest.importActual` escapava de G4, G6 e G7. Sete avaliações não viram | Correção e testes na rodada do `code-review` | - |
-| 32 | Ciclo 0, achado no `code-review` | Uma pasta temporária sem caminho real gerava G10 falsa quando o `TMPDIR` é symlink, como no macOS | Correção e teste na rodada do `code-review` | - |
+| 31 | Ciclos 0 a 7, achado no `code-review` | O reconhecimento de `importActual` foi escrito em dois lugares que divergiram: `vitest.importActual` escapava de G4, G6 e G7. Sete avaliações não viram | Um só reconhecedor, em `gates/lib/vitest-loads.mjs`, com testes | `dfc614e` |
+| 32 | Ciclo 0, achado no `code-review` | Uma pasta temporária sem caminho real gerava G10 falsa quando o `TMPDIR` é symlink, como no macOS | Um só auxiliar de pasta temporária, em `gates/lib/temporary.mjs`, com teste | `846144e` |
+| 33 | Correção do `code-review` | Um comando errado criou um arquivo vazio em `.claude/worktrees/`, fora da worktree da feature, e travou. O agente encerrou o comando e apagou o arquivo | Nenhuma | - |
+| 34 | Ciclo 7 e correção do `code-review` | Cinco pastas temporárias de um ensaio interrompido ficaram em `/tmp`, e o `code-simplifier` só rodou depois do sexto commit | Pastas: limpeza na interrupção do comando. `code-simplifier`: nenhuma | `5fd99fb` |
