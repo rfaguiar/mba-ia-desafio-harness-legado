@@ -449,6 +449,7 @@ test('só conta no import.meta.glob o export que ele lê, e nunca o de tipo', (t
     asterisco: [", { import: '*' }", [module], ['export type T = 1\n']],
     padrao: [", { import: 'default' }", ['export default 1\n', 'const a = 1\nexport { a as default }\n'], [module, 'export const a = 1\n']],
     nomeado: [", { 'import': `titulo`, eager: true }", ['export const titulo = 1\n'], [module]],
+    'com-crase': ['CRASE', [module], ['export type T = 1\n']],
     convertido: [", { import: 'default' } as const", ['export default 1\n'], [module]],
     'em-texto': [", { query: '?raw', import: 'default' }", ['export {}\n'], [module, 'export default 1\n']],
     'em-endereco': [", { as: 'url' }", ['export {}\n'], ['export default 1\n']],
@@ -468,11 +469,14 @@ test('só conta no import.meta.glob o export que ele lê, e nunca o de tipo', (t
   }
   const globs = Object.entries(folders).map(([folder, [options]]) => {
     const pattern = `'./${folder}/*.ts'`
+    if (options === 'CRASE') return `console.log(import.meta.glob([\`./${folder}/*.ts\`, \`!./${folder}/fora/*.ts\`]), import.meta.glob(\`~/crase-e-apelido/*.ts\`))`
     if (options !== null) return `console.log(import.meta.glob(${pattern}${options}))`
     return `console.log(import.meta.glob(${pattern}, { query: '?raw' }), class { static glob = String; a = new.target?.glob(${pattern}) })`
   })
   const { list, output } = listOf(t, {
     ...files,
+    'web/tsconfig.json': json({ compilerOptions: { baseUrl: '.', paths: { '~/*': ['src/*'] } } }),
+    'web/src/crase-e-apelido/usado.ts': 'export const a = 1\n',
     'web/src/fora/usado.ts': 'export const a = 1\n',
     'web/src/fora/excluido.ts': 'export const a = 1\n',
     'web/src/main.tsx': [

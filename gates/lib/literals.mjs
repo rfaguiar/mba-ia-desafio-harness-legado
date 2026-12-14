@@ -33,6 +33,12 @@ export const isImportMeta = (node) => node?.type === 'MetaProperty' && node.meta
 
 const isJoin = (node) => node?.type === 'BinaryExpression' && node.operator === '+'
 
+/** O texto escrito entre aspas ou entre crases sem interpolação. */
+export function fixedText(node) {
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) return node.quasis[0].value.cooked
+  return node?.type === 'Literal' && typeof node.value === 'string' ? node.value : undefined
+}
+
 const variables = new WeakMap()
 
 /** A variável que cada nome do código alcança, respeitado o escopo. */
@@ -72,7 +78,8 @@ function constantValue(node, parsed, seen = new Set()) {
 export function writtenText(expression, parsed, seen = []) {
   const node = bare(expression)
   const textOf = (part) => writtenText(part, parsed, seen)
-  if (node.type === 'Literal' && typeof node.value === 'string') return node.value
+  const fixed = fixedText(node)
+  if (fixed !== undefined) return fixed
   if (isJoin(node)) return textOf(node.left) + textOf(node.right)
   if (node.type === 'TemplateLiteral') {
     const interpolated = node.expressions.map(textOf)

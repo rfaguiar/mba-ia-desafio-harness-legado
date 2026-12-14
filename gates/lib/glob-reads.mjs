@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { aliasTargets } from './aliases.mjs'
-import { bare, globToRegExp, isImportMeta, walk, writtenText } from './literals.mjs'
+import { bare, fixedText, globToRegExp, isImportMeta, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listSources } from './sources.mjs'
 
@@ -35,6 +35,12 @@ function readerOf(asked) {
   return ({ name, type }) => !type && (asked === EVERY_NAME || asked === name || (name === EVERY_NAME && asked !== 'default'))
 }
 
+/** Os nós dos padrões de um `import.meta.glob`, ou nenhum quando o nó não é a chamada dele. */
+export function globPatterns({ type, callee, arguments: args }) {
+  const isGlob = type === 'CallExpression' && isImportMeta(callee.object) && callee.property.name === 'glob'
+  return isGlob ? [bare(args[0])?.elements ?? args[0]].flat().map(bare).filter((node) => fixedText(node) !== undefined) : []
+}
+
 /** Os `import.meta.glob` da parte: `loads` diz se ele carrega um arquivo, e `reads`, se lê um export dele. */
 export function globReads(root, aliases, part) {
   const found = []
@@ -49,14 +55,13 @@ export function globReads(root, aliases, part) {
   for (const from of listSources(root, part).filter((file) => !isBuilt(file))) {
     const parsed = parseSource(fs.readFileSync(path.join(root, from), 'utf8'), from)
     if (!parsed) continue
-    walk(parsed, ({ type, callee, arguments: args }) => {
-      if (type !== 'CallExpression' || !isImportMeta(callee.object) || callee.property.name !== 'glob') return
-      const written = [args[0]?.elements ?? args[0]].flat().map((argument) => argument?.value)
-      const patterns = written.filter((value) => typeof value === 'string')
+    walk(parsed, (node) => {
+      const patterns = globPatterns(node).map(fixedText)
+      if (patterns.length === 0) return
       const included = patterns.filter((pattern) => !pattern.startsWith('!')).map((pattern) => matcher(from, pattern))
       const excluded = patterns.filter((pattern) => pattern.startsWith('!')).map((pattern) => matcher(from, pattern.slice(1)))
       const loads = (file) => included.some((matches) => matches(file)) && !excluded.some((matches) => matches(file))
-      found.push({ loads, reads: readerOf(nameRead(args[1])) })
+      found.push({ loads, reads: readerOf(nameRead(node.arguments[1])) })
     })
   }
   return found

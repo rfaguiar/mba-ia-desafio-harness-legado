@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { exportName } from '../lib/module-reads.mjs'
 import { aliasTargets, findFile } from '../lib/aliases.mjs'
-import { walk } from '../lib/literals.mjs'
+import { globPatterns } from '../lib/glob-reads.mjs'
+import { fixedText, walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
 import { isBuilt, listSources } from '../lib/sources.mjs'
 import { findStyle, styleLoads } from '../lib/styles.mjs'
@@ -79,17 +80,19 @@ function rewriteCode(part, code, file) {
   }
   const edits = parsed.ast.comments.map(({ range }) => [range, comment(code.slice(...range))])
   const heads = importHeads(parsed)
+  const globs = new Set()
   walk(parsed, (node, parent) => {
     const effect = effectOnlyImport(node)
     if (effect) edits.push([[effect.range[1], effect.range[1]], ONLY_EFFECT])
-    const template = node.type === 'TemplateLiteral' && node.expressions.length === 0
-    const written = template ? node.quasis[0].value.cooked : node.value
-    if ((node.type !== 'Literal' && !template) || typeof written !== 'string') return
+    for (const pattern of globPatterns(node)) globs.add(pattern)
+    const written = fixedText(node)
+    if (written === undefined) return
     if (/^(Import|Export)(Specifier|AllDeclaration)$/.test(parent.type) && node !== parent.source) {
       edits.push([node.range, exportName(written)])
       return
     }
-    const target = unaliased(part, file, written)
+    // A ferramenta só lê o padrão do `import.meta.glob` que está entre aspas.
+    const target = unaliased(part, file, written) ?? (globs.has(node) ? written : undefined)
     if (target) edits.push([node.range, JSON.stringify(target)])
   })
   const kept = edits.filter(([[start, end]]) => !heads.some(([from, to]) => from <= start && end <= to))
