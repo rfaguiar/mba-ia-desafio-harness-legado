@@ -40,6 +40,7 @@
 | PR #5 | 2ª revisão do Copilot e correção | 4 comentários, todos procedentes e corrigidos, mais o glob com crase; kit 19/19 `barrada`, 52 linhas no legado | `8d188e8` a `cbe9aeb` |
 | PR #5 | `evaluator` | `fail`: 30 de 30 itens e todos os casos anteriores; 1 plantio novo falhou (`EVAL-AC06-18`, apelido do Vite para um pacote proibido, com o `tsconfig` apontando para um arquivo). 9 de 10 critérios. Não é regressão: `0313895` dava o mesmo | `eval-report-2026-12-14T16-52-29Z.md`, sobre `910faea` |
 | 9 | `fix-runner` (autorizado) | `EVAL-AC06-18` corrigido; sondagem de 256 combinações de apelido por regra e alvo; gates 146/146, kit 19/19 `barrada` | `0a39ff2`, `d283a54` e `8efc695` |
+| 9 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 18 casos anteriores, os achados do `code-review` e das duas revisões do Copilot. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T18-17-00Z.md`, sobre `b0b5498` |
 
 ### Desvios e premissas (implementação)
 
