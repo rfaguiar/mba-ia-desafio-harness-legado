@@ -60,5 +60,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
     assert.deepEqual(await ended, { code: null, by: signal })
     assert.ok(await until(() => !isAlive(pid), 3000), 'o processo do Vitest continua vivo')
+    const left = fs.readdirSync(env.TMPDIR).filter((name) => name.startsWith('balcao-'))
+    assert.deepEqual(left, [], 'ficou pasta temporária')
   })
 }

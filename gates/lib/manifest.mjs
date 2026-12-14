@@ -6,6 +6,8 @@ import { guard } from './tool.mjs'
 
 // Seções em que a ferramenta não acusa dependência sem uso.
 const UNREPORTED = ['optionalDependencies', 'peerDependencies']
+// A G10 não precisa dos valores do `.env`, e eles não devem ir para outra pasta.
+const SECRETS = /^\.env(?!\.example$)/
 export const SECTIONS = ['dependencies', 'devDependencies', ...UNREPORTED]
 
 export function readManifest(root, part) {
@@ -23,7 +25,8 @@ async function unusedInSections(root, part, manifest, runKnip) {
     const copy = path.join(temporary, part)
     const source = path.join(root, part)
     const skipped = ['node_modules', 'dist'].map((name) => path.join(source, name))
-    fs.cpSync(source, copy, { recursive: true, filter: (file) => !skipped.includes(file) })
+    const needed = (file) => !skipped.includes(file) && !SECRETS.test(path.basename(file))
+    fs.cpSync(source, copy, { recursive: true, filter: needed })
     fs.symlinkSync(path.join(source, 'node_modules'), path.join(copy, 'node_modules'))
     const merged = { ...manifest, dependencies: { ...moved, ...manifest.dependencies } }
     for (const section of [...UNREPORTED, 'peerDependenciesMeta']) delete merged[section]
