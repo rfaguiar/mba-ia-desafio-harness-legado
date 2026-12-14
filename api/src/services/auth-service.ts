@@ -1,9 +1,8 @@
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
+import { BusinessError } from '../domain/errors'
+import type { Role } from '../domain/ticket'
 import { UserRepository } from '../repositories/user-repository'
-
-export class EmailTakenError extends Error {}
-export class InvalidCredentialsError extends Error {}
 
 export const registerSchema = z.object({
   name: z.string().trim().min(1, 'Nome é obrigatório'),
@@ -16,7 +15,7 @@ export const loginSchema = z.object({
   password: z.string(),
 })
 
-export function serializeUser(user: any) {
+function serializeUser(user: { id: string; name: string; email: string; role: Role }) {
   return { id: user.id, name: user.name, email: user.email, role: user.role }
 }
 
@@ -25,7 +24,7 @@ export class AuthService {
 
   async register(input: z.infer<typeof registerSchema>) {
     const existing = await this.users.findByEmail(input.email)
-    if (existing) throw new EmailTakenError('E-mail já cadastrado')
+    if (existing) throw new BusinessError('email_taken', 'E-mail já cadastrado')
     const passwordHash = await bcrypt.hash(input.password, 10)
     const user = await this.users.create({ name: input.name, email: input.email, passwordHash, role: 'customer' })
     return serializeUser(user)
@@ -33,9 +32,15 @@ export class AuthService {
 
   async login(input: z.infer<typeof loginSchema>) {
     const user = await this.users.findByEmail(input.email)
-    if (!user) throw new InvalidCredentialsError('E-mail ou senha inválidos')
+    if (!user) throw new BusinessError('invalid_credentials', 'E-mail ou senha inválidos')
     const ok = await bcrypt.compare(input.password, user.passwordHash)
-    if (!ok) throw new InvalidCredentialsError('E-mail ou senha inválidos')
+    if (!ok) throw new BusinessError('invalid_credentials', 'E-mail ou senha inválidos')
+    return serializeUser(user)
+  }
+
+  async getCurrentUser(id: string) {
+    const user = await this.users.findById(id)
+    if (!user) throw new BusinessError('unauthorized', 'Usuário não encontrado')
     return serializeUser(user)
   }
 }

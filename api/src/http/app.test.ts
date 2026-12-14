@@ -1,24 +1,32 @@
-import type { AddressInfo } from 'node:net'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Services } from './services'
+import { startTestServer } from './test-server'
+
+// O app lê a configuração ao ser carregado. Os imports ficam no topo, e não dentro de um teste, porque carregar as
+// dependências numa instalação nova pode passar do tempo de um teste.
+vi.hoisted(() => {
+  vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
+})
 
 // A origem é respondida pelo CORS antes de qualquer rota: nada aqui consulta o banco.
 async function allowedOrigin() {
-  const { app } = await import('./app')
-  const server = app.listen(0)
+  const { createApp } = await import('./app')
+  const server = await startTestServer(createApp({} as Services))
   try {
-    await new Promise((resolve) => server.once('listening', resolve))
-    const { port } = server.address() as AddressInfo
-    const response = await fetch(`http://127.0.0.1:${port}/api/rota-inexistente`, { headers: { connection: 'close' } })
+    const response = await fetch(`${server.url}/api/rota-inexistente`)
     return response.headers.get('access-control-allow-origin')
   } finally {
-    await new Promise((resolve) => server.close(resolve))
+    await server.close()
   }
 }
 
 describe('origem aceita pela API', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+
   afterEach(() => {
     vi.unstubAllEnvs()
-    vi.resetModules()
   })
 
   it('aceita o front informado em WEB_ORIGIN', async () => {

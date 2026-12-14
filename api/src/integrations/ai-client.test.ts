@@ -1,5 +1,17 @@
-import { describe, expect, it } from 'vitest'
-import { classifyFake, classifyTicket, suggestReplyFake } from './ai-client'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AiClient, classifyFake, suggestReplyFake } from './ai-client'
+
+const openai = vi.hoisted(() => ({ created: vi.fn(), complete: vi.fn() }))
+
+vi.mock('openai', () => ({
+  default: class {
+    chat = { completions: { create: openai.complete } }
+
+    constructor(options: unknown) {
+      openai.created(options)
+    }
+  },
+}))
 
 describe('classifyFake', () => {
   it('classifica cobrança como billing', () => {
@@ -56,10 +68,58 @@ describe('classifyFake', () => {
   })
 })
 
-describe('classifyTicket', () => {
+describe('AiClient', () => {
   it('usa o fake por padrão', async () => {
-    const result = await classifyTicket({ title: 'Reembolso', description: 'Quero o reembolso da compra' })
+    const result = await new AiClient().classifyTicket({ title: 'Reembolso', description: 'Quero o reembolso da compra' })
     expect(result.category).toBe('billing')
+  })
+
+  it.each(['fake', 'OpenAI', 'qualquer'])('continua no fake com o modo "%s"', async (mode) => {
+    const client = new AiClient({ mode, apiKey: 'chave' })
+    expect(await client.suggestReply({ customerName: 'Maria', title: 'Erro', description: 'Não abre' })).toBe(
+      'Olá, Maria! Recebemos o seu chamado "Erro" e a nossa equipe já está analisando.',
+    )
+  })
+})
+
+describe('AiClient no modo openai', () => {
+  const ticket = { title: 'Reembolso', description: 'Quero o reembolso da compra' }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  function answer(content: string | null) {
+    openai.complete.mockResolvedValue({ choices: [{ message: { content } }] })
+  }
+
+  it('só cria o cliente da OpenAI quando há uma chamada', async () => {
+    answer('{"category":"billing","priority":"low"}')
+    const client = new AiClient({ mode: 'openai', apiKey: 'chave' })
+    expect(openai.created).not.toHaveBeenCalled()
+    expect(await client.classifyTicket(ticket)).toEqual({ category: 'billing', priority: 'low' })
+    expect(openai.created).toHaveBeenCalledWith({ apiKey: 'chave' })
+  })
+
+  it('recusa classificação fora do formato', async () => {
+    answer('{"category":"nada","priority":"low"}')
+    await expect(new AiClient({ mode: 'openai' }).classifyTicket(ticket)).rejects.toThrow('resposta da IA fora do formato')
+  })
+
+  it('pede a sugestão com o texto que a rota enviava, e devolve null sem conteúdo', async () => {
+    answer(null)
+    const client = new AiClient({ mode: 'openai' })
+    expect(await client.suggestReply({ customerName: 'Maria', ...ticket })).toBeNull()
+    expect(openai.complete).toHaveBeenCalledWith({
+      model: 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'system',
+          content: 'Você é um atendente de suporte. Escreva uma resposta curta e educada, em português, para o chamado.',
+        },
+        { role: 'user', content: 'Cliente: Maria\nTítulo: Reembolso\n\nQuero o reembolso da compra' },
+      ],
+    })
   })
 })
 

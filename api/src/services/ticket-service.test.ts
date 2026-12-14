@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { TicketService, formatTicketRef } from './ticket-service'
-import { HttpError } from '../http/errors'
-import { CurrentUser, Ticket } from '../domain/ticket'
+import { TicketService } from './ticket-service'
+import { BusinessError } from '../domain/errors'
+import { CurrentUser, formatTicketRef, Reply, Ticket } from '../domain/ticket'
 import { TicketFilter, TicketRepository, TicketUpdate } from '../repositories/ticket-repository'
 import { ReplyRepository } from '../repositories/reply-repository'
 
@@ -54,10 +54,15 @@ class FakeTicketRepository implements TicketRepository {
 }
 
 class FakeReplyRepository implements ReplyRepository {
-  items: any[] = []
+  items: Reply[] = []
 
   async create(data: { ticketId: string; authorId: string; body: string }) {
-    const reply = { id: `reply-${this.items.length + 1}`, ...data, createdAt: new Date() }
+    const reply: Reply = {
+      id: `reply-${this.items.length + 1}`,
+      ...data,
+      createdAt: new Date(),
+      author: { id: data.authorId, name: 'Autor', role: 'customer' },
+    }
     this.items.push(reply)
     return reply
   }
@@ -69,11 +74,10 @@ const agent: CurrentUser = { id: 'a1', role: 'agent' }
 const otherAgent: CurrentUser = { id: 'a2', role: 'agent' }
 const admin: CurrentUser = { id: 'adm', role: 'admin' }
 
-async function expectHttpError(promise: Promise<unknown>, status: number, code: string) {
-  const err: any = await promise.catch((e) => e)
-  expect(err).toBeInstanceOf(HttpError)
-  expect(err.status).toBe(status)
-  expect(err.code).toBe(code)
+async function expectBusinessError(promise: Promise<unknown>, code: string) {
+  const err = await promise.catch((e) => e)
+  expect(err).toBeInstanceOf(BusinessError)
+  expect(err).toMatchObject({ code })
 }
 
 describe('TicketService', () => {
@@ -99,12 +103,12 @@ describe('TicketService', () => {
   })
 
   it('não deixa atendente abrir chamado', async () => {
-    await expectHttpError(service.create(agent, valid), 403, 'forbidden')
+    await expectBusinessError(service.create(agent, valid), 'forbidden')
   })
 
   it('valida título e descrição', async () => {
-    await expectHttpError(service.create(customer, { title: 'Oi', description: valid.description }), 422, 'validation_error')
-    await expectHttpError(service.create(customer, { title: valid.title, description: 'curta' }), 422, 'validation_error')
+    await expectBusinessError(service.create(customer, { title: 'Oi', description: valid.description }), 'validation_error')
+    await expectBusinessError(service.create(customer, { title: valid.title, description: 'curta' }), 'validation_error')
   })
 
   it('cliente só lista os próprios chamados', async () => {
@@ -118,9 +122,39 @@ describe('TicketService', () => {
     expect(all.pageSize).toBe(20)
   })
 
+  it('status vazio não filtra, e status desconhecido ou repetido é recusado', async () => {
+    const ticket = await service.create(customer, valid)
+    await service.create(customer, valid)
+    await service.assign(agent, ticket.id)
+    expect((await service.list(customer, { status: '' })).total).toBe(2)
+    expect((await service.list(customer, { status: 'in_progress' })).total).toBe(1)
+    await expectBusinessError(service.list(customer, { status: 'zzz' }), 'validation_error')
+    await expectBusinessError(service.list(customer, { status: ['open', 'open'] }), 'validation_error')
+  })
+
+  it.each([
+    [undefined, 1],
+    ['', 1],
+    ['abc', 1],
+    ['0', 1],
+    ['-3', 1],
+    ['2', 2],
+    [['2', '3'], 2],
+  ])('página %j vale %i', async (page, expected) => {
+    expect((await service.list(agent, { page })).page).toBe(expected)
+  })
+
+  it('chamado que some entre as duas consultas do detalhe não vira 404', async () => {
+    const ticket = await service.create(customer, valid)
+    tickets.findByIdWithDetails = async () => null
+    const err = await service.getDetails(customer, ticket.id).catch((e) => e)
+    expect(err).toBeInstanceOf(Error)
+    expect(err).not.toBeInstanceOf(BusinessError)
+  })
+
   it('cliente recebe 404 no chamado de outro cliente', async () => {
     const ticket = await service.create(otherCustomer, valid)
-    await expectHttpError(service.getById(customer, ticket.id), 404, 'not_found')
+    await expectBusinessError(service.getById(customer, ticket.id), 'not_found')
   })
 
   it('atendente assume chamado aberto', async () => {
@@ -134,25 +168,33 @@ describe('TicketService', () => {
     const ticket = await service.create(customer, valid)
     await service.assign(agent, ticket.id)
     await service.resolve(agent, ticket.id)
-    await expectHttpError(service.assign(agent, ticket.id), 409, 'invalid_transition')
+    await expectBusinessError(service.assign(agent, ticket.id), 'invalid_transition')
   })
 
   it('cliente não assume chamado', async () => {
     const ticket = await service.create(customer, valid)
-    await expectHttpError(service.assign(customer, ticket.id), 403, 'forbidden')
+    await expectBusinessError(service.assign(customer, ticket.id), 'forbidden')
   })
 
   it('só quem assumiu resolve', async () => {
     const ticket = await service.create(customer, valid)
     await service.assign(agent, ticket.id)
-    await expectHttpError(service.resolve(otherAgent, ticket.id), 403, 'forbidden')
+    await expectBusinessError(service.resolve(otherAgent, ticket.id), 'forbidden')
     const resolved = await service.resolve(admin, ticket.id)
     expect(resolved.status).toBe('resolved')
   })
 
+  it('quem não assumiu recebe 403 antes do 409', async () => {
+    const ticket = await service.create(customer, valid)
+    await expectBusinessError(service.resolve(agent, ticket.id), 'forbidden')
+    await service.assign(agent, ticket.id)
+    await service.resolve(agent, ticket.id)
+    await expectBusinessError(service.resolve(otherAgent, ticket.id), 'forbidden')
+  })
+
   it('não resolve chamado que não está em andamento', async () => {
     const ticket = await service.create(customer, valid)
-    await expectHttpError(service.resolve(admin, ticket.id), 409, 'invalid_transition')
+    await expectBusinessError(service.resolve(admin, ticket.id), 'invalid_transition')
   })
 
   it('resposta do cliente reabre chamado resolvido mantendo o responsável', async () => {
@@ -175,7 +217,7 @@ describe('TicketService', () => {
 
   it('não aceita resposta vazia', async () => {
     const ticket = await service.create(customer, valid)
-    await expectHttpError(service.addReply(customer, ticket.id, { body: '' }), 422, 'validation_error')
+    await expectBusinessError(service.addReply(customer, ticket.id, { body: '' }), 'validation_error')
     expect(replies.items).toHaveLength(0)
   })
 
