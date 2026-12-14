@@ -61,3 +61,34 @@ function violationList(output) {
   while (start > 0 && /^G\d+ \S/.test(lines[start - 1])) start--
   return lines.slice(start)
 }
+
+export const SCRIPTS = { test: 'vitest run', 'test:integration': 'vitest run --config vitest.integration.config.mts' }
+export const json = (value) => `${JSON.stringify(value)}\n`
+
+/** Cada módulo com um arquivo que o usa, nas duas partes: na API por um teste, e no front a partir da entrada. */
+export function listOf(t, modules, files = {}) {
+  const names = Object.keys(modules)
+  const planted = names.flatMap((name) => {
+    const [source, use] = modules[name]
+    const content = use.replaceAll('MODULO', `./${name}`)
+    return [
+      [`api/src/${name}.ts`, `${source}\n`],
+      [`api/src/${name}.test.ts`, `${content}\n`],
+      [`web/src/${name}.ts`, `${source}\n`],
+      [`web/src/${name}.uso.ts`, `${content}\n`],
+    ]
+  })
+  const project = createProject({
+    'api/package.json': json({ name: 'api', private: true, scripts: SCRIPTS, devDependencies: { vitest: '*' } }),
+    'web/package.json': json({ name: 'web', private: true, scripts: { dev: 'vite' }, devDependencies: { vite: '*' } }),
+    'web/vite.config.ts': 'export default {}\n',
+    'web/index.html': '<script type="module" src="/src/main.tsx"></script>\n',
+    ...Object.fromEntries(planted),
+    'web/src/main.tsx': `${names.map((name) => `import './${name}.uso'`).join('\n')}\nexport {}\n`,
+    ...files,
+  })
+  t.after(project.remove)
+  return project.gates('G10')
+}
+
+export const inBothParts = (names) => ['api', 'web'].flatMap((part) => names.map((name) => `G10 ${part}/src/${name}.ts`)).sort()

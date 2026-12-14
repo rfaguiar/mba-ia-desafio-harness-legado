@@ -1,9 +1,11 @@
 // O que a ferramenta lê de cada arquivo: sem as marcações que escondem export e com os apelidos já resolvidos.
 import fs from 'node:fs'
 import path from 'node:path'
+import { exportName } from '../lib/module-reads.mjs'
 import { aliasTargets, findFile } from '../lib/aliases.mjs'
 import { walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
+import { listSources } from '../lib/sources.mjs'
 import { reexportCompilers } from './namespace-reexports.mjs'
 
 // A ferramenta deixa de acusar o export com uma destas marcações, em qualquer comentário, e não há opção para
@@ -60,6 +62,12 @@ function effectOnlyImport(node) {
   return found?.type === 'ImportExpression' ? found : undefined
 }
 
+/** O trecho de `vi.importActual` que, trocado por `import`, deixa o `import()` que ele é. A ferramenta não o conhece. */
+function importActual({ type, callee, typeArguments, arguments: args }) {
+  const known = type === 'CallExpression' && /^(vi|vitest)$/.test(callee.object?.name) && callee.property?.name === 'importActual'
+  return known && typeof args[0]?.value === 'string' ? [callee.range[0], (typeArguments ?? callee).range[1]] : undefined
+}
+
 function rewriteCode(part, code, file) {
   const parsed = parseSource(code, file)
   if (!parsed) return code.replace(EXEMPTING_TAG, '@_')
@@ -68,16 +76,24 @@ function rewriteCode(part, code, file) {
     return TYPESCRIPT.test(file) ? kept.replace(JSDOC_IMPORT, '$&_') : kept
   }
   const edits = parsed.ast.comments.map(({ range }) => [range, comment(code.slice(...range))])
-  walk(parsed, (node) => {
+  const heads = []
+  walk(parsed, (node, parent) => {
+    const actual = importActual(node)
+    if (actual) heads.push(actual)
     const effect = effectOnlyImport(node)
     if (effect) edits.push([[effect.range[1], effect.range[1]], ONLY_EFFECT])
     const template = node.type === 'TemplateLiteral' && node.expressions.length === 0
     const written = template ? node.quasis[0].value.cooked : node.value
     if ((node.type !== 'Literal' && !template) || typeof written !== 'string') return
+    if (/^(Import|Export)(Specifier|AllDeclaration)$/.test(parent.type) && node !== parent.source) {
+      edits.push([node.range, exportName(written)])
+      return
+    }
     const target = unaliased(part, file, written)
     if (target) edits.push([node.range, JSON.stringify(target)])
   })
-  return replace(code, edits)
+  const kept = edits.filter(([[start, end]]) => !heads.some(([from, to]) => from <= start && end <= to))
+  return replace(code, [...kept, ...heads.map((head) => [head, 'import'])])
 }
 
 /** Os `@import` e `composes ... from` de uma folha de estilo viram imports, que a ferramenta sabe seguir. */
@@ -89,6 +105,19 @@ function styleImports(part, source, file) {
       return `import '${(!sibling && unaliased(part, file, target)) || written}'`
     })
     .join('\n')
+}
+
+/** O texto que a ferramenta lê de cada arquivo de código da pasta conferida. */
+export function readSources() {
+  const part = path.relative(aliases.root, process.env.BALCAO_KNIP_DIR)
+  const files = listSources(aliases.root, part).filter((file) => !file.startsWith(`${part}/dist/`))
+  const read = compilers(part)
+  return new Map(
+    files.map((file) => {
+      const full = path.join(aliases.root, file)
+      return [full, read[path.extname(file).slice(1)](fs.readFileSync(full, 'utf8'), full)]
+    }),
+  )
 }
 
 export function compilers(part) {
