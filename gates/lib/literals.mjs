@@ -122,8 +122,8 @@ export function readLiterals(root, file, ignore = () => new Set()) {
   return [...quoted, ...urls]
 }
 
-/** O padrão de `import.meta.glob`, ou o de um texto com interpolação, como expressão regular. */
-export function globToRegExp(glob) {
+/** O texto com curinga ou com interpolação, fora de um `import.meta.glob`, como expressão regular. */
+export function wildcardToRegExp(glob) {
   const parts = glob.split(/(\*\*\/|\*\*|\*|\?|\{[^{}]*\})/)
   const source = parts.map((part) => {
     if (part === '**/') return '(?:.*/)?'

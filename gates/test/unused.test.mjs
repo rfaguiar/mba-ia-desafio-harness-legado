@@ -533,6 +533,30 @@ test('lê o import.meta.glob com a opção base, com ** e com exclusão por apel
   assert.deepEqual(list, unused.map((name) => `G10 web/src/${name}.ts`), output)
 })
 
+test('lê o padrão do import.meta.glob com a gramática do build do Vite', (t) => {
+  const one = 'export const a = 1\n'
+  const read = ['classe/a', 'classe/1', 'curinga/ab', 'aninhadas/a', 'aninhadas/bc', 'escape/[id]', '[slug]/vizinho', 'exclui/z', 'apelido/a1', 'oculto/a']
+  const unread = ['classe/A', 'curinga/abc', 'aninhadas/b', 'escape/i', 'exclui/a', 'extglob/a', 'apelido/b1', 'oculto/.b']
+  const { list, output } = listOf(t, {
+    ...Object.fromEntries([...read, ...unread].map((name) => [`web/src/${name}.ts`, one])),
+    'web/tsconfig.json': json({ compilerOptions: { paths: { '~/*': ['./src/*'] } } }),
+    'web/src/[slug]/pagina.ts': "console.log(import.meta.glob('./viz*.ts'))\n",
+    'web/src/main.tsx': [
+      "import './[slug]/pagina'",
+      "const aninhadas = import.meta.glob([",
+      "  // @public: comentário no meio da lista",
+      "  './aninhadas/{a,{bc,d}}.ts',",
+      '])',
+      "console.log(aninhadas, import.meta.glob('./classe/[a-z0-9].ts'), import.meta.glob('./curinga/??.ts'))",
+      "console.log(import.meta.glob('./escape/\\\\[id\\\\].ts'), import.meta.glob(['./exclui/*.ts', '!./exclui/[a-y].ts']))",
+      "console.log(import.meta.glob('./extglob/@(a|b).ts'), import.meta.glob('~/apelido/a?.ts'), import.meta.glob('./oculto/*.ts'))",
+      '',
+    ].join('\n'),
+  })
+
+  assert.deepEqual(list, unread.map((name) => `G10 web/src/${name}.ts`).sort(), output)
+})
+
 test('conta no import.meta.glob o que o barril carregado repassa, e só o que ele lê', (t) => {
   const { list, output } = listOf(t, {
     'web/src/main.tsx':

@@ -2,9 +2,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { aliasTargets } from './aliases.mjs'
-import { bare, fixedText, globToRegExp, isImportMeta, readLiterals, walk, writtenText } from './literals.mjs'
+import { bare, fixedText, isImportMeta, readLiterals, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listSources } from './sources.mjs'
+import { escapeGlob, globToRegExp } from './vite-glob.mjs'
 
 const EVERY_NAME = '*'
 // O arquivo chega como texto, endereço ou worker, e ninguém lê o que ele exporta.
@@ -48,12 +49,27 @@ export function globPatterns({ type, callee, arguments: args }) {
  * O caminho, a partir da raiz do repositório, de um padrão da chamada sem o `!`, ou undefined quando ele começa por
  * apelido. A opção `base` troca a pasta de onde parte o padrão relativo.
  */
-export function globPath(call, part, from, pattern) {
+function globPath(call, part, from, pattern) {
   // No build, o que começa por `**` só alcança a pasta da parte.
   if (/^(\/|\*\*)/.test(pattern)) return path.posix.join(part, pattern)
   if (!pattern.startsWith('.')) return undefined
   const base = fixedText(optionOf(call, 'base')) ?? '.'
-  return path.posix.join(base.startsWith('/') ? part : path.posix.dirname(from), base, pattern)
+  return path.posix.join(base.startsWith('/') ? part : escapeGlob(path.posix.dirname(from)), base, pattern)
+}
+
+/** Diz se a chamada, escrita no arquivo `from`, carrega um arquivo. */
+export function globLoads(aliases, part, from, call) {
+  const flags = { dot: optionOf(call, 'exhaustive')?.value === true, ignoreCase: optionOf(call, 'caseSensitive')?.value === false }
+  const expressions = (pattern) => {
+    const direct = globPath(call, part, from, pattern)
+    const targets = [...(direct ? [direct] : []), ...aliasTargets(aliases, from, pattern, { isGlob: true })]
+    return targets.map((target) => globToRegExp(target, flags))
+  }
+  const patterns = globPatterns(call).map(fixedText)
+  const included = patterns.filter((pattern) => !pattern.startsWith('!')).flatMap(expressions)
+  const excluded = patterns.filter((pattern) => pattern.startsWith('!')).flatMap((pattern) => expressions(pattern.slice(1)))
+  const matches = (list, file) => list.some((expression) => expression.test(file))
+  return (file) => file !== from && matches(included, file) && !matches(excluded, file)
 }
 
 /** Os textos do arquivo, sem os padrões de `import.meta.glob`: sozinho, um deles não diz o que a chamada exclui. */
@@ -71,23 +87,12 @@ export function literalsOutsideGlobs(root, file) {
  */
 export function globReads(root, aliases, part) {
   const found = []
-
-  function matcher(call, from, pattern) {
-    const direct = globPath(call, part, from, pattern)
-    const expressions = [...(direct ? [direct] : []), ...aliasTargets(aliases, from, pattern, { isGlob: true })].map(globToRegExp)
-    return (file) => expressions.some((expression) => expression.test(file))
-  }
-
   for (const from of listSources(root, part).filter((file) => !isBuilt(file))) {
     const parsed = parseSource(fs.readFileSync(path.join(root, from), 'utf8'), from)
     if (!parsed) continue
     walk(parsed, (node) => {
-      const patterns = globPatterns(node).map(fixedText)
-      if (patterns.length === 0) return
-      const included = patterns.filter((pattern) => !pattern.startsWith('!')).map((pattern) => matcher(node, from, pattern))
-      const excluded = patterns.filter((pattern) => pattern.startsWith('!')).map((pattern) => matcher(node, from, pattern.slice(1)))
-      const loads = (file) => included.some((matches) => matches(file)) && !excluded.some((matches) => matches(file))
-      found.push({ from, loads, reads: readerOf(nameRead(node)) })
+      if (globPatterns(node).length === 0) return
+      found.push({ from, loads: globLoads(aliases, part, from, node), reads: readerOf(nameRead(node)) })
     })
   }
   return found

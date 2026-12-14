@@ -4,7 +4,7 @@ import cruiser from '../config/dependency-cruiser.cjs'
 import { aliasTargets, EXTENSIONS, findFile } from './aliases.mjs'
 import { globReads, literalsOutsideGlobs } from './glob-reads.mjs'
 import { isIndirectReference, isLoaderMember, requireReferences } from './indirect-require.mjs'
-import { globToRegExp, readLiterals, walk, writtenText } from './literals.mjs'
+import { readLiterals, walk, wildcardToRegExp, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listFiles, listSources, PARTS, STYLE } from './sources.mjs'
 import { findStyle } from './styles.mjs'
@@ -113,7 +113,7 @@ function reachesApi(root, aliases, from, literal, apiFiles) {
   const style = STYLE.test(from)
   const reaches = (target, extensions, exists) => {
     if (GLOB.test(target)) {
-      const pattern = globToRegExp(target)
+      const pattern = wildcardToRegExp(target)
       return apiFiles.some((file) => pattern.test(file))
     }
     if (!/^api(\/|$)/.test(target)) return false

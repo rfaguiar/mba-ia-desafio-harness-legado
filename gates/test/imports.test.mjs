@@ -256,6 +256,37 @@ test('desconta do import.meta.glob o que ele mesmo exclui: G8', (t) => {
   assert.deepEqual(list.filter((line) => !line.endsWith('.json')), Object.keys(planted).map((name) => `G8 web/src/${name}.ts`).sort(), output)
 })
 
+test('lê o padrão do import.meta.glob com a gramática do build do Vite: G8', (t) => {
+  const glob = (...patterns) => `import.meta.glob(${JSON.stringify(patterns)})`
+  const domain = '../../api/src/domain'
+  const planted = {
+    'classe': glob(`${domain}/[a-z]apel.ts`),
+    'classe-negada': glob(`${domain}/[!x]apel.ts`),
+    'chaves-aninhadas': glob('../../{web,{api,outra}}/src/domain/pa{pel,}.ts'),
+    'chaves-com-curinga': glob(`${domain}/{nada,p*}.ts`),
+    'escape': glob(`${domain}/\\papel.ts`),
+    'exclui-outra-classe': glob(`${domain}/*.ts`, `!${domain}/[a-o]*.ts`),
+    // O Vite não lê extglob, e a exclusão não exclui nada.
+    'exclui-com-extglob': glob(`${domain}/*.ts`, `!${domain}/@(papel|outro).ts`),
+    'sem-caixa': "import.meta.glob('../../api/src/domain/PAPEL.ts', { caseSensitive: false })",
+  }
+  const accepted = {
+    'classe-de-outros': glob(`${domain}/[a-o]apel.ts`),
+    'exclui-a-classe': glob(`${domain}/*.ts`, `!${domain}/[a-z]*.ts`),
+    'exclui-por-chaves': glob(`${domain}/*.ts`, `!${domain}/{papel,o*}.ts`),
+    'com-extglob': glob(`${domain}/+(papel).ts`),
+    'com-caixa': glob(`${domain}/PAPEL.ts`),
+    '[id]/relativo': glob('./*.ts'),
+  }
+  const files = Object.entries({ ...planted, ...accepted }).map(([name, code]) => [`web/src/${name}.ts`, `export const a = ${code}\n`])
+  const project = createProject({ ...TARGETS, 'api/src/domain/papel.ts': 'export {}\n', ...Object.fromEntries(files) })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G8')
+
+  assert.deepEqual(list, Object.keys(planted).map((name) => `G8 web/src/${name}.ts`).sort(), output)
+})
+
 test('aceita no front o caminho que não alcança a API', (t) => {
   const project = createProject({
     ...TARGETS,

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { aliasTargets, loadAliases } from './aliases.mjs'
 import { globReads, literalsOutsideGlobs } from './glob-reads.mjs'
-import { globToRegExp, walk } from './literals.mjs'
+import { walk, wildcardToRegExp } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listFiles, SOURCE, STYLE } from './sources.mjs'
 import { findStyle } from './styles.mjs'
@@ -28,7 +28,7 @@ function isSnapshotInUse(root, file) {
   return used
 }
 
-const matches = (resolved, file) => (resolved.includes('*') ? globToRegExp(resolved).test(file) : resolved === file)
+const matches = (resolved, file) => (resolved.includes('*') ? wildcardToRegExp(resolved).test(file) : resolved === file)
 
 /** O texto, escrito no arquivo `from` da parte, aponta para o arquivo, direto ou por apelido. */
 function references(aliases, part, from, literal, file) {
@@ -70,7 +70,7 @@ function readsFromFolder({ from, literals, listsFolder, ownFolder }, file) {
   return literals.some((literal) => {
     const written = fromOwnFolder(literal)
     const name = path.posix.basename(written)
-    if (!/\*.*\.\w+$/.test(name) || !globToRegExp(name).test(path.posix.basename(file))) return false
+    if (!/\*.*\.\w+$/.test(name) || !wildcardToRegExp(name).test(path.posix.basename(file))) return false
     const own = written.includes('/') ? path.posix.dirname(written) : null
     if (own && own !== '.') return !own.includes('*') && namesFolder(from, own, folder)
     return cited || (ownFolder && folder === path.posix.dirname(from))

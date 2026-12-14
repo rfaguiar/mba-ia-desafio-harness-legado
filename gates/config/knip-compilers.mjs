@@ -3,11 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { exportName } from '../lib/module-reads.mjs'
 import { aliasTarget, findFile } from '../lib/aliases.mjs'
-import { globPath, globPatterns } from '../lib/glob-reads.mjs'
+import { globLoads, globPatterns } from '../lib/glob-reads.mjs'
 import { fixedText, walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
-import { isBuilt, listSources } from '../lib/sources.mjs'
+import { isBuilt, listFiles, listSources } from '../lib/sources.mjs'
 import { findStyle, styleLoads } from '../lib/styles.mjs'
+import { escapeGlob } from '../lib/vite-glob.mjs'
 import { vitestLoads } from '../lib/vitest-loads.mjs'
 import { reexportCompilers } from './namespace-reexports.mjs'
 
@@ -42,15 +43,19 @@ function unaliased(part, file, written, find = findFile) {
   return relativeTo(path.join(aliases.root, from), target)
 }
 
-/**
- * O padrão de um `import.meta.glob` como caminho relativo ao arquivo, com a opção `base` e os apelidos já resolvidos: a
- * ferramenta não conhece nenhum dos dois, e só lê o padrão que está entre aspas.
- */
-function plainGlob(call, part, file, written) {
-  const [, excluded, pattern] = written.match(/^(!?)(.*)$/s)
+const listed = new Map()
+
+/** Os arquivos da parte, lidos do disco uma vez só. */
+function filesOf(part) {
+  if (!listed.has(part)) listed.set(part, listFiles(aliases.root, part).filter((file) => !isBuilt(file)))
+  return listed.get(part)
+}
+
+/** Os arquivos que um `import.meta.glob` carrega, um a um: a ferramenta lê os padrões com outra gramática. */
+function globbedFiles(call, part, file) {
   const from = placeOf(part, file)
-  const target = globPath(call, part, from, pattern)
-  return excluded + (target ? relativeTo(from, target) : (unaliased(part, file, pattern) ?? pattern))
+  const loaded = filesOf(part).filter(globLoads(aliases, part, from, call))
+  return loaded.map((target) => escapeGlob(relativeTo(from, target)))
 }
 
 /** Troca trechos do código, do fim para o começo, para as posições continuarem valendo. */
@@ -90,24 +95,23 @@ function rewriteCode(part, code, file) {
     return TYPESCRIPT.test(file) ? kept.replace(JSDOC_IMPORT, '$&_') : kept
   }
   const edits = parsed.ast.comments.map(({ range }) => [range, comment(code.slice(...range))])
-  const heads = importHeads(parsed)
-  const globs = new Map()
+  // Os trechos trocados por inteiro, com o que houver dentro deles.
+  const whole = importHeads(parsed).map((head) => [head, 'import'])
   walk(parsed, (node, parent) => {
     const effect = effectOnlyImport(node)
     if (effect) edits.push([[effect.range[1], effect.range[1]], ONLY_EFFECT])
-    for (const pattern of globPatterns(node)) globs.set(pattern, node)
+    if (globPatterns(node).length > 0) whole.push([node.arguments[0].range, JSON.stringify(globbedFiles(node, part, file))])
     const written = fixedText(node)
     if (written === undefined) return
     if (/^(Import|Export)(Specifier|AllDeclaration)$/.test(parent.type) && node !== parent.source) {
       edits.push([node.range, exportName(written)])
       return
     }
-    const call = globs.get(node)
-    const target = call ? plainGlob(call, part, file, written) : unaliased(part, file, written)
+    const target = unaliased(part, file, written)
     if (target) edits.push([node.range, JSON.stringify(target)])
   })
-  const kept = edits.filter(([[start, end]]) => !heads.some(([from, to]) => from <= start && end <= to))
-  return replace(code, [...kept, ...heads.map((head) => [head, 'import'])])
+  const kept = edits.filter(([[start, end]]) => !whole.some(([[from, to]]) => from <= start && end <= to))
+  return replace(code, [...kept, ...whole])
 }
 
 /** As folhas que uma folha de estilo carrega viram imports, que a ferramenta sabe seguir. */
