@@ -16,10 +16,23 @@
 
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
+| 0 | `implement-feature` | 5 de 5 fases. Linhas nos gates por fase: 52, 31, 24, 16 e 0. Suíte do repositório base 51/51 ao fim de cada uma, 145 respostas reais iguais às de antes, kit 19/19 `barrada` | `3bdc309` a `5c24ed9` |
 
 ### Desvios e premissas
+
+- Dois arquivos fora do `Component Overview`: `api/src/http/services.ts` (tipo do que as rotas recebem; dentro de `app.ts` criaria um ciclo na G9) e `api/src/http/test-server.ts` (apoio dos testes HTTP).
+- A linha G10 de `ai-client.ts` saiu na fase 3, e não na última: a função sem uso virou método, que o gate não acusa. Ela passou a ser usada em `e863e1b`.
+- O `AttachmentService` recebe um tipo mínimo, só com `getById`, e não a classe `TicketService`.
+- Detalhe que some entre duas consultas continua 500, agora por erro explícito. Só o texto do log mudou.
+- PT-02 vai um pouco além da spec: o worker também falha ao iniciar com `NODE_ENV` fora da lista de `config/env.ts`. A subida remove essa variável.
+- PT-04 se confirmou: o npm 11 remarca campos `peer`. Só as entradas das dependências retiradas saíram dos lockfiles.
 
 ### Erros de agente
 
 | # | Quando | O que aconteceu | Mudança no harness | Hash |
 |---|---|---|---|---|
+| 1 | Ciclo 0, fases 1, 3 e 5 | Testes novos carregavam o app dentro do tempo limite do teste ou do preparo. Com disco frio, logo após instalar, a G3 falhava de vez em quando (1 de 3), o que quebraria a INT-02 | Os testes carregam as dependências no topo do arquivo. A regra ainda não está no guia de testes: candidata para a F07 | `5c24ed9` (correção, não é mudança no harness) |
+| 2 | Ciclo 0, fase 2 | A primeira falha dessa G3 foi deixada para trás: o script do agente sobrescreveu o log antes da leitura, e as repetições passaram. A causa só foi investigada no fim | Nenhuma. Candidata: o comando de gates guardar o log da execução com falha | - |
+| 3 | Ciclo 0, fase 2 | O agente deixou de exportar `TriageStatus` com o front ainda importando o tipo. A G1 acusou antes do commit | Nenhuma: o gate da F03 já barra | - |
+| 4 | Ciclo 0 | Erro de tipo em `ticket-service.test.ts`, acusado pela G1 antes do commit | Nenhuma: o gate da F03 já barra | - |
+| 5 | Ciclo 0 | Várias rodadas perdidas no navegador até medir que o clique do `agent-browser` não chegava à página. Dois cliques foram feitos por `element.click()` | Nenhuma. Candidata: registrar o contorno no guia | - |
