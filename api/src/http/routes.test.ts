@@ -6,7 +6,11 @@ import { BusinessError } from '../domain/errors'
 import type { Attachment, Reply, Ticket } from '../domain/ticket'
 import { callWithFakes } from './test-server'
 
-vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
+// O app lê a configuração ao ser carregado. Os imports ficam no topo, e não dentro de um teste, porque carregar as
+// dependências numa instalação nova pode passar do tempo de um teste.
+vi.hoisted(() => {
+  vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
+})
 
 const createdAt = new Date('2024-01-02T03:04:05.678Z')
 const updatedAt = new Date('2024-02-03T04:05:06.789Z')

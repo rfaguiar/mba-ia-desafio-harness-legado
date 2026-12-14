@@ -1,10 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { services } from '../composition/container'
+import { createApp } from './app'
+import { signToken } from './middlewares/auth'
 import { startTestServer } from './test-server'
 
 // O comportamento fixado aqui é o que a API já tinha, mesmo onde parece bug. Nenhum caso chega a precisar do banco: o
 // endereço dele não responde, e quem o consulta recebe 500 ou 503.
-vi.stubEnv('DATABASE_URL', 'postgresql://balcao:balcao@127.0.0.1:1/balcao')
-vi.stubEnv('JWT_SECRET', 'segredo-do-teste')
+//
+// O app lê a configuração ao ser carregado. Os imports ficam no topo, e não dentro de um teste, porque carregar as
+// dependências numa instalação nova pode passar do tempo de um teste.
+vi.hoisted(() => {
+  vi.stubEnv('DATABASE_URL', 'postgresql://balcao:balcao@127.0.0.1:1/balcao')
+  vi.stubEnv('JWT_SECRET', 'segredo-do-teste')
+})
 
 type Call = { method?: string; token?: string; json?: unknown; body?: BodyInit; headers?: Record<string, string> }
 
@@ -13,9 +21,6 @@ let tokens: Record<'customer' | 'agent' | 'admin', string>
 
 beforeAll(async () => {
   vi.spyOn(console, 'log').mockImplementation(() => {})
-  const { createApp } = await import('./app')
-  const { services } = await import('../composition/container')
-  const { signToken } = await import('./middlewares/auth')
   tokens = {
     customer: signToken({ id: 'c1', role: 'customer' }),
     agent: signToken({ id: 'a1', role: 'agent' }),

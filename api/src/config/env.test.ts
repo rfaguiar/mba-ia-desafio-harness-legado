@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// Cada teste recarrega só ./env: carregar a biblioteca numa instalação nova pode passar do tempo de um teste.
+import 'zod'
 
 async function loadEnv() {
   const { env } = await import('./env')

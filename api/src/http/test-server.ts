@@ -1,6 +1,8 @@
 import type { AddressInfo } from 'node:net'
 import type { Express } from 'express'
 import type { Role } from '../domain/ticket'
+import { createApp } from './app'
+import { signToken } from './middlewares/auth'
 import type { Services } from './services'
 
 type FakeServices = { [Name in keyof Services]?: Partial<Services[Name]> }
@@ -20,13 +22,8 @@ export async function startTestServer(app: Express) {
   }
 }
 
-/**
- * Faz uma chamada à API montada com serviços falsos, que precisam ter só o que a rota chamada usa. Quem usa define
- * DATABASE_URL antes, porque o app lê a configuração.
- */
+/** Faz uma chamada à API montada com serviços falsos, que precisam ter só o que a rota chamada usa. */
 export async function callWithFakes(fakes: FakeServices, path: string, init: RequestInit & { role?: Role } = {}) {
-  const { createApp } = await import('./app')
-  const { signToken } = await import('./middlewares/auth')
   const { role = 'agent', headers, ...options } = init
   const server = await startTestServer(createApp(fakes as Services))
   try {
