@@ -28,6 +28,9 @@ export function bare(node) {
   return wrapped ? bare(node.expression) : node
 }
 
+/** `import.meta`. O `new.target` tem o mesmo tipo de nó. */
+export const isImportMeta = (node) => node?.type === 'MetaProperty' && node.meta.name === 'import'
+
 const isJoin = (node) => node?.type === 'BinaryExpression' && node.operator === '+'
 
 const variables = new WeakMap()

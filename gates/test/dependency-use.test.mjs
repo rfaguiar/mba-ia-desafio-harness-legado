@@ -48,6 +48,8 @@ test('acusa o par opcional de um pacote usado quando nada no projeto o usa', (t)
   const { list, output } = listOf(t, {
     ...packages({ api: { dependencies: ['openai'], devDependencies: api }, web: { devDependencies: web } }),
     'api/src/main.ts': "import 'openai'\n",
+    // Parece `import.meta.dirname`, que só os tipos do Node declaram.
+    'web/src/main.tsx': 'class Conta {\n  static dirname = 1\n  valor = new.target?.dirname\n}\nconsole.log(Conta)\n',
   })
 
   assert.deepEqual(list, [...lines('api', [...api].sort()), ...lines('web', [...web].sort())], output)

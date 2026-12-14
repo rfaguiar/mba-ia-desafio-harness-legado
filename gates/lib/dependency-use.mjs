@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import { isBuiltin } from 'node:module'
 import path from 'node:path'
 import ts from 'typescript'
-import { escapeRegExp, readLiterals, walk } from './literals.mjs'
+import { escapeRegExp, isImportMeta, readLiterals, walk } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listFiles, SOURCE, VITE_CONFIG } from './sources.mjs'
 import { compilerOptions } from './tsconfig.mjs'
@@ -74,7 +74,7 @@ function usesNode(code, file) {
   let found = parsed.scopeManager.globalScope.through.some(({ identifier }) => NODE_GLOBALS.has(identifier.name))
   walk(parsed, (node) => {
     const loaded = loadedModule(node)
-    const meta = node.type === 'MemberExpression' && node.object.type === 'MetaProperty'
+    const meta = node.type === 'MemberExpression' && isImportMeta(node.object)
     found ||= (typeof loaded === 'string' && isBuiltin(loaded)) || (meta && /^(dirname|filename)$/.test(node.property.name))
   })
   return found

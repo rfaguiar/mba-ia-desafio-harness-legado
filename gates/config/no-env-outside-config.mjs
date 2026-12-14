@@ -1,3 +1,5 @@
+import { isImportMeta } from '../lib/literals.mjs'
+
 const PROCESS_MODULES = new Set(['process', 'node:process'])
 const HOLDERS = new Set(['Process', 'ImportMeta'])
 const GLOBAL_OBJECTS = new Set(['globalThis', 'global'])
@@ -65,7 +67,7 @@ export default {
     /** O objeto é `process` ou `import.meta`, mesmo com apelido ou conversão de tipo. */
     function holdsEnv(node) {
       if (WRAPPERS.has(node.type)) return holdsEnv(node.argument ?? node.expression)
-      if (node.type === 'MetaProperty' || isGlobalProcess(node)) return true
+      if (isImportMeta(node) || isGlobalProcess(node)) return true
       if ((node.type === 'CallExpression' || node.type === 'ImportExpression') && loadsProcess(node)) return true
       return isHolderType(services.getTypeAtLocation(node))
     }
@@ -166,7 +168,7 @@ export default {
         if (holdsEnv(source)) report(node)
       },
       MetaProperty(node) {
-        if (node.meta.name === 'import') checkUse(node)
+        if (isImportMeta(node)) checkUse(node)
       },
       ImportExpression(node) {
         if (loadsProcess(node)) checkUse(node)

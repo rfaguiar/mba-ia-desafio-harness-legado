@@ -114,6 +114,23 @@ test('aceita a leitura em config e o uso do valor fora dela', (t) => {
   assert.deepEqual(list, [])
 })
 
+test('não toma new.target por import.meta', (t) => {
+  const own = (read) => `export class Conta {\n  static env = 1\n  valor: unknown\n  constructor() {\n    ${read}\n  }\n}\n`
+  const project = createProject({
+    ...CLEAN,
+    'api/src/ponto.ts': own('this.valor = new.target.env'),
+    'web/src/ponto.ts': own('this.valor = new.target.env'),
+    'web/src/desestrutura.ts': own('const { env } = new.target\n    this.valor = env'),
+    'web/src/refletido.ts': own("this.valor = Reflect.get(new.target, 'env')"),
+    'web/src/meta.ts': own('this.valor = import.meta.env'),
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G5')
+
+  assert.deepEqual(list, ['G5 web/src/meta.ts'], output)
+})
+
 test('lê o ambiente também nos arquivos que o include do compilador deixa de fora', (t) => {
   const read = 'export const a = process.env.AI_MODE\n'
   const planted = { 'api/src/.oculto/a.ts': read, 'api/src/.b.ts': read, 'api/src/par.js': read }

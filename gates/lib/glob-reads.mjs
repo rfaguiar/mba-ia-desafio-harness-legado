@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { aliasTargets } from './aliases.mjs'
-import { bare, globToRegExp, walk, writtenText } from './literals.mjs'
+import { bare, globToRegExp, isImportMeta, walk, writtenText } from './literals.mjs'
 import { parseSource } from './parse.mjs'
 import { isBuilt, listSources } from './sources.mjs'
 
@@ -50,7 +50,7 @@ export function globReads(root, aliases, part) {
     const parsed = parseSource(fs.readFileSync(path.join(root, from), 'utf8'), from)
     if (!parsed) continue
     walk(parsed, ({ type, callee, arguments: args }) => {
-      if (type !== 'CallExpression' || callee.object?.type !== 'MetaProperty' || callee.property.name !== 'glob') return
+      if (type !== 'CallExpression' || !isImportMeta(callee.object) || callee.property.name !== 'glob') return
       const written = [args[0]?.elements ?? args[0]].flat().map((argument) => argument?.value)
       const patterns = written.filter((value) => typeof value === 'string')
       const included = patterns.filter((pattern) => !pattern.startsWith('!')).map((pattern) => matcher(from, pattern))

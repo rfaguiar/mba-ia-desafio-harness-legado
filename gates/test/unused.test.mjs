@@ -454,6 +454,7 @@ test('só conta no import.meta.glob o export que ele lê, e nunca o de tipo', (t
     'em-endereco': [", { as: 'url' }", ['export {}\n'], ['export default 1\n']],
     'em-consulta': [", { query: { raw: true } }", [], ['export default 1\n']],
     'com-dado': [", { query: { versao: '1' } }", ['export default 1\n'], []],
+    'de-outro-objeto': [null, [], ['export const a = 1\n']],
     desconhecido: [', { import: nome() }', [module], ['export type T = 1\n']],
   }
   const files = {}
@@ -465,7 +466,11 @@ test('só conta no import.meta.glob o export que ele lê, e nunca o de tipo', (t
       orphans.push(`G10 web/src/${folder}/sobra-${index}.ts`)
     })
   }
-  const globs = Object.entries(folders).map(([folder, [options]]) => `console.log(import.meta.glob('./${folder}/*.ts'${options}))`)
+  const globs = Object.entries(folders).map(([folder, [options]]) => {
+    const pattern = `'./${folder}/*.ts'`
+    if (options !== null) return `console.log(import.meta.glob(${pattern}${options}))`
+    return `console.log(import.meta.glob(${pattern}, { query: '?raw' }), class { static glob = String; a = new.target?.glob(${pattern}) })`
+  })
   const { list, output } = listOf(t, {
     ...files,
     'web/src/fora/usado.ts': 'export const a = 1\n',
