@@ -3,6 +3,7 @@
   "compilerOptions": {
     "typeRoots": ["../../web/node_modules/@types", "../../web/node_modules"],
     "allowJs": true,
-    "checkJs": true
+    "checkJs": true,
+    "skipLibCheck": false
   }
 }

@@ -53,12 +53,13 @@ test('conta configuração quebrada como falha da G1', (t) => {
 
 test('não deixa arquivo de declaração do projeto fora da verificação', (t) => {
   const declaration = 'export declare const prazo: TipoInexistente\n'
-  const project = createProject({ 'api/src/tipos.d.ts': declaration, 'web/src/tipos.d.ts': declaration })
+  const planted = ['api/prisma/tipos.d.ts', 'api/src/tipos.d.ts', 'api/tipos.d.ts', 'web/src/tipos.d.ts', 'web/tipos.d.ts']
+  const project = createProject(Object.fromEntries(planted.map((file) => [file, declaration])))
   t.after(project.remove)
 
   const { list } = project.gates('G1')
 
-  assert.deepEqual(list, ['G1 api/src/tipos.d.ts', 'G1 web/src/tipos.d.ts'])
+  assert.deepEqual(list, planted.map((file) => `G1 ${file}`))
 })
 
 test('verifica também o que o include do compilador deixa de fora', (t) => {
