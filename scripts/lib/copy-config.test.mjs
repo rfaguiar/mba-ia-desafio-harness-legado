@@ -157,3 +157,7 @@ test('avisa sobre os três valores de um .env vindo da primeira cópia', () => {
   fs.writeFileSync(envFile, EXAMPLE.replace('/tmp/balcao/uploads', '/copia-a/.balcao/uploads'))
   assert.deepEqual(loadCopyConfig(root).ignoredKeys, ['PORT', 'DATABASE_URL', 'UPLOAD_DIR'])
 })
+
+test('lista as ferramentas dos gates como parte com dependências', () => {
+  assert.equal(loadCopyConfig(root).gates.dir, path.join(root, 'gates'))
+})
