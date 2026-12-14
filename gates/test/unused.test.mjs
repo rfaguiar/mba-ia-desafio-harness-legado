@@ -285,6 +285,25 @@ test('aceita o arquivo e o export que o apelido só alcança no servidor ou no b
   assert.doesNotMatch(output, /b-prod\.ts sem uso/)
 })
 
+test('não conta como uso o que a folha de estilo só cita em comentário ou texto', (t) => {
+  const orphans = ['bloco.css', 'aberto.css', 'linha-scss.css', 'linha-less.css', 'texto.css', 'comentada.svg']
+  const used = ['depois-de-url.css', 'depois-de-texto.css', 'com-barras.css', 'usada.svg']
+  const { list, output } = listOf(t, {
+    ...Object.fromEntries([...orphans, ...used].map((file) => [`web/src/${file}`, '\n'])),
+    'web/src/main.tsx': "import './a.css'\nimport './b.scss'\nimport './c.less'\n",
+    'web/src/a.css': [
+      "/* @import './bloco.css'; don't */",
+      "@import url(https://exemplo.com/*.css); @import './depois-de-url.css';",
+      `.a { content: "/*"; background: url(usada.svg); } .b { content: "@import './texto.css'"; }`,
+      "@import './depois-de-texto.css'; /* aberto: @import './aberto.css';",
+    ].join('\n'),
+    'web/src/b.scss': "// @import './linha-scss.css'; don't\n// url(comentada.svg)\n@import url(//exemplo.com/a.css), './com-barras.css';\n@import './com-barras.css';\n",
+    'web/src/c.less': "// @import './linha-less.css';\n",
+  })
+
+  assert.deepEqual(list, orphans.map((file) => `G10 web/src/${file}`).sort(), output)
+})
+
 test('não acusa e-mail nem @ solto em comentário que não esconde nada', (t) => {
   const { code, list, output } = listOf(t, {
     ...withTest('contato', '// Dúvidas: suporte@beta.com.br ou admin@public.net, ou @alias\nexport const outro = usado'),

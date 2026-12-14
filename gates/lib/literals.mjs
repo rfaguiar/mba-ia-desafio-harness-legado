@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSource } from './parse.mjs'
 import { SOURCE, STYLE } from './sources.mjs'
+import { withoutComments } from './styles.mjs'
 
 const QUOTED = /(['"])((?:(?!\1)[^\n])*)\1/g
 const URL_WITHOUT_QUOTES = /url\(\s*([^'")\s]+)\s*\)/g
@@ -54,7 +55,7 @@ export function readLiterals(root, file) {
     return parsed ? codeLiterals(parsed) : []
   }
   if (!STYLE.test(file) && !/\.(html|json)$/.test(file)) return []
-  const text = read().replace(COMMENTS, ' ')
+  const text = STYLE.test(file) ? withoutComments(read(), file) : read().replace(COMMENTS, ' ')
   const quoted = [...text.matchAll(QUOTED)].map((match) => match[2])
   const urls = STYLE.test(file) ? [...text.matchAll(URL_WITHOUT_QUOTES)].map((match) => match[1]) : []
   return [...quoted, ...urls]

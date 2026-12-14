@@ -194,6 +194,21 @@ test('aceita no front o caminho que não alcança a API', (t) => {
   assert.deepEqual(list, [])
 })
 
+test('lê a folha de estilo sem os comentários e com os textos inteiros: G8', (t) => {
+  const target = '../../api/src/estilo-api.css'
+  const project = createProject({
+    ...TARGETS,
+    'web/src/comentada.css': `/* url(${target}) */\n`,
+    'web/src/comentada.scss': `// @use '${target}';\n`,
+    'web/src/usada.scss': `.a { content: "/*"; background: url(${target}); }\n/* fim */\n`,
+  })
+  t.after(project.remove)
+
+  const { list, output } = project.gates('G8')
+
+  assert.deepEqual(list, ['G8 web/src/usada.scss'], output)
+})
+
 test('segue o apelido de caminho do tsconfig da API', (t) => {
   const project = createProject({ ...TARGETS, 'api/src/http/apelido.ts': "import '@repos/dados'\n" })
   t.after(project.remove)

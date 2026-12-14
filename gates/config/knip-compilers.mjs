@@ -6,6 +6,7 @@ import { aliasTargets, findFile } from '../lib/aliases.mjs'
 import { walk } from '../lib/literals.mjs'
 import { parseSource } from '../lib/parse.mjs'
 import { isBuilt, listSources } from '../lib/sources.mjs'
+import { STRING, withoutComments } from '../lib/styles.mjs'
 import { vitestLoads } from '../lib/vitest-loads.mjs'
 import { reexportCompilers } from './namespace-reexports.mjs'
 
@@ -15,7 +16,11 @@ const EXEMPTING_TAG = /@(?=(public|beta|alias)(?![A-Za-z0-9_]))/g
 // Num arquivo TypeScript o compilador ignora o tipo citado em JSDoc, e a ferramenta o conta como uso.
 const JSDOC_IMPORT = /\bimport(?=\(\s*['"])|@import(?=\s[^'"]*['"])/g
 const TYPESCRIPT = /\.[cm]?tsx?$/
-const STYLE_IMPORT = /(?:@import\s+(?:url\(\s*)?|(?:\bcomposes|@value)\b[^;{}]*?\bfrom\s+)['"]?([^'")\s;]+)/g
+// O texto vem antes, para que um `@import` escrito dentro dele não conte.
+const STYLE_IMPORT = new RegExp(
+  `${STRING}|(?:@import\\s+(?:url\\(\\s*)?|(?:\\bcomposes|@value)\\b[^;{}]*?\\bfrom\\s+)['"]?([^'")\\s;]+)`,
+  'g',
+)
 
 const aliases = JSON.parse(process.env.BALCAO_ALIASES ?? '{}')
 
@@ -98,7 +103,8 @@ function rewriteCode(part, code, file) {
 
 /** Os `@import` e `composes ... from` de uma folha de estilo viram imports, que a ferramenta sabe seguir. */
 function styleImports(part, source, file) {
-  return [...source.matchAll(STYLE_IMPORT)]
+  return [...withoutComments(source, file).matchAll(STYLE_IMPORT)]
+    .filter(([, target]) => target)
     .map(([, target]) => {
       const sibling = fs.existsSync(path.resolve(path.dirname(file), target))
       const written = sibling && !target.startsWith('.') ? `./${target}` : target
