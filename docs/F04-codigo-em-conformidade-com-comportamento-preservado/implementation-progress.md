@@ -21,6 +21,7 @@
 | Revisão | `code-review` contra `origin/main` | Standards: 0 violações duras, 7 observações de julgamento. Spec: 0 achados relevantes, 2 observações baixas | - |
 | Revisão | Correção | Teste da ordem 403 antes do 409, middleware de autenticação pela tabela única de erros e nome do teste da sugestão; API 115/115, gates 0, kit 19/19 `barrada`, suíte base 51/51 | `b78c64f` e `80d9861` |
 | Revisão | `evaluator` | `clean`: 39 de 39 itens, 10 de 10 critérios. 646 casos de 401 e 403 contra `5192577`: 645 iguais, e o diferente é o cliente perdendo a resposta durante um envio grande, o que ocorre nas duas revisões | `eval-report-2026-12-14T22-36-12Z.md`, sobre `f77e491` |
+| PR #6 | 1ª revisão do Copilot | 1 comentário, sobre os documentos, e nenhum sobre código. Procede: o F04-AC01 vale na `main` e só pode ser confirmado depois do merge. As duas avaliações acima o contaram como verificado. A contagem certa é 9 de 10 critérios, com o AC01 aprovado na branch e pendente na `main` | Ver a avaliação seguinte |
 
 ### Desvios e premissas
 
@@ -56,3 +57,4 @@
 | 11 | Avaliação da revisão | O kit passou do limite de tempo, foi para segundo plano e rodou junto com a suíte e um plantio na mesma cópia, contra a regra de um processo pesado por vez. Tudo descartado e refeito em série | Nenhuma. Candidata: os gates recusarem rodar quando outra execução está ativa na mesma cópia | - |
 | 12 | Avaliação da revisão | A espera pela volta do banco não esperava de fato, e o script de comparação tinha um erro nos argumentos. Corrigidos e refeitos | Nenhuma | - |
 | 13 | Avaliação da revisão | O relatório gerado dizia "646 casos iguais", e o avaliador corrigiu à mão para 645 antes de entregar | Nenhuma | - |
+| 14 | Avaliações do ciclo 0 e da revisão, achado pelo Copilot | Os dois relatórios marcaram o F04-AC01, que vale na `main`, como verificado, e registraram mais adiante que a `main` não foi conferida. O coordenador repetiu "10 de 10" no diário e no PR | Avaliação substituta. Nenhuma mudança no harness ainda. Candidata: o guia de avaliação dizer que critério que só vale na `main` fica pendente até o merge | - |
