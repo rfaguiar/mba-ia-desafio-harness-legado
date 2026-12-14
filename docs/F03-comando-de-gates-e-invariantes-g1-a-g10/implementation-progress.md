@@ -35,6 +35,7 @@
 | Revisão | `evaluator` | `fail`: 30 de 30 itens, os 16 casos anteriores e os 6 achados do `code-review`; 1 plantio novo falhou (`EVAL-AC06-17`, teste que nunca termina não aparece com o arquivo). 9 de 10 critérios | `eval-report-2026-12-14T12-26-37Z.md`, sobre `e926125` |
 | 8 | `fix-runner` (autorizado) | `EVAL-AC06-17` corrigido; gates 107/107, kit 19/19 `barrada`; teste travado acusado em cerca de 63 s, antes 301 s | `6c72294` e `a2982e2` |
 | 8 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 17 casos anteriores e os 6 achados do `code-review`. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T12-54-13Z.md`, sobre `965be12` |
+| PR #5 | 1ª revisão do Copilot e correção | 6 comentários, todos procedentes e corrigidos, mais o limite da G4 com a pasta em constante; gates 118/118, kit 19/19 `barrada`, 52 linhas no legado | `3fdf61c` a `c463594` |
 
 ### Desvios e premissas (implementação)
 
@@ -125,6 +126,19 @@ Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da61
 - Arquivos novos: `gates/lib/vitest-progress.mjs` (no lugar de `unhandled-errors.mjs`) e `gates/lib/vitest-run.mjs`.
 - Limites: preparo de teste com mais de 60 s precisa de `hookTimeout` maior na configuração; `vi.mock` com fábrica importada de outro arquivo não é visto.
 
+### 1ª revisão do Copilot no PR #5 (sobre `3e5e7ca`)
+
+| Comentário | Correção |
+|---|---|
+| Só o primeiro destino do apelido chegava ao grafo | `3fdf61c`: uma análise por contexto de resolução |
+| `@use` e `@forward` ignorados | `e8feff1` |
+| `@import` em comentário contava como uso | `49e1741` |
+| Folha de estilo da API sem verificação | `03b446a` |
+| `web/tipos.d.ts` sem verificação semântica | `934ee03` |
+| `import.meta.glob` com `import` dispensava todos os exports | `feef951` |
+
+Também `c463594`, que não veio do Copilot: a constante do próprio arquivo entra no caminho montado, e a pasta em constante passa a sair como G4, G6, G7 ou G8, e não só como G2. Arquivos novos: `gates/lib/styles.mjs` e `gates/lib/glob-reads.mjs`.
+
 ## Segunda parada: o ciclo autorizado terminou reprovado
 
 **Estado:** `fail`. Sem push, sem PR e sem `code-review`. Nenhum quinto ciclo foi iniciado.
@@ -188,3 +202,6 @@ Resultado: os seis bugs foram corrigidos com teste (`dfc614e`, `846144e`, `0da61
 | 35 | Ciclo 0, achado na avaliação da revisão | No tempo limite, a G3 apontava só a configuração do Vitest, e não o teste que travou. Três avaliações listaram o laço infinito como não verificado, e ninguém o testou antes | Registro do andamento do Vitest, com testes | `a2982e2` |
 | 36 | Ciclo 8 | O primeiro dos dois commits entrou sem a suíte rodada só nele. O coordenador rodou depois num clone de `6c72294`: 100/100 | Nenhuma | - |
 | 37 | Avaliação do ciclo 8 | O avaliador iniciou um roteiro com outro ainda rodando no mesmo clone; descartou e refez o novo. Dois casos lentos terminaram durante a sobreposição e não foram repetidos | Nenhuma | - |
+| 38 | Ciclos 0 a 8, achado pelo Copilot | Seis lacunas que nenhuma avaliação viu: destino de apelido só do build, `@use`/`@forward`, `@import` em comentário, folha de estilo na API, `.d.ts` do front fora de `src/` e `import.meta.glob` com a opção `import` | Correções com teste | `3fdf61c` a `feef951` |
+| 39 | Correção da 1ª revisão do Copilot | O agente parou no limite de uso antes do relatório final. O coordenador leu o diff e rodou de novo as suítes e o kit | Nenhuma | - |
+| 40 | Coordenador | Um comando sem `cd` rodou o kit na pasta principal. O kit recusou a pasta com pendências e não alterou nada | Nenhuma | - |
