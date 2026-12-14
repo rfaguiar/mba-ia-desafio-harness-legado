@@ -30,6 +30,7 @@
 | 6 | `fix-runner` (autorizado) | `EVAL-AC06-15`, demais tolerâncias do Knip e `export *` sem uso corrigidos; gates 78/78, kit 19/19 `barrada` | `4c32360`, `f30cee7` e `fd8bcdd` |
 | 6 | `evaluator` | `fail`: 30 de 30 itens do contrato e os 15 casos anteriores; 1 plantio novo falhou (`EVAL-AC06-16`). 8 de 10 critérios. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T01-36-45Z.md`, sobre `8887017` |
 | 7 | `fix-runner` (autorizado) | `EVAL-AC06-16` corrigido: o TypeScript diz quais nomes de um módulo são lidos; gates 91/91, kit 19/19 `barrada` | `b4410b9` |
+| 7 | `evaluator` | `clean`: 30 de 30 itens, 10 de 10 critérios, os 16 casos anteriores, 162 plantios novos acusados e 51 casos legítimos aceitos. Com o legado corrigido num clone, `npm run gates` sai com 0 | `eval-report-2026-12-14T03-16-17Z.md`, sobre `af64837` |
 
 ### Desvios e premissas (implementação)
 
