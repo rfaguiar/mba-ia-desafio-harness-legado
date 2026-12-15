@@ -98,6 +98,8 @@ test('acusa o Prisma fora de repositories/ em cada forma: G12', (t) => {
     'api/src/composition/banco.ts': "export type Cliente = typeof import('@prisma/client')\n",
     'api/src/services/contagem.test.ts': load('importActual'),
     'api/src/services/automatico.test.ts': load('importMock'),
+    'api/src/services/original.test.ts':
+      "import { vi } from 'vitest'\nvi.mock('@prisma/client', async (importOriginal) => ({ ...(await importOriginal<object>()) }))\n",
     'api/src/services/emendado.ts': "const base = '@prisma'\nexport const a = import(`${base}/client`)\n",
   })
 })
@@ -130,6 +132,10 @@ test('acusa import de domain/ para fora em cada forma: G14', (t) => {
     'api/src/domain/emendado.ts': "const base = '../repositories'\nexport const a = import(`${base}/dados`)\n",
     'api/src/domain/carga.ts': "export type Ambiente = typeof import('../config/env')\n",
   })
+})
+
+test('acusa o teste em domain/ que importa vitest: G14', (t) => {
+  assertForbidden(t, 'G14', { 'api/src/domain/regra.test.ts': "import { expect, it } from 'vitest'\nit('soma', () => expect(1).toBe(1))\n" })
 })
 
 test('aceita import entre arquivos de domain/', (t) => {

@@ -8,8 +8,10 @@ import { listFiles, SOURCE } from './sources.mjs'
 const FOLDERS = ['api/src', 'web/src']
 const ALLOWED = /^(api|web)\/src\/config\//
 // `localhost` sem diferença de maiúsculas, também dentro de outra palavra; `127.0.0.1` em qualquer posição; `/tmp` no
-// início de um caminho absoluto, seguido de `/` ou do fim do texto.
-const ADDRESS = /localhost|127\.0\.0\.1|(?<![\w.\/-])\/tmp(?![\w.-])/gi
+// início de um caminho absoluto, também o de `file://`, seguido de `/` ou do fim do texto.
+const ADDRESS = /localhost|127\.0\.0\.1|(?:(?<![\w.\/-])|(?<=file:\/\/))\/tmp(?![\w.-])/gi
+// A mesma expressão sem `g`, que guardaria a posição entre um `test` e outro.
+const HAS_ADDRESS = new RegExp(ADDRESS.source, 'i')
 
 /** Um arquivo com byte nulo não é texto. */
 const isBinary = (content) => content.includes(0)
@@ -27,7 +29,7 @@ function findings(root, file) {
   const found = occurrences(text)
   if (!SOURCE.test(file)) return found
   if (!parseSource(text, file)) return [...found, 'erro de sintaxe impede conferir o texto montado']
-  const assembled = readLiterals(root, file).filter((literal) => new RegExp(ADDRESS.source, 'i').test(literal))
+  const assembled = readLiterals(root, file).filter((literal) => HAS_ADDRESS.test(literal))
   return [...found, ...assembled.map((literal) => `texto montado: ${literal}`)]
 }
 

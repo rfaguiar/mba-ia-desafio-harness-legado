@@ -251,6 +251,24 @@ test('não confunde nome local ou função da API com o global: G13', (t) => {
   assert.deepEqual(list, [])
 })
 
+test('não confunde o fetch de um objeto tipado por pacote instalado com o global: G13', (t) => {
+  const project = createProject({
+    ...CLEAN,
+    'node_modules/cliente-rede/package.json': '{ "name": "cliente-rede", "types": "index.d.ts" }\n',
+    'node_modules/cliente-rede/index.d.ts':
+      'export declare const cliente: { fetch(url: string): number; XMLHttpRequest: number }\n',
+    'web/src/pages/Pacote.ts':
+      "import { cliente } from 'cliente-rede'\nexport const a = () => cliente.fetch('/x') + cliente['fetch']('/y') + cliente.XMLHttpRequest\n",
+    'web/src/pages/Desestruturado.ts': "import { cliente } from 'cliente-rede'\nconst { fetch } = cliente\nexport const a = () => fetch('/x')\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
 test('aceita a rede em web/src/api/ e fora do front: G13', (t) => {
   const project = createProject({
     ...CLEAN,

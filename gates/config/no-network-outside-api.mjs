@@ -2,8 +2,8 @@ const NAMES = new Set(['fetch', 'XMLHttpRequest'])
 
 /**
  * Reconhece `fetch` e `XMLHttpRequest` pelo símbolo a que o código chega, e não pelo nome escrito: vale a declaração
- * global da biblioteca, pelo nome solto ou como propriedade de `window`, `globalThis` e `self`. Um nome declarado no
- * próprio arquivo ou importado de outro módulo não é o global.
+ * global da biblioteca do DOM, pelo nome solto ou como propriedade de `window`, `globalThis` e `self`. Um nome declarado
+ * no próprio arquivo, importado de outro módulo ou de um objeto tipado por um pacote instalado não é o global.
  */
 export default {
   meta: {
@@ -13,12 +13,13 @@ export default {
   },
   create(context) {
     const services = context.sourceCode.parserServices
-    const checker = services.program.getTypeChecker()
+    const { program } = services
+    const checker = program.getTypeChecker()
 
-    /** O símbolo vem de uma biblioteca instalada, como a do DOM. */
+    /** O símbolo tem declaração numa biblioteca padrão do TypeScript, como a do DOM (`lib.dom.d.ts`). */
     const isGlobal = (symbol) =>
       NAMES.has(symbol?.name) &&
-      symbol.declarations?.some((declaration) => declaration.getSourceFile().fileName.includes('/node_modules/'))
+      symbol.declarations?.some((declaration) => program.isSourceFileDefaultLibrary(declaration.getSourceFile()))
 
     function check(node, symbol) {
       if (isGlobal(symbol)) context.report({ node, messageId: 'network' })

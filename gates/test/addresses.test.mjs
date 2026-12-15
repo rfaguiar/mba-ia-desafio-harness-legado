@@ -21,6 +21,8 @@ test('acusa endereço e pasta em cada forma de escrever', (t) => {
     'api/src/http/porta.ts': 'export const a = `http://127.0.0.1:${4000}`\n',
     'api/src/jobs/limpeza.ts': "export const a = '/tmp/balcao/limpeza'\n",
     'api/src/jobs/so-pasta.ts': "export const a = '/tmp'\n",
+    'api/src/jobs/arquivo.ts': "export const a = 'file:///tmp/x'\n",
+    'web/src/utils/arquivo-pasta.ts': "export const a = 'FILE:///tmp'\n",
     'web/src/pages/Modelo.tsx': 'export const a = `/tmp/${1}`\n',
     'web/src/utils/destino.ts': "const host = 'localhost'\nexport const a = `http://${host}:4000`\n",
   })
@@ -63,6 +65,7 @@ test('aceita o endereço em config/ e o uso de os.tmpdir()', (t) => {
     'web/src/config/pasta.ts': "export const a = '/tmp/front'\n",
     'api/src/services/pasta-temporaria.ts': "import os from 'node:os'\nexport const a = os.tmpdir()\n",
     'api/src/services/parecido.ts': "export const a = '/var/tmp/x' + '/tmpfile' + 'local host'\n",
+    'api/src/services/outro-esquema.ts': "export const a = 'file:///var/tmp/x' + 'http://exemplo/tmp' + 'file://tmp'\n",
     'web/src/imagem.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0x6c, 0x6f, 0x63, 0x61, 0x6c, 0x68, 0x6f, 0x73, 0x74]),
     'api/prisma/seed.ts': "export const a = 'localhost'\n",
   })

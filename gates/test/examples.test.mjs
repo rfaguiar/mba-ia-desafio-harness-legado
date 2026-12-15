@@ -8,10 +8,12 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 const EXAMPLES = fileURLToPath(new URL('../examples.mjs', import.meta.url))
+const ORPHAN_AFTER = 1500
 
 // Gates falsos: cada arquivo de api/src e web/src que começa com `// regra=<ID>` vira a linha `<ID> <arquivo>`. Com o
-// arquivo `espera` na raiz, eles ficam presos depois de avisar que começaram.
+// arquivo `espera` na raiz, eles ficam presos depois de avisar que começaram e, se ninguém os encerrar, gravam `orfao`.
 const FAKE_GATES = `import fs from 'node:fs'
+const ORPHAN_AFTER = ${ORPHAN_AFTER}
 const list = (dir) => fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map((f) => dir + '/' + f).filter((f) => fs.statSync(f).isFile()) : []
 const lines = [...list('api/src'), ...list('web/src')].flatMap((file) => {
   const [, rule] = fs.readFileSync(file, 'utf8').match(/^\\/\\/ regra=(G\\d+)/) ?? []
@@ -19,6 +21,7 @@ const lines = [...list('api/src'), ...list('web/src')].flatMap((file) => {
 })
 if (fs.existsSync('espera') && lines.length > 0) {
   fs.writeFileSync('comecou', '')
+  setTimeout(() => fs.writeFileSync('orfao', ''), ORPHAN_AFTER)
   setInterval(() => {}, 1000)
 } else if (lines.length > 0) {
   console.log('Violações:\\n' + lines.sort().join('\\n'))
@@ -143,8 +146,8 @@ test('recusa regra fora de G11 a G14, com a lista válida', (t) => {
   assert.match(output, /Regra desconhecida: G4\. Regras válidas: G11, G12, G13, G14\./)
 })
 
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  test(`desfaz o exemplo em andamento na interrupção: ${signal}`, async (t) => {
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  test(`encerra os gates e desfaz o exemplo em andamento na interrupção: ${signal}`, async (t) => {
     const root = createRepo(t, { ...GOOD, espera: '' })
     const command = spawn(process.execPath, args(root, []), { cwd: root, stdio: 'ignore' })
     const ended = new Promise((resolve) => command.on('exit', (code, by) => resolve({ code, by })))
@@ -158,5 +161,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
     assert.deepEqual(await ended, { code: null, by: signal })
     assert.equal(git(root, 'status', '--porcelain'), '')
+    await wait(ORPHAN_AFTER + 500)
+    assert.ok(!fs.existsSync(path.join(root, 'orfao')), 'os gates continuaram rodando depois da interrupção')
   })
 }
