@@ -71,3 +71,9 @@
 |---|---|---|---|---|
 | 1 | Ciclo 0, `evaluator` | Criou a pasta das capturas com o horário local rotulado como UTC (`14-30-00Z`) e a renomeou para o run-id em UTC antes de escrever o relatório | Nenhuma | — |
 | 2 | Revisão, `fix-runner` | O teste novo de `GIT_*` (`e34cbf8`) lia o `README.md` real: falhava junto com qualquer mutação do README (um teste a mais nas mutações CLI-CHECK-04 e 06). Corrigido num commit seguinte, com texto montado no próprio teste | Nenhuma no harness; a correção é do teste | `6f7829c` |
+
+## Encerramento pós-merge 2026-12-15
+
+- PR #12 integrado na `main` do fork em 2026-12-15T20:05:18Z (merge `e8687f9`). REPO-DELIVERY-01 (F09-AC06) fica verificável e é verificado: o fork é público e a `main` remota é igual à local.
+- Conferência na `main`, num clone novo por HTTPS, seguindo o Fluxo do avaliador do `ENUNCIADO.md`: duas subidas seguidas sem erro e sem seed duplicada; worktree `copia-b` com portas, banco e anexos próprios; login, triagem ("Financeiro / prioridade Urgente") e anexo pelo front, cada cópia com os seus chamados; caixa-preta 51/51 contra as duas cópias; `npm run gates` passando; `kit-gates` 19/19 barradas; `npm run gates:exemplos` 4/4; hook bloqueando erro de tipo e variável sem uso; derrubada de uma cópia sem afetar a outra.
+- Estado em `docs/prd_progress.json`: a F09 passa a `done`, com `failure_reason` nulo e `completed_at` no horário do merge.
