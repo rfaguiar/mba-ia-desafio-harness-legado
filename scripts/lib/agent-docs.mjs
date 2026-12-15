@@ -1,10 +1,12 @@
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { runGit } from './commands.mjs'
 
-/** Os arquivos que o Git versiona na raiz, inclusive os do índice ainda sem commit. */
-function versionedFiles(root) {
-  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
+/** Os arquivos que o Git versiona na raiz, inclusive os do índice ainda sem commit. Falha quando o Git falha. */
+export function versionedFiles(root, git = runGit) {
+  const result = git(['ls-files', '-z'], root)
+  if (result.status !== 0) throw new Error(`git ls-files falhou em ${root}: ${result.stderr ?? result.error?.message}`)
+  return result.stdout.split('\0').filter(Boolean)
 }
 
 /** As pastas dos arquivos, como caminhos a partir da raiz terminados com barra. */
@@ -183,6 +185,11 @@ export function rulesMissingFrom(document, rules) {
   return rules.filter((rule) => !isDocumented(rule)).map(({ id }) => id)
 }
 
+/** Os trechos de `snippets` que o texto traz. */
+export function snippetsIn(text, snippets) {
+  return snippets.filter((snippet) => text.includes(snippet))
+}
+
 /** Instruções do `CLAUDE.md` do legado que não existem ou não valem mais. */
 const LEGACY = ['npm run migrate', 'kill -9', 'api/src/controllers', 'api/tests/', '5173']
 
@@ -191,6 +198,6 @@ export function entryProblems(text) {
   const imports = text.split('\n').some((line) => line.trim() === '@AGENTS.md')
   return [
     ...(imports ? [] : ['falta a linha @AGENTS.md']),
-    ...LEGACY.filter((snippet) => text.includes(snippet)).map((snippet) => `traz ${snippet}`),
+    ...snippetsIn(text, LEGACY).map((snippet) => `traz ${snippet}`),
   ]
 }

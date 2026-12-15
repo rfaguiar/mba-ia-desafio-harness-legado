@@ -12,6 +12,7 @@ import {
   incidentLinkProblems,
   legacyProblems,
   missingParts,
+  PARTS,
   ruleProblems,
 } from './readme.mjs'
 
@@ -21,7 +22,6 @@ const readme = () => read('README.md')
 const gatesReadme = () => read('gates/README.md')
 const fence = (...lines) => ['```bash', ...lines, '```'].join('\n')
 
-const PARTS = ['Como rodar', 'Contas da seed', 'Gates', 'Decisões', 'Registro de incidentes']
 const withParts = (parts) => `# Balcão\n\nIntrodução.\n\n${parts.map((part) => `## ${part}\n\nTexto.\n`).join('\n')}`
 
 test('acha as cinco partes na ordem', () => {
@@ -100,7 +100,8 @@ test('acusa regra ou motivação diferente de rules.mjs', () => {
   assert.deepEqual(ruleProblems(otherTool, RULES, gatesReadme()), ['G10'])
 })
 
-const EXAMPLES = [
+/** Cada regra própria com a pasta do exemplo e o destino que o manifesto cita. */
+const EXAMPLES_BY_RULE = [
   ['G11', 'G11-endereco-no-front', 'web/src/components/LinkDaApi.tsx'],
   ['G12', 'G12-prisma-no-servico', 'api/src/services/resumo-de-usuarios.ts'],
   ['G13', 'G13-fetch-na-pagina', 'web/src/pages/StatusDaApi.tsx'],
@@ -118,12 +119,23 @@ function exampleBlock([rule, folder, target], destination = target) {
 
 test('acusa exemplo sem bloco ou com destino diferente do manifesto', () => {
   const blocks = (examples) => examples.map((example) => exampleBlock(example)).join('\n')
-  assert.deepEqual(exampleProblems(blocks(EXAMPLES), ROOT), [])
-  assert.deepEqual(exampleProblems(blocks(EXAMPLES.filter(([rule]) => rule !== 'G13')), ROOT), ['G13'])
-  const moved = [exampleBlock(EXAMPLES[0], 'web/src/components/OutroLink.tsx'), blocks(EXAMPLES.slice(1))].join('\n')
+  assert.deepEqual(exampleProblems(blocks(EXAMPLES_BY_RULE), ROOT), [])
+  assert.deepEqual(exampleProblems(blocks(EXAMPLES_BY_RULE.filter(([rule]) => rule !== 'G13')), ROOT), ['G13'])
+  const moved = [
+    exampleBlock(EXAMPLES_BY_RULE[0], 'web/src/components/OutroLink.tsx'),
+    blocks(EXAMPLES_BY_RULE.slice(1)),
+  ].join('\n')
   assert.deepEqual(exampleProblems(moved, ROOT), ['G11'])
-  const withoutUndo = blocks(EXAMPLES).replace('rm api/src/domain/prazo-do-chamado.ts', '')
+  const withoutUndo = blocks(EXAMPLES_BY_RULE).replace('rm api/src/domain/prazo-do-chamado.ts', '')
   assert.deepEqual(exampleProblems(withoutUndo, ROOT), ['G14'])
+})
+
+test('lista os arquivos versionados sem as variáveis GIT_* herdadas, como dentro de um hook', (t) => {
+  const index = process.env.GIT_INDEX_FILE
+  process.env.GIT_INDEX_FILE = path.join(ROOT, '.git-indice-que-nao-existe')
+  t.after(() => (index === undefined ? delete process.env.GIT_INDEX_FILE : (process.env.GIT_INDEX_FILE = index)))
+  assert.deepEqual(exampleProblems(readme(), ROOT), [])
+  assert.deepEqual(missingPaths(checkableText(readme(), ROOT), ROOT), [])
 })
 
 const ACCOUNTS = `| Papel | E-mail | Senha |

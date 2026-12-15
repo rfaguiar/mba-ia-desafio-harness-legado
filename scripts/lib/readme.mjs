@@ -1,10 +1,9 @@
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { rulesMissingFrom } from './agent-docs.mjs'
+import { rulesMissingFrom, snippetsIn, versionedFiles } from './agent-docs.mjs'
 
 /** As partes que o PRD pede no README, nesta ordem. */
-const PARTS = ['Como rodar', 'Contas da seed', 'Gates', 'Decisões', 'Registro de incidentes']
+export const PARTS = ['Como rodar', 'Contas da seed', 'Gates', 'Decisões', 'Registro de incidentes']
 
 /** Instruções da subida manual que o harness substituiu. */
 const LEGACY = ['kill -9', 'lsof', 'docker compose up -d', 'docker compose down -v', 'npx prisma migrate deploy', '/tmp/balcao']
@@ -182,9 +181,7 @@ function appliesExample(block, { folder, rule, target }, versioned) {
 /** As regras de `gates/exemplos/*\/manifesto` sem um bloco de código que aplique, confira e desfaça o exemplo. */
 export function exampleProblems(text, root) {
   const { blocks } = splitBlocks(text)
-  const versioned = new Set(
-    execFileSync('git', ['ls-files', '-z', EXAMPLES], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean),
-  )
+  const versioned = new Set(versionedFiles(root))
   return examplesOf(root)
     .filter((example) => !blocks.some((block) => appliesExample(block, example, versioned)))
     .map(({ rule }) => rule)
@@ -233,5 +230,5 @@ export function incidentLinkProblems(text) {
 
 /** Os trechos da subida manual que o texto traz. */
 export function legacyProblems(text) {
-  return LEGACY.filter((snippet) => text.includes(snippet))
+  return snippetsIn(text, LEGACY)
 }

@@ -1,6 +1,7 @@
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { versionedFiles } from './agent-docs.mjs'
+import { runGit } from './commands.mjs'
 
 /** Os caminhos de cada parte do harness. Caminho terminado em barra é pasta; os outros são arquivos. */
 export const HARNESS_PARTS = {
@@ -18,15 +19,6 @@ const TITLE = /^## (INC-\d+)[ \t]+\S/
 
 /** Se o valor é uma das partes do harness, sem aceitar propriedades herdadas como `constructor`. */
 const isHarnessPart = (part) => Object.hasOwn(HARNESS_PARTS, part)
-
-/**
- * Roda o Git sem as variáveis `GIT_*` herdadas, como `GIT_DIR` ou `GIT_INDEX_FILE` de um hook, que fariam a consulta
- * ler outro repositório ou outro índice que não o de `cwd`.
- */
-function runGit(args, cwd) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
-  return spawnSync('git', args, { cwd, encoding: 'utf8', env })
-}
 
 /**
  * As entradas do registro: cada seção `## INC-...`, com os campos `- **<rótulo>:** <valor>` até o próximo `##`. Uma
@@ -58,11 +50,6 @@ function isInPart(file, part) {
   return HARNESS_PARTS[part].some((prefix) => (prefix.endsWith('/') ? file.startsWith(prefix) : file === prefix))
 }
 
-/** Os arquivos que o Git versiona em `root`, inclusive os do índice ainda sem commit. */
-function versionedFiles(root, git) {
-  return new Set(git(['ls-files', '-z'], root).stdout.split('\0').filter(Boolean))
-}
-
 /** O problema do caminho citado em `Anotado em`, ou `undefined` quando ele é versionado no Git e existe no disco. */
 function diaryProblem(id, diary, root, versioned) {
   const normalized = path.posix.normalize(diary)
@@ -83,7 +70,7 @@ export function formatProblems(text, root, git = runGit) {
   if (entries.length < MINIMUM_ENTRIES) {
     problems.push(`registro: tem ${entries.length} entradas, menos de ${MINIMUM_ENTRIES}`)
   }
-  const versioned = versionedFiles(root, git)
+  const versioned = new Set(versionedFiles(root, git))
   const seen = new Set()
   for (const { id, fields, repeated } of entries) {
     if (seen.has(id)) problems.push(`${id}: ID repetido`)
