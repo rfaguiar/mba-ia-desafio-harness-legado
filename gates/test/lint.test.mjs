@@ -224,6 +224,10 @@ test('acusa fetch e XMLHttpRequest globais em cada forma: G13', (t) => {
     'web/src/components/Busca.tsx': "const buscar = globalThis.fetch\nexport const a = () => buscar('/x')\n",
     'web/src/components/Renomeado.ts': "const { fetch: buscar } = window\nexport const a = () => buscar('/x')\n",
     'web/src/components/Abreviado.ts': "const { fetch } = globalThis\nexport const a = () => fetch('/x')\n",
+    'web/src/components/AspasSimples.ts': "const { 'fetch': buscar } = window\nexport const a = () => buscar('/x')\n",
+    'web/src/components/AspasDuplas.ts': 'const { "fetch": buscar } = globalThis\nexport const a = () => buscar(\'/x\')\n',
+    'web/src/utils/aspasSimples.ts': "const { 'XMLHttpRequest': Pedido } = self\nexport const a = () => new Pedido()\n",
+    'web/src/utils/aspasDuplas.ts': 'const { "XMLHttpRequest": Pedido } = window\nexport const a = () => new Pedido()\n',
     'web/src/utils/envio.ts': 'export const a = () => new XMLHttpRequest()\n',
     'web/src/utils/janela.ts': 'export const a = () => new window.XMLHttpRequest()\n',
     'web/src/utils/guardado.ts': 'const Pedido = XMLHttpRequest\nexport const a = () => new Pedido()\n',
@@ -241,6 +245,7 @@ test('não confunde nome local ou função da API com o global: G13', (t) => {
     'web/src/pages/Variavel.ts': 'const axios = { get: () => 1 }\nexport const a = () => axios.get()\n',
     'web/src/pages/Parametro.ts': 'export const a = (fetch: () => number) => fetch()\n',
     'web/src/pages/Objeto.ts': 'const loja = { fetch: () => 1 }\nexport const a = () => loja.fetch()\n',
+    'web/src/pages/ObjetoAspas.ts': "const loja = { fetch: () => 1 }\nconst { 'fetch': buscar } = loja\nexport const a = () => buscar()\n",
     'web/src/pages/Texto.ts': "export const a = 'fetch e XMLHttpRequest'\n",
   })
   t.after(project.remove)
@@ -260,6 +265,8 @@ test('não confunde o fetch de um objeto tipado por pacote instalado com o globa
     'web/src/pages/Pacote.ts':
       "import { cliente } from 'cliente-rede'\nexport const a = () => cliente.fetch('/x') + cliente['fetch']('/y') + cliente.XMLHttpRequest\n",
     'web/src/pages/Desestruturado.ts': "import { cliente } from 'cliente-rede'\nconst { fetch } = cliente\nexport const a = () => fetch('/x')\n",
+    'web/src/pages/Aspas.ts':
+      "import { cliente } from 'cliente-rede'\nconst { 'fetch': buscar, \"XMLHttpRequest\": Pedido } = cliente\nexport const a = () => buscar('/x') + Pedido\n",
   })
   t.after(project.remove)
 

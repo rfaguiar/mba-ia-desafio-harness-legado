@@ -35,9 +35,9 @@ export default {
       'MemberExpression[computed=true] > .property'(node) {
         if (NAMES.has(node.value ?? node.quasis?.[0]?.value.cooked)) check(node, symbolAt(node))
       },
-      // A desestruturação, também a abreviada: `const { fetch } = window`.
+      // A desestruturação, também a abreviada e a de chave entre aspas: `const { fetch } = window`, `{ 'fetch': f }`.
       'ObjectPattern > Property'(node) {
-        const name = node.computed ? node.key.value : node.key.name
+        const name = node.key.type === 'Identifier' && !node.computed ? node.key.name : node.key.value
         if (!NAMES.has(name)) return
         check(node, services.getTypeAtLocation(node.parent).getProperty(name))
       },
