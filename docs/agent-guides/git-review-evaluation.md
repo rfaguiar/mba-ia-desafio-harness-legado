@@ -203,4 +203,4 @@ Wave:
 
 ## Proibições
 
-Não use mock produtivo, commit red, runtime não exercitado, commit direto em `main`, rewrite da wave, autoavaliação como prova final ou expectativa alterada sem mudança válida do contrato.
+Não use mock produtivo, commit red, runtime não exercitado, commit direto em `main`, rewrite da wave, autoavaliação como prova final ou expectativa alterada sem mudança válida do contrato. O modo fake da IA, ligado sempre que `AI_MODE` não é `openai`, é comportamento do produto e fica: não conta como mock produtivo.
