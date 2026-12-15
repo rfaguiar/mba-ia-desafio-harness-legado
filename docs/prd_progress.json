@@ -104,12 +104,12 @@
         "F03",
         "F05"
       ],
-      "status": "implementing",
+      "status": "implemented",
       "cycles": 0,
       "failure_reason": null,
       "report_path": null,
       "started_at": "2026-12-15T12:14:49Z",
-      "updated_at": "2026-12-15T12:14:49Z",
+      "updated_at": "2026-12-15T12:32:08Z",
       "completed_at": null
     },
     "F08": {
