@@ -23,7 +23,8 @@
 | 0 | `implement-feature`, step 7 | Regra de lint `no-network-outside-api` (símbolo declarado em biblioteca instalada, inclusive por `window`, `globalThis`, `self`, colchetes, constante e desestruturação) e `axios` no dependency-cruiser e em `references.mjs`. Testes novos em `lint.test.mjs`, `imports.test.mjs` e `report.test.mjs` (red: lista vazia; green). Gates código 0 com G1–G10 e G12–G14; testes dos gates 169/170 depois de ajustar a expectativa do módulo `literals.mjs` quebrado (a G13 tem também a linha do lint) | `8761a22` |
 | 0 | `implement-feature`, step 8 | G11 em `gates/lib/addresses.mjs`: texto inteiro de todo arquivo de texto de `api/src/` e `web/src/` fora de `config/` (com comentários, CSS, JSON, HTML) e o texto montado com as constantes do arquivo; arquivo com erro de sintaxe sai como G11. `addresses.test.mjs` novo (red: "Regra desconhecida: G11"; green 6/6). Gates G1–G14 código 0; testes dos gates 175/176 (só a preexistente) | `a55939e` |
 | 0 | `implement-feature`, fim do stage 4 | `bash kit-gates/verificar.sh . "npm run gates"`: linha de base passou; 19/19 `barrada`; código 0 | `a55939e` |
-| 0 | `implement-feature`, step 9 | Um exemplo por regra em `gates/exemplos/` (manifesto e `.modelo`). Aplicado à mão, cada um sai só com a linha da regra dele e a G10 do arquivo novo; desfeito, gates código 0 | step 9 |
+| 0 | `implement-feature`, step 9 | Um exemplo por regra em `gates/exemplos/` (manifesto e `.modelo`). Aplicado à mão, cada um sai só com a linha da regra dele e a G10 do arquivo novo; desfeito, gates código 0 | `f78a714` |
+| 0 | `implement-feature`, step 10 | `gates/examples.mjs` e `npm run gates:exemplos`. `examples.test.mjs` 8/8; cada teste foi conferido por mutação (classificar sem a linha, não desfazer, não conferir o `git status`, não registrar a interrupção, sobrescrever o destino): toda mutação derruba ao menos um teste | step 10 |
 
 ### Desvios e premissas
 
@@ -33,6 +34,8 @@
 - Step 3 (desvio da PT-11): `await vi.hoisted(async () => import(...))` não compila na API, que usa `module: commonjs` (TS1378, G1). O `DATABASE_URL` dos testes passa a ser informado por dois módulos de teste importados antes do app, `api/src/http/test-database.ts` e `api/src/http/test-unreachable-database.ts`, que leem de `config/test-hosts.ts`. São dois arquivos fora do `Component Overview`. `responses.test.ts` mantém o `vi.hoisted` só para o `JWT_SECRET`.
 - Step 5: a tabela ganha G12 a G14 antes das verificações (steps 6 e 7), como o plano ordena. Nesse commit, as três aparecem como verificadas sem nenhuma ferramenta que as acuse ainda.
 - Step 7: com `gates/lib/literals.mjs` quebrado, a G13 sai duas vezes, uma por ferramenta (`gates/lib/literals.mjs` pelos imports e `gates/config/eslint.config.mjs` pelo lint, que também carrega `literals.mjs`). O teste do módulo quebrado ganhou essa linha esperada a mais; nenhuma expectativa foi retirada.
+- Step 10: o rascunho de `gates/examples.mjs` foi escrito antes de `examples.test.mjs`, contra o TDD. Para compensar, cada teste foi conferido por mutação do código (ver a linha do step 10 nos Ciclos).
+- Step 10: o comando recebe a raiz e o comando de gates pelas opções `--raiz` e `--gates`, que os testes usam com gates falsos; sem elas, valem a raiz do repositório e `npm run gates`.
 - Caixa-preta da base: primeira rodada, com os testes dos gates rodando ao mesmo tempo, teve 3 casos por tempo esgotado (5 s); a segunda, sem carga, passou 51/51.
 
 ### Erros de agente
