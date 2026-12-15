@@ -18,6 +18,7 @@
 |---|---|---|---|
 | 1 | implementador, fase 1 (hook) | `.githooks/pre-commit` (100755) e `scripts/lib/pre-commit.test.mjs` com 6 testes em repositório temporário; `npm test` 90/90 e `npm run gates` sem violação em G1 a G10 | commit da fase 1 |
 | 1 | implementador, fase 2, passo 2 (ativação) | `scripts/lib/git-hooks.mjs` e `scripts/lib/git-hooks.test.mjs` com 6 testes em repositório temporário; `npm test` 90/90 e `npm run gates` sem violação | commit do passo 2 |
+| 1 | implementador, fase 2, passo 3 (etapa da subida) | `scripts/up.mjs` com a etapa "Ativando o hook de commit" logo depois de "Preparando a configuração"; `npm test` 90/90 e `npm run gates` sem violação | commit do passo 3 |
 
 ### Desvios e premissas
 

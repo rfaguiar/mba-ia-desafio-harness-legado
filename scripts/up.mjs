@@ -3,6 +3,7 @@ import { publishedPort, run, succeeds } from './lib/commands.mjs'
 import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { assertContainerDatabase, startDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
+import { activateHook } from './lib/git-hooks.mjs'
 import { choosePorts, createPortRetry, readPorts } from './lib/ports.mjs'
 import { findProcesses, stopProcess } from './lib/processes.mjs'
 import { assertPortFree, describeServices, isUpToDate, startService, waitUntilReady } from './lib/services.mjs'
@@ -105,6 +106,11 @@ async function up() {
   ensureEnvFile(COPY_ROOT)
   // As portas aqui são as da subida anterior, ou as iniciais: só serve para o que não depende delas.
   const beforePorts = loadCopyConfig()
+
+  // Antes das dependências: se a subida parar depois daqui, o hook já bloqueia o commit e pede `npm run up`.
+  step('Ativando o hook de commit')
+  const hookWarning = activateHook(COPY_ROOT)
+  if (hookWarning) console.log(hookWarning)
 
   step('Conferindo as dependências')
   await prepareAllDependencies(beforePorts, describeServices(beforePorts))
