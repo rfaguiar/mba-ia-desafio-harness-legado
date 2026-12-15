@@ -241,6 +241,14 @@ test('acusa registro sem link', () => {
   ])
 })
 
+test('link do registro entre crases é texto, não link', () => {
+  const section = (body) => incidentLinkProblems(`## Registro de incidentes\n\n${body}\n`)
+  assert.deepEqual(section('`[docs/incidentes.md](docs/incidentes.md)`'), ['docs/incidentes.md'])
+  assert.deepEqual(section('``[registro](docs/incidentes.md)``'), ['docs/incidentes.md'])
+  assert.deepEqual(section('`x` ](docs/incidentes.md)'), ['docs/incidentes.md'])
+  assert.deepEqual(section('`docs/` e [docs/incidentes.md](docs/incidentes.md)'), [])
+})
+
 test('acusa instrução do legado', () => {
   assert.deepEqual(legacyProblems('Rode `npm run up`.\n'), [])
   assert.deepEqual(legacyProblems('Mate o processo com kill -9 <pid>.\nOs anexos ficam em `/tmp/balcao/uploads`.\n'), [

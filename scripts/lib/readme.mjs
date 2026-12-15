@@ -234,9 +234,13 @@ export function accountProblems(text, root) {
 /** O texto da parte `## <título>`, até o próximo título `##`. */
 const partText = (text, title) => sectionsOf(text).find((section) => section.title === title)?.body ?? ''
 
-/** `docs/incidentes.md`, se a parte "Registro de incidentes" não traz um link Markdown para ele. */
+/** O texto sem o código inline: cada trecho entre sequências iguais de crases, que o GitHub mostra como texto. */
+const withoutInlineCode = (text) => text.replace(/(`+)[^`][\s\S]*?(?<!`)\1(?!`)/g, '')
+
+/** `docs/incidentes.md`, se a parte "Registro de incidentes" não traz, fora de crases, um link Markdown para ele. */
 export function incidentLinkProblems(text) {
-  return partText(text, 'Registro de incidentes').includes(`](${INCIDENTS})`) ? [] : [INCIDENTS]
+  const link = /\[[^\]]*\]\(docs\/incidentes\.md\)/
+  return link.test(withoutInlineCode(partText(text, 'Registro de incidentes'))) ? [] : [INCIDENTS]
 }
 
 /** Os trechos da subida manual que o texto traz. */
