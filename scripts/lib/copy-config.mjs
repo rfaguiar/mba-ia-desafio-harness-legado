@@ -15,6 +15,11 @@ export function ensureEnvFile(root) {
   if (!fs.existsSync(envFile)) fs.copyFileSync(path.join(root, 'api/.env.example'), envFile)
 }
 
+/** A subida informa a pasta de anexos, então ela existe desde a subida, e não só a partir do primeiro anexo. */
+export function ensureUploadDir({ uploadDir }) {
+  fs.mkdirSync(uploadDir, { recursive: true })
+}
+
 /** Única origem de endereços, banco, pasta de anexos e ambiente dos processos da cópia. */
 export function loadCopyConfig(root = COPY_ROOT) {
   const apiDir = path.join(root, 'api')

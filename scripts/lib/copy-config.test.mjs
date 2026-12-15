@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
-import { ensureEnvFile, loadCopyConfig, processEnv } from './copy-config.mjs'
+import { ensureEnvFile, ensureUploadDir, loadCopyConfig, processEnv } from './copy-config.mjs'
 
 const EXAMPLE = `DATABASE_URL=postgresql://usuario:segredo@localhost:5432/balcao
 AI_MODE=fake
@@ -52,6 +52,15 @@ test('guarda os anexos dentro da cópia', () => {
   const config = loadCopyConfig(root)
   assert.equal(config.uploadDir, path.join(root, '.balcao/uploads'))
   assert.equal(config.api.settings.UPLOAD_DIR, path.join(root, '.balcao/uploads'))
+})
+
+test('cria a pasta de anexos que a subida informa, e preserva o que já está nela', () => {
+  const config = loadCopyConfig(root)
+  ensureUploadDir(config)
+  assert.ok(fs.statSync(config.uploadDir).isDirectory())
+  fs.writeFileSync(path.join(config.uploadDir, 'anexo.txt'), 'anexo')
+  ensureUploadDir(config)
+  assert.equal(fs.readFileSync(path.join(config.uploadDir, 'anexo.txt'), 'utf8'), 'anexo')
 })
 
 test('ignora variável solta no terminal', () => {
