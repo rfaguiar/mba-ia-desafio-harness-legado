@@ -21,6 +21,7 @@ module.exports = {
     forbidden('G8', { path: '^web/' }, { path: '^api/' }),
     forbidden('G9', { path: '^(api|web)/src/' }, { path: '^(api|web)/src/', circular: true }),
     forbidden('G12', { path: '^api/src/', pathNot: '^api/src/repositories/' }, { path: PRISMA }),
+    forbidden('G13', { path: '^web/src/', pathNot: '^web/src/api/' }, { path: packages('axios') }),
     // Tudo fora de domain/: arquivo do projeto, pacote, instalado ou não, e módulo do Node.
     forbidden('G14', { path: '^api/src/domain/' }, { pathNot: '^api/src/domain/' }),
   ],

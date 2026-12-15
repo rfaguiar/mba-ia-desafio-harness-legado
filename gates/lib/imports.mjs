@@ -6,10 +6,10 @@ import { checkUnparsed } from './unparsed.mjs'
 
 const CONFIG = 'gates/config/dependency-cruiser.cjs'
 const ALIASES = 'gates/config/alias-resolve.mjs'
-const RULES = ['G4', 'G6', 'G7', 'G8', 'G9', 'G12', 'G14']
+const RULES = ['G4', 'G6', 'G7', 'G8', 'G9', 'G12', 'G13', 'G14']
 
 export async function check({ root }) {
-  const references = guard(['G4', 'G6', 'G7', 'G8', 'G12', 'G14'], 'gates/lib/references.mjs', async () =>
+  const references = guard(['G4', 'G6', 'G7', 'G8', 'G12', 'G13', 'G14'], 'gates/lib/references.mjs', async () =>
     checkReferences(root, await loadAliases(root)),
   )
   const rules = RULES.map(ruleOf)

@@ -212,3 +212,56 @@ test('acusa any escrito em JSDoc no JavaScript', (t) => {
     'api/solto.mjs': "/** @type {?} */\nexport const a = 1\n",
   })
 })
+
+test('acusa fetch e XMLHttpRequest globais em cada forma: G13', (t) => {
+  assertEachIsReported(t, 'G13', {
+    'web/src/pages/Direto.tsx': "export const a = () => fetch('/x')\n",
+    'web/src/pages/Painel.tsx': "export const a = () => window.fetch('/x')\n",
+    'web/src/pages/Global.ts': "export const a = () => globalThis.fetch('/x')\n",
+    'web/src/pages/Proprio.ts': "export const a = () => self.fetch('/x')\n",
+    'web/src/pages/Colchete.ts': "export const a = () => window['fetch']('/x')\n",
+    'web/src/pages/ColcheteModelo.ts': 'export const a = () => globalThis[`fetch`](\'/x\')\n',
+    'web/src/components/Busca.tsx': "const buscar = globalThis.fetch\nexport const a = () => buscar('/x')\n",
+    'web/src/components/Renomeado.ts': "const { fetch: buscar } = window\nexport const a = () => buscar('/x')\n",
+    'web/src/components/Abreviado.ts': "const { fetch } = globalThis\nexport const a = () => fetch('/x')\n",
+    'web/src/utils/envio.ts': 'export const a = () => new XMLHttpRequest()\n',
+    'web/src/utils/janela.ts': 'export const a = () => new window.XMLHttpRequest()\n',
+    'web/src/utils/guardado.ts': 'const Pedido = XMLHttpRequest\nexport const a = () => new Pedido()\n',
+    'web/src/utils/tipo.ts': 'export type A = XMLHttpRequest\n',
+    'web/src/main.test.ts': "export const a = () => fetch('/x')\n",
+  })
+})
+
+test('não confunde nome local ou função da API com o global: G13', (t) => {
+  const project = createProject({
+    ...CLEAN,
+    'web/src/api/tickets.ts': 'export const fetchTickets = () => 1\nexport const listTickets = () => 2\n',
+    'web/src/pages/Lista.tsx':
+      "import { fetchTickets, listTickets } from '../api/tickets'\nfunction fetch() { return 1 }\nexport const a = () => fetch() + fetchTickets() + listTickets()\n",
+    'web/src/pages/Variavel.ts': 'const axios = { get: () => 1 }\nexport const a = () => axios.get()\n',
+    'web/src/pages/Parametro.ts': 'export const a = (fetch: () => number) => fetch()\n',
+    'web/src/pages/Objeto.ts': 'const loja = { fetch: () => 1 }\nexport const a = () => loja.fetch()\n',
+    'web/src/pages/Texto.ts': "export const a = 'fetch e XMLHttpRequest'\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('aceita a rede em web/src/api/ e fora do front: G13', (t) => {
+  const project = createProject({
+    ...CLEAN,
+    'web/src/api/saude.ts': "export const a = () => fetch('/x')\nexport const b = () => new XMLHttpRequest()\n",
+    'web/src/api/sub/janela.ts': "export const a = () => window.fetch('/x')\n",
+    'api/src/services/externo.ts': "export const a = () => fetch('http://x')\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})

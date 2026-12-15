@@ -2,15 +2,17 @@ import path from 'node:path'
 import { guard, requireExplained, runGateTool } from './tool.mjs'
 
 const CONFIG = 'gates/config/eslint.config.mjs'
-const ENV_RULE = 'gates/no-env-outside-config'
-// Os arquivos em que a configuração liga a regra da G5.
-const ENV_FILES = /^(api|web)\/src\/(?!config\/)/
+// As regras próprias do lint e os arquivos em que a configuração liga cada uma.
+const OWN_RULES = [
+  { rule: 'G5', ruleId: 'gates/no-env-outside-config', files: /^(api|web)\/src\/(?!config\/)/ },
+  { rule: 'G13', ruleId: 'gates/no-network-outside-api', files: /^web\/src\/(?!api\/)/ },
+]
 // Vazio de propósito: sem ele, o ESLint aplica um `eslint-suppressions.json` da raiz e esconde violações.
 const SUPPRESSIONS = 'gates/config/eslint-suppressions.json'
 
-/** Uma rodada do ESLint atende as duas regras: a da leitura de ambiente é G5, e o resto é G2. */
+/** Uma rodada do ESLint atende três regras: a da leitura de ambiente é G5, a da rede no front é G13, e o resto é G2. */
 export function check({ root }) {
-  return guard(['G2', 'G5'], CONFIG, async () => {
+  return guard(['G2', 'G5', 'G13'], CONFIG, async () => {
     const args = ['--config', CONFIG, '--suppressions-location', SUPPRESSIONS, '--format', 'json', 'api', 'web']
     const result = await runGateTool('eslint/bin/eslint.js', args, { cwd: root })
     // Aviso conta como violação, então toda mensagem entra.
@@ -24,10 +26,11 @@ export function check({ root }) {
 }
 
 function toViolations({ ruleId, fatal, file }) {
-  if (ruleId === ENV_RULE) return [{ rule: 'G5', file }]
-  // Com erro de sintaxe, nenhuma regra leu o arquivo, e a G5 também fica sem resposta.
-  const unread = fatal && ENV_FILES.test(file)
-  return unread ? [{ rule: 'G2', file }, { rule: 'G5', file }] : [{ rule: 'G2', file }]
+  const own = OWN_RULES.find((rule) => rule.ruleId === ruleId)
+  if (own) return [{ rule: own.rule, file }]
+  // Com erro de sintaxe, nenhuma regra leu o arquivo, e as próprias dele também ficam sem resposta.
+  const unread = fatal ? OWN_RULES.filter(({ files }) => files.test(file)).map(({ rule }) => ({ rule, file })) : []
+  return [{ rule: 'G2', file }, ...unread]
 }
 
 function formatDetail({ file, line = 0, column = 0, message, ruleId }) {

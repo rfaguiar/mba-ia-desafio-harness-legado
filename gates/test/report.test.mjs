@@ -63,10 +63,12 @@ test('mostra as outras regras quando uma ferramenta quebra', (t) => {
 
 // As regras que deixam de ser conferidas com cada arquivo quebrado, inclusive o que mais de uma ferramenta carrega.
 const BROKEN_MODULES = {
-  'gates/config/dependency-cruiser.cjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G12', 'G14'],
-  'gates/lib/literals.mjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G10', 'G12', 'G14'],
+  'gates/config/dependency-cruiser.cjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G12', 'G13', 'G14'],
+  'gates/lib/literals.mjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G10', 'G12', 'G13', 'G14'],
   'gates/lib/unit-tests.mjs': ['G3'],
 }
+// O lint também carrega literals.mjs, e a G13 tem uma linha de cada ferramenta: a do lint aponta a configuração dele.
+const BROKEN_ALSO = { 'gates/lib/literals.mjs': ['G13 gates/config/eslint.config.mjs'] }
 const BROKEN_FORMS = {
   'com erro de sintaxe': 'const = 1\n',
   'que falha ao carregar': "throw new Error('estourou')\n",
@@ -81,9 +83,15 @@ for (const [file, rules] of Object.entries(BROKEN_MODULES)) {
       const { code: exit, list, output } = project.gates('G1', ...rules)
 
       assert.equal(exit, 1, output)
-      assert.deepEqual(list, ['G1 api/src/erro.ts', ...rules.map((rule) => `${rule} ${file}`)], output)
+      const expected = [...rules.map((rule) => `${rule} ${file}`), ...(BROKEN_ALSO[file] ?? [])]
+      assert.deepEqual(list, ['G1 api/src/erro.ts', ...formatList(expected.map(toViolation))], output)
     })
   }
+}
+
+function toViolation(line) {
+  const [rule, file] = line.split(' ')
+  return { rule, file }
 }
 
 test('conta a ferramenta que falha sem dizer nada', (t) => {
@@ -137,6 +145,22 @@ test('aceita as regras próprias como argumento e recusa o resto', (t) => {
   assert.match(unknown.output, /Regras válidas: G1, .*G12, G13, G14\./)
 })
 
+test('junta numa só regra as linhas de duas ferramentas', (t) => {
+  const project = createProject({
+    'web/src/pages/Rede.tsx': "import axios from 'axios'\nexport const a = () => fetch('/x')\nexport default axios\n",
+    'web/src/pages/SoFetch.tsx': "export const a = () => fetch('/x')\n",
+    'web/src/pages/SoAxios.tsx': "import type { AxiosInstance } from 'axios'\nexport type A = AxiosInstance\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, ['G13 web/src/pages/Rede.tsx', 'G13 web/src/pages/SoAxios.tsx', 'G13 web/src/pages/SoFetch.tsx'])
+  assert.match(output, /web\/src\/pages\/Rede\.tsx:2:\d+ .*\(gates\/no-network-outside-api\)/)
+  assert.match(output, /G13 web\/src\/pages\/Rede\.tsx -> axios/)
+})
+
 test('para e manda rodar a subida quando faltam dependências', (t) => {
   const project = createProject()
   t.after(project.remove)
@@ -177,6 +201,7 @@ test('conta o arquivo com erro de sintaxe em cada regra que deixa de conferi-lo,
     G9: [...api, ...web, ...config],
     G10: everything,
     G12: [...api, 'api/src/config/env.ts'],
+    G13: [...web, 'web/src/config/env.ts'],
   }
 
   for (const [rule, files] of Object.entries(expected)) {

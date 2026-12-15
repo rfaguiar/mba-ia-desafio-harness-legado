@@ -82,9 +82,9 @@ function inspect(parsed) {
   return found
 }
 
-/** Vínculos que não passam por um import, nas regras de camada: G4, G6, G7, G12 e G14. */
+/** Vínculos que não passam por um import, nas regras de camada e de pacote: G4, G6, G7, G12, G13 e G14. */
 function layerReferences(root, aliases) {
-  const rules = ['G4', 'G6', 'G7', 'G12', 'G14'].map(ruleOf)
+  const rules = ['G4', 'G6', 'G7', 'G12', 'G13', 'G14'].map(ruleOf)
   const files = PARTS.flatMap((part) => listSources(root, part)).filter((file) => !isBuilt(file))
   return files.flatMap((file) => {
     const applicable = rules.filter((rule) => rule.applies(file))

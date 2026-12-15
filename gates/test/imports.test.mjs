@@ -148,6 +148,25 @@ test('aceita import entre arquivos de domain/', (t) => {
   assert.deepEqual(list, [])
 })
 
+test('acusa axios fora de web/src/api/, mesmo sem o pacote instalado: G13', (t) => {
+  assertForbidden(t, 'G13', {
+    ...everyForm('web/src/pages', 'axios', 'axios'),
+    'web/src/hooks/useDados.ts': "import type { AxiosInstance } from 'axios'\nexport type A = AxiosInstance\n",
+    'web/src/utils/subcaminho.ts': "import 'axios/unsafe/core/buildFullPath'\n",
+    'web/src/main.test.ts': "import axios from 'axios'\nexport default axios\n",
+  })
+})
+
+test('aceita axios em web/src/api/', (t) => {
+  const project = createProject({ 'web/src/api/cliente.ts': "import axios from 'axios'\nexport default axios\n" })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
 test('aceita import permitido', (t) => {
   const project = createProject({
     ...TARGETS,
