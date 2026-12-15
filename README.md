@@ -1,99 +1,179 @@
 # Balcão
 
-Central de chamados. Clientes abrem chamados, uma IA faz a triagem (categoria e prioridade) em segundo plano, atendentes assumem, respondem e resolvem, e o admin acompanha as estatísticas.
+O Balcão é uma central de chamados. Clientes abrem chamados, uma IA faz a triagem (categoria e prioridade) em segundo plano, atendentes assumem, respondem e resolvem, e o admin acompanha as estatísticas.
+
+Este repositório traz também o harness que deixa vários agentes de código trabalharem no Balcão ao mesmo tempo, cada um na própria cópia, com as mesmas regras conferidas antes de cada commit.
 
 - `api/`: API em Express + Prisma e o worker de triagem.
 - `web/`: front em React + Vite.
 - `blackbox/`: testes caixa-preta da API.
+- `gates/`: o comando de gates e as regras G1 a G14.
+- `scripts/`: a subida e a derrubada de uma cópia.
 
-## Pré-requisitos
+Agentes de código começam pelo [`AGENTS.md`](AGENTS.md), o índice deles.
 
-- Node.js 22 ou superior
-- Docker com `docker compose`
+## Como rodar
 
-## Como subir
+### Pré-requisitos
 
-Siga os passos na ordem. Cada parte roda em um terminal separado.
+- Linux ou macOS. No Windows, rode dentro do WSL.
+- Docker com o comando `docker compose`, em execução.
+- Git.
+- Node.js 22.13 ou mais novo, numa versão LTS.
 
-**1.** Na raiz do projeto, suba o banco (Postgres 16 na porta 5432, banco `balcao`, usuário e senha `balcao`):
+Nada mais é instalado na máquina: as dependências ficam dentro da cópia.
 
-```bash
-docker compose up -d
-```
+### Subir
 
-**2.** Instale as dependências da API e crie o `.env`:
-
-```bash
-cd api && npm install && cp .env.example .env
-```
-
-**3.** Ainda dentro de `api/`, rode as migrations e a seed:
+Na raiz de um clone:
 
 ```bash
-npx prisma migrate deploy && npm run seed
+npm run up
 ```
 
-**4.** Ainda dentro de `api/`, suba a API (porta 4000):
+O comando instala as dependências de cada parte pelos lockfiles, sobe o Postgres da cópia num container, aplica as migrations, carrega a seed, sobe a API, o worker de triagem e o front em segundo plano e ativa o hook de commit. Ele pode ser repetido com a cópia no ar: o que já está pronto continua como está, e a seed só cria o que falta.
+
+### O que a subida informa
+
+A subida termina com quatro linhas. Na primeira cópia de uma máquina sem conflito de porta, elas são assim:
+
+```text
+Cópia no ar:
+  API:    http://localhost:4000
+  Front:  http://localhost:5173
+  Banco:  localhost:5432/balcao
+  Anexos: /home/voce/balcao/.balcao/uploads
+
+Para encerrar: npm run down
+```
+
+- `API`: o endereço da API. Nos comandos abaixo, \<API\> é este valor.
+- `Front`: o endereço do front, para abrir no navegador.
+- `Banco`: o servidor e o nome do banco Postgres da cópia.
+- `Anexos`: a pasta, dentro da cópia, em que a API grava os anexos.
+
+Outra cópia, subida ao mesmo tempo, recebe outras portas, outro banco e outra pasta de anexos.
+
+### Derrubar
 
 ```bash
-npm run dev
+npm run down             # encerra só o que a subida desta cópia iniciou; banco e anexos ficam
+npm run down -- --wipe   # também apaga o banco e os anexos da cópia
 ```
 
-**5.** Em outro terminal, a partir da raiz, suba o worker de triagem:
+### Gates
 
 ```bash
-cd api && npm run worker
+npm run gates            # todas as regras, G1 a G14
+npm run gates -- G1 G2   # só as regras pedidas, pelo ID
 ```
 
-**6.** Em outro terminal, a partir da raiz, suba o front (porta 5173):
+Sem violação, o código de saída é 0. Com violação, a saída termina com uma lista de linhas `<ID> <arquivo>`, em que \<ID\> é a regra e \<arquivo\> é o caminho a partir da raiz, e o código de saída é 1. As regras estão em [Gates](#gates).
+
+### Hook de commit
+
+A subida ativa o hook `.githooks/pre-commit`, que roda `npm run gates` antes de cada commit e bloqueia o commit quando algum gate falha.
+
+### IA
+
+A API usa o modo fake por padrão (`AI_MODE=fake`, de `api/.env.example`): a triagem classifica os chamados por palavras-chave e não precisa de chave nenhuma.
+
+### Testes
 
 ```bash
-cd web && npm install && npm run dev
+npm test --prefix api                      # testes unitários da API
+npm test                                   # testes dos scripts e da documentação
+npm test --prefix gates                    # testes dos gates
+API_URL=<API> npm test --prefix blackbox   # suíte caixa-preta, com a cópia no ar
 ```
 
-Abra http://localhost:5173.
+### Mais de uma cópia
+
+Uma worktree do Git (`git worktree add ../copia-b`) é outra cópia. Dentro dela, `npm run up` sobe o Balcão com portas, banco e pasta de anexos próprios, sem mexer na primeira. Como isso funciona está em [Decisões](#decisões).
 
 ## Contas da seed
 
 | Papel | E-mail | Senha |
 |---|---|---|
 | admin | `admin@balcao.dev` | `Admin@123` |
-| atendente | `agente@balcao.dev` | `Agente@123` |
-| cliente | `cliente@balcao.dev` | `Cliente@123` |
+| atendente (`agent`) | `agente@balcao.dev` | `Agente@123` |
+| cliente (`customer`) | `cliente@balcao.dev` | `Cliente@123` |
 
-## IA
+## Gates
 
-Por padrão a API usa o modo fake (`AI_MODE=fake` no `.env`), que classifica os chamados por palavras-chave e não precisa de chave nenhuma. Para usar a OpenAI, coloque `AI_MODE=openai` e preencha `OPENAI_API_KEY`.
+`npm run gates` verifica as regras G1 a G14 em `api/` e `web/` e termina com a lista `<ID> <arquivo>` das violações, ou com os IDs verificados quando não há nenhuma. O texto de cada regra é o de `gates/lib/rules.mjs`, a lista que o comando usa.
 
-## Testes
+### Invariantes G1 a G10
 
-**Unitários**, dentro de `api/` (não precisam de banco):
+| ID | Regra | Ferramenta |
+|---|---|---|
+| G1 | Zero erro de tipo em api/ e em web/. | TypeScript (`tsc --noEmit`), com as opções de `gates/config/tsconfig.api.json`, `gates/config/tsconfig.api-tools.json`, `gates/config/tsconfig.web.json` e `gates/config/tsconfig.web-tools.json`; módulo `gates/lib/types.mjs` |
+| G2 | Lint sem erro e sem aviso em api/ e em web/. | ESLint com typescript-eslint, configurado em `gates/config/eslint.config.mjs`, sem arquivo de supressão (`gates/config/eslint-suppressions.json` fica vazio); módulo `gates/lib/lint.mjs` |
+| G3 | Os testes unitários da API rodam e passam. | Vitest, com `api/vitest.config.mts`, em cada `api/src/**/*.test.ts`; módulo `gates/lib/unit-tests.mjs` |
+| G4 | A camada HTTP não importa o Prisma nem os repositórios. | dependency-cruiser (`gates/config/dependency-cruiser.cjs`) e `gates/lib/references.mjs`, para o que não é import; módulo `gates/lib/imports.mjs` |
+| G5 | Variáveis de ambiente só são lidas em config/. | ESLint, com a regra própria `gates/config/no-env-outside-config.mjs`; módulo `gates/lib/lint.mjs` |
+| G6 | Os serviços não importam express, multer nem a camada HTTP. | dependency-cruiser (`gates/config/dependency-cruiser.cjs`) e `gates/lib/references.mjs`; módulo `gates/lib/imports.mjs` |
+| G7 | O pacote openai só é importado em api/src/integrations/. | dependency-cruiser (`gates/config/dependency-cruiser.cjs`) e `gates/lib/references.mjs`; módulo `gates/lib/imports.mjs` |
+| G8 | O front não importa arquivos da API. | dependency-cruiser (`gates/config/dependency-cruiser.cjs`) e `gates/lib/references.mjs`; módulo `gates/lib/imports.mjs` |
+| G9 | Não há import circular. | dependency-cruiser (`gates/config/dependency-cruiser.cjs`); módulo `gates/lib/imports.mjs` |
+| G10 | Não há arquivo, export nem dependência sem uso. | Knip, com `gates/config/knip.api.mjs` e `gates/config/knip.web.mjs`; módulo `gates/lib/unused.mjs` |
+
+### Regras próprias G11 a G14
+
+As dez invariantes deixam passar quatro desvios. A motivação diz qual desvio cada regra barra e que lacuna ela cobre.
+
+| ID | Regra | Motivação | Ferramenta |
+|---|---|---|---|
+| G11 | Em api/src/, localhost, 127.0.0.1 e caminhos em /tmp/ só aparecem em api/src/config/. Em web/src/, só aparecem em web/src/config/. | Endereço escrito à mão faz uma cópia falar com a outra ou gravar na pasta dela. A G5 barra a leitura da variável de ambiente, não o endereço escrito no código. | Verificação própria `gates/lib/addresses.mjs`, que lê o texto inteiro de cada arquivo |
+| G12 | Em api/src/, @prisma/client só é importado em api/src/repositories/, inclusive imports só de tipo. | Acesso ao banco espalhado cria conexões com configurações diferentes. A G4 só olha api/src/http/. | dependency-cruiser (`gates/config/dependency-cruiser.cjs`) e `gates/lib/references.mjs`, para o que não é import |
+| G13 | Em web/src/, fetch, XMLHttpRequest e axios só são usados em web/src/api/. | Página que chama a rede sozinha repete endereço, token e tratamento de erro. Nenhuma das dez invariantes trata de rede no front. | ESLint, com a regra própria `gates/config/no-network-outside-api.mjs`; dependency-cruiser e `gates/lib/references.mjs` para o pacote `axios` |
+| G14 | Nada em api/src/domain/ importa algo de fora de api/src/domain/, inclusive imports só de tipo. | Domínio ligado a banco, HTTP ou biblioteca arrasta esse vínculo para todas as camadas. G4 e G6 não olham domain/. | dependency-cruiser (`gates/config/dependency-cruiser.cjs`) e `gates/lib/references.mjs` |
+
+O detalhe de cada ferramenta e do formato da saída está em [`gates/README.md`](gates/README.md).
+
+### Aplicar os exemplos de violação
+
+Cada regra própria tem um exemplo em `gates/exemplos/`: um arquivo `.modelo` que, copiado para o destino sem o sufixo, faz os gates falharem com aquela regra. Comece com o `git status` limpo e rode os comandos na raiz do repositório. Cada bloco aplica o exemplo, roda os gates e desfaz.
+
+#### G11
 
 ```bash
-npm test
+cp gates/exemplos/G11-endereco-no-front/arquivos/web/src/components/LinkDaApi.tsx.modelo web/src/components/LinkDaApi.tsx
+npm run gates    # falha, e a lista traz: G11 web/src/components/LinkDaApi.tsx
+rm web/src/components/LinkDaApi.tsx
 ```
 
-**Integração**, dentro de `api/`. Eles usam um banco separado, `balcao_test`, que precisa ser criado e migrado na mão antes da primeira vez. Com o banco do passo 1 no ar, a partir da raiz:
+#### G12
 
 ```bash
-docker compose exec db psql -U balcao -c "CREATE DATABASE balcao_test"
-cd api
-DATABASE_URL=postgresql://balcao:balcao@localhost:5432/balcao_test npx prisma migrate deploy
-npm run test:integration
+cp gates/exemplos/G12-prisma-no-servico/arquivos/api/src/services/resumo-de-usuarios.ts.modelo api/src/services/resumo-de-usuarios.ts
+npm run gates    # falha, e a lista traz: G12 api/src/services/resumo-de-usuarios.ts
+rm api/src/services/resumo-de-usuarios.ts
 ```
 
-**Caixa-preta**, com a API e o worker no ar (passos 4 e 5), a partir da raiz:
+#### G13
 
 ```bash
-cd blackbox && npm install && npm test
+cp gates/exemplos/G13-fetch-na-pagina/arquivos/web/src/pages/StatusDaApi.tsx.modelo web/src/pages/StatusDaApi.tsx
+npm run gates    # falha, e a lista traz: G13 web/src/pages/StatusDaApi.tsx
+rm web/src/pages/StatusDaApi.tsx
 ```
 
-## Problemas comuns
+#### G14
 
-- **Porta 4000 ocupada**: tem outra API rodando. Descubra o processo com `lsof -i :4000` e mate com `kill -9 <pid>`.
-- **Porta 5173 ocupada**: o Vite não troca de porta sozinho. Mate o processo que está nela, do mesmo jeito.
-- **Porta 5432 ocupada**: provavelmente tem um Postgres instalado na máquina. Pare ele (`sudo service postgresql stop`) antes do passo 1.
-- **A seed falha com "Unique constraint failed"**: a seed já rodou nesse banco. Para começar do zero, rode `docker compose down -v` e volte ao passo 1.
-- **Chamado fica "Em triagem" para sempre**: o worker não está rodando. Veja o passo 5.
-- **Erro de CORS no navegador**: abra o front em `http://localhost:5173`, e não em `127.0.0.1`.
-- **Os anexos sumiram**: eles ficam em `/tmp/balcao/uploads`, que é apagado quando a máquina reinicia.
+```bash
+cp gates/exemplos/G14-dominio-importa-repositorio/arquivos/api/src/domain/prazo-do-chamado.ts.modelo api/src/domain/prazo-do-chamado.ts
+npm run gates    # falha, e a lista traz: G14 api/src/domain/prazo-do-chamado.ts
+rm api/src/domain/prazo-do-chamado.ts
+```
+
+Cada exemplo cria um arquivo que ninguém importa, então a lista também traz uma linha G10 desse arquivo. A linha da regra é o motivo da falha. Depois do `rm`, o `git status` volta limpo e `npm run gates` volta a passar.
+
+Para conferir os quatro de uma vez, ou só um deles:
+
+```bash
+npm run gates:exemplos           # aplica cada exemplo, confere a linha da regra e desfaz
+npm run gates:exemplos -- G13    # só o da G13
+```
+
+O comando recusa rodar com o `git status` sujo e termina com código 0 quando os quatro saem `barrada` e o repositório volta limpo. O formato dos exemplos está em [`gates/exemplos/README.md`](gates/exemplos/README.md).
