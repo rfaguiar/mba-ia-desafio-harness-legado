@@ -1,10 +1,12 @@
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { runGit } from './commands.mjs'
 
-/** Os arquivos que o Git versiona na raiz, inclusive os do índice ainda sem commit. */
-function versionedFiles(root) {
-  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
+/** Os arquivos que o Git versiona na raiz, inclusive os do índice ainda sem commit. Falha quando o Git falha. */
+export function versionedFiles(root, git = runGit) {
+  const result = git(['ls-files', '-z'], root)
+  if (result.status !== 0) throw new Error(`git ls-files falhou em ${root}: ${result.stderr ?? result.error?.message}`)
+  return result.stdout.split('\0').filter(Boolean)
 }
 
 /** As pastas dos arquivos, como caminhos a partir da raiz terminados com barra. */
@@ -29,14 +31,35 @@ function linkTargets(text) {
     .filter((target) => target && !/^[a-z]+:/i.test(target))
 }
 
-/** Os caminhos que o texto cita: começam por uma entrada versionada da raiz, sem o sufixo de linha `:N`. */
+/**
+ * Caminho relativo de arquivo ou pasta: a primeira pasta é um nome (letra ou `_`, com `.` opcional na frente), e o
+ * caminho termina com barra ou com extensão. Fica de fora o que começa por `/`, `../`, `~`, `$`, `@`, `<`, `-` ou traz
+ * `:` na primeira pasta, como URL, pacote, opção, placeholder e endereço.
+ */
+const RELATIVE_PATH = /^\.?[A-Za-z_][\w.-]*\/(?:\S*\/|\S*\.[A-Za-z0-9]+)?$/
+
+/** Os caminhos que o Git ignora na raiz, como o estado de execução da cópia. Falha quando o Git falha. */
+function ignoredPaths(paths, root) {
+  if (!paths.length) return new Set()
+  const result = runGit(['check-ignore', '--', ...paths], root)
+  if (result.status > 1) throw new Error(`git check-ignore falhou em ${root}: ${result.stderr ?? result.error?.message}`)
+  return new Set(result.stdout.split('\n').filter(Boolean))
+}
+
+/**
+ * Os caminhos que o texto cita, sem o sufixo de linha `:N`: os que começam por uma entrada versionada da raiz e os
+ * caminhos relativos de outra raiz que o Git não ignora.
+ */
 export function citedPaths(text, root) {
   const entries = [...new Set(versionedFiles(root).map((file) => file.split('/')[0]))]
-  const isPath = (candidate) => entries.some((entry) => candidate === entry || candidate.startsWith(`${entry}/`))
+  const isVersioned = (candidate) => entries.some((entry) => candidate === entry || candidate.startsWith(`${entry}/`))
   const candidates = [...codeSpans(text), ...linkTargets(text)]
     .filter((candidate) => !/\s/.test(candidate))
     .map((candidate) => candidate.replace(/:\d+(-\d+)?$/, ''))
-  return [...new Set(candidates.filter(isPath))]
+  const others = candidates.filter((candidate) => !isVersioned(candidate) && RELATIVE_PATH.test(candidate))
+  const ignored = ignoredPaths([...new Set(others)], root)
+  const isCited = (candidate) => isVersioned(candidate) || (RELATIVE_PATH.test(candidate) && !ignored.has(candidate))
+  return [...new Set(candidates.filter(isCited))]
 }
 
 /**
@@ -93,11 +116,11 @@ function prefixOf(words) {
 }
 
 /**
- * As partes do trecho separadas por `&&`, `||`, `;`, `|` e `&` fora de aspas; `null` se há substituição de
- * comando `$(` ou redirecionamento fora de aspas, que não dá para conferir.
+ * As partes do trecho separadas por `&&`, `||`, `;`, `|` e `&` fora de aspas, cada uma com as palavras e o operador
+ * que vem depois dela (vazio na última); `null` se há substituição de comando `$(` fora de aspas.
  */
-function chainedParts(span) {
-  const parts = ['']
+function splitChain(span) {
+  const parts = [{ text: '', after: '' }]
   let quote = null
   for (let i = 0; i < span.length; i++) {
     const char = span[i]
@@ -106,15 +129,46 @@ function chainedParts(span) {
     } else if (char === "'" || char === '"') quote = char
     else if (char === '$' && span[i + 1] === '(') return null
     else if ('&|;'.includes(char)) {
-      if ((char === '&' || char === '|') && span[i + 1] === char) i++
-      parts.push('')
+      const double = (char === '&' || char === '|') && span[i + 1] === char
+      parts.at(-1).after = double ? char + char : char
+      if (double) i++
+      parts.push({ text: '', after: '' })
       continue
     }
-    parts[parts.length - 1] += char
+    parts.at(-1).text += char
   }
-  const words = parts.map((part) => part.trim().split(/\s+/).filter(Boolean))
+  return parts.map(({ text, after }) => ({ words: text.trim().split(/\s+/).filter(Boolean), after }))
+}
+
+/** As partes de `splitChain`; `null` também se há redirecionamento fora de aspas, que não dá para conferir. */
+function chainedParts(span) {
+  const parts = splitChain(span)
   const isRedirect = (word) => /^(\d*>|<)/.test(word) && !/^<[^<>\s]+>/.test(word)
-  return words.some((part) => part.some(isRedirect)) ? null : words
+  return parts?.some(({ words }) => words.some(isRedirect)) ? null : parts
+}
+
+/**
+ * Os `cd` que valem antes de cada parte e os que valem depois do trecho, como num terminal. Um `cd` num pipeline
+ * (`|`) roda num subshell e não muda a pasta de ninguém; a lista que termina em `&` roda em segundo plano, e a pasta
+ * volta à de antes dela.
+ */
+function cdsAlong(parts) {
+  let cds = []
+  let listStart = cds
+  const before = parts.map(({ words, after }, i) => {
+    const current = cds
+    if (words[0] === 'cd' && parts[i - 1]?.after !== '|' && after !== '|') cds = [...cds, words]
+    if (after === '&') cds = listStart
+    if (after === ';' || after === '&') listStart = cds
+    return current
+  })
+  return { before, after: cds }
+}
+
+/** Os `cd <pasta>` do comando que ainda valem depois dele, como num terminal; nenhum se há `$(`. */
+export function lastingCds(command) {
+  const parts = splitChain(command)
+  return parts ? cdsAlong(parts).after.map((words) => words.join(' ')) : []
 }
 
 /** As palavras do comando sem as atribuições `NOME=valor` iniciais. */
@@ -123,30 +177,52 @@ function withoutAssignments(words) {
   return index === -1 ? [] : words.slice(index)
 }
 
-/** O script e a pasta do `package.json` de um comando npm; sem script se a forma não é reconhecida. */
-function npmCommand(words) {
-  if (words[0] !== 'npm') return { folder: '.', script: undefined }
+/**
+ * O script e a pasta do `package.json` de um comando npm rodado em `cwd`; sem script se a forma não é reconhecida.
+ */
+function npmCommand(words, cwd) {
+  if (words[0] !== 'npm') return { folder: cwd, script: undefined }
   const own = words.includes('--') ? words.slice(0, words.indexOf('--')) : words
   const folder = prefixOf(own)
-  return { folder: folder ?? '.', script: folder === null ? undefined : scriptOf(own) }
+  return { folder: path.posix.join(cwd, folder ?? '.'), script: folder === null ? undefined : scriptOf(own) }
+}
+
+/** A pasta depois de `cd <pasta>` a partir de `cwd`; `null` se a forma não é reconhecida ou a pasta sai da raiz. */
+function cdFolder(words, cwd) {
+  if (words.length !== 2 || /^[-~/$]/.test(words[1])) return null
+  const folder = path.posix.join(cwd, words[1])
+  return folder === '..' || folder.startsWith('../') ? null : folder
 }
 
 /**
  * Os comandos npm citados entre crases, depois de atribuições `NOME=valor` opcionais: o script e a pasta do
  * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram. Um trecho
- * encadeado por operador de shell dá um comando por parte; parte que não é npm, substituição de comando e
- * redirecionamento tornam o trecho não reconhecido.
+ * encadeado por operador de shell dá um comando por parte; `cd <pasta>` muda a pasta das partes seguintes, menos
+ * num pipeline ou em segundo plano; outra
+ * parte que não é npm, substituição de comando e redirecionamento tornam o trecho não reconhecido.
  */
 export function citedCommands(text) {
   return codeSpans(text).flatMap(spanCommands)
 }
 
-/** Os comandos npm de um trecho entre crases, um por parte encadeada; nenhum se o trecho não começa por npm. */
+/**
+ * Os comandos npm de um trecho entre crases, um por parte encadeada que não é `cd`; nenhum se nenhuma parte é npm. Um
+ * `cd` que não dá para seguir torna o resto do trecho não reconhecido.
+ */
 function spanCommands(command) {
-  if (withoutAssignments(command.split(/\s+/))[0] !== 'npm') return []
-  const parts = chainedParts(command)?.map(withoutAssignments)
-  if (!parts) return [{ command, folder: '.', script: undefined }]
-  return parts.filter((words, i) => words.length || i < parts.length - 1).map((words) => ({ command, ...npmCommand(words) }))
+  const unrecognized = { command, folder: '.', script: undefined }
+  const parts = chainedParts(command)?.map((part) => ({ ...part, words: withoutAssignments(part.words) }))
+  if (!parts) return command.split(/\s+/).includes('npm') ? [unrecognized] : []
+  if (!parts.some(({ words: [name] }) => name === 'npm')) return []
+  const { before } = cdsAlong(parts)
+  const commands = []
+  for (const [i, { words }] of parts.entries()) {
+    if (words[0] === 'cd') continue
+    const cwd = before[i].reduce((folder, cd) => folder && cdFolder(cd, folder), '.')
+    if (cwd === null) return [...commands, unrecognized]
+    if (words.length || i < parts.length - 1) commands.push({ command, ...npmCommand(words, cwd) })
+  }
+  return commands
 }
 
 function scriptsOf(root, folder) {
@@ -183,6 +259,11 @@ export function rulesMissingFrom(document, rules) {
   return rules.filter((rule) => !isDocumented(rule)).map(({ id }) => id)
 }
 
+/** Os trechos de `snippets` que o texto traz. */
+export function snippetsIn(text, snippets) {
+  return snippets.filter((snippet) => text.includes(snippet))
+}
+
 /** Instruções do `CLAUDE.md` do legado que não existem ou não valem mais. */
 const LEGACY = ['npm run migrate', 'kill -9', 'api/src/controllers', 'api/tests/', '5173']
 
@@ -191,6 +272,6 @@ export function entryProblems(text) {
   const imports = text.split('\n').some((line) => line.trim() === '@AGENTS.md')
   return [
     ...(imports ? [] : ['falta a linha @AGENTS.md']),
-    ...LEGACY.filter((snippet) => text.includes(snippet)).map((snippet) => `traz ${snippet}`),
+    ...snippetsIn(text, LEGACY).map((snippet) => `traz ${snippet}`),
   ]
 }

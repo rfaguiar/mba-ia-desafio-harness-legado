@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { publishedPort, run, succeeds } from './lib/commands.mjs'
-import { COPY_ROOT, ensureEnvFile, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
+import { COPY_ROOT, ensureEnvFile, ensureUploadDir, loadCopyConfig, processEnv } from './lib/copy-config.mjs'
 import { assertContainerDatabase, startDatabase } from './lib/database-server.mjs'
 import { pendingWork, prepareDependencies } from './lib/dependencies.mjs'
 import { activateHook } from './lib/git-hooks.mjs'
@@ -121,6 +121,8 @@ async function up() {
   const withDbPort = await retryOnTakenPort((avoid) => prepareDatabase(beforePorts, avoid))
 
   step('Subindo API, worker e front')
+  // A pasta não depende das portas: existe antes de a API e o worker gravarem nela.
+  ensureUploadDir(withDbPort)
   const copy = await retryOnTakenPort((avoid) => startServices(withDbPort, avoid))
   // Só depois das portas escolhidas se sabe o que vale na cópia.
   warnIgnoredKeys(copy)

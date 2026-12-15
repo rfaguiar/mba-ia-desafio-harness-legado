@@ -10,6 +10,15 @@ export function run(command, args, options = {}) {
   return result.stdout
 }
 
+/**
+ * Roda o Git sem as variáveis `GIT_*` herdadas, como `GIT_DIR` ou `GIT_INDEX_FILE` de um hook, que fariam a consulta
+ * ler outro repositório ou outro índice que não o de `cwd`.
+ */
+export function runGit(args, cwd) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  return spawnSync('git', args, { cwd, encoding: 'utf8', env })
+}
+
 export function succeeds(command, args) {
   return spawnSync(command, args, { stdio: 'ignore' }).status === 0
 }
