@@ -81,6 +81,22 @@ test('acusa parte desconhecida', () => {
   assert.match(problems[0], /^INC-01: .*banco/)
 })
 
+test('acusa parte com nome de propriedade herdada sem derrubar o histórico', () => {
+  const root = tempRepository()
+  const hash = commitFile(root, '.githooks/pre-commit', 'hook')
+  const parts = ['constructor', 'toString', '__proto__']
+  const text = register(...parts.map((part, index) => entry(`INC-0${index + 1}`, { 'Parte do harness': part, Commit: `\`${hash}\`` })))
+
+  const problems = formatProblems(text, ROOT)
+
+  assert.equal(problems.length, 3, problems.join('\n'))
+  parts.forEach((part, index) => {
+    assert.match(problems[index], new RegExp(`^INC-0${index + 1}: .*desconhecida`))
+    assert.ok(problems[index].includes(`"${part}"`))
+  })
+  assert.deepEqual(historyProblems(text, root, git), [])
+})
+
 test('acusa hash fora do formato', () => {
   const commits = ['abcdef1', '`abcde1`', '`abcdef1` `1234567`', '`abcdefg`']
   const text = register(...commits.map((commit, index) => entry(`INC-0${index + 1}`, { Commit: commit })))
@@ -123,6 +139,17 @@ test('acusa título INC fora do formato sem derrubar a leitura', () => {
 
   assert.equal(problems.length, 1, problems.join('\n'))
   assert.match(problems[0], /^registro: .*## INC- x/)
+})
+
+test('acusa título INC sem ID numérico ou sem resumo, fora da contagem', () => {
+  const titles = ['## INC-abc resumo', '## INC-04', '## INC-05   ', '## INC-06resumo']
+  assert.deepEqual(parseEntries(titles.join('\n\n')).map(({ id }) => id), [undefined, undefined, undefined, undefined])
+
+  const problems = formatProblems(register(entry('INC-01'), entry('INC-02'), ...titles.map((title) => `${title}\n`)), ROOT)
+
+  assert.equal(problems.length, 5, problems.join('\n'))
+  titles.forEach((title, index) => assert.ok(problems[index].startsWith(`registro: título "${title}"`), problems[index]))
+  assert.match(problems[4], /^registro: .*2 entradas.*menos de 3\b/)
 })
 
 test('acusa Anotado em sem caminho entre crases', () => {

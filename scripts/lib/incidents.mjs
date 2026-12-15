@@ -13,6 +13,11 @@ export const HARNESS_PARTS = {
 const FIELDS = ['Agente e etapa', 'Anotado em', 'O que aconteceu', 'Mudança no harness', 'Parte do harness', 'Commit']
 const MINIMUM_ENTRIES = 3
 const HASH = /^`([0-9a-f]{7,40})`$/i
+/** O título de uma entrada: `## INC-`, dígitos e um resumo não vazio na mesma linha. */
+const TITLE = /^## (INC-\d+)[ \t]+\S/
+
+/** Se o valor é uma das partes do harness, sem aceitar propriedades herdadas como `constructor`. */
+const isHarnessPart = (part) => Object.hasOwn(HARNESS_PARTS, part)
 
 /**
  * Roda o Git sem as variáveis `GIT_*` herdadas, como `GIT_DIR` ou `GIT_INDEX_FILE` de um hook, que fariam a consulta
@@ -25,7 +30,7 @@ function runGit(args, cwd) {
 
 /**
  * As entradas do registro: cada seção `## INC-...`, com os campos `- **<rótulo>:** <valor>` até o próximo `##`. Uma
- * seção cujo título não tem o ID logo depois de `## INC-` vem com `id` `undefined` e o título em `title`.
+ * seção cujo título não tem ID numérico e resumo, como `## INC-NN <resumo>`, vem com `id` `undefined` e o título em `title`.
  */
 export function parseEntries(text) {
   return text
@@ -34,7 +39,7 @@ export function parseEntries(text) {
     .map((section) => {
       const fields = {}
       for (const [, label, value] of section.matchAll(/^- \*\*([^*]+):\*\*(.*)$/gm)) fields[label] = value.trim()
-      return { id: section.match(/^## (INC-\S+)/)?.[1], title: section.split('\n')[0], fields }
+      return { id: section.match(TITLE)?.[1], title: section.split('\n')[0], fields }
     })
 }
 
@@ -82,7 +87,7 @@ export function formatProblems(text, root, git = runGit) {
       problems.push(`${id}: campo "${label}" ausente ou vazio`)
     }
     const part = fields['Parte do harness']
-    if (part && !(part in HARNESS_PARTS)) {
+    if (part && !isHarnessPart(part)) {
       problems.push(`${id}: "Parte do harness" desconhecida: "${part}"; use ${Object.keys(HARNESS_PARTS).join(', ')}`)
     }
     if (fields.Commit && !hashOf(fields)) {
@@ -123,7 +128,7 @@ export function historyProblems(text, root, git = runGit) {
   }
   return parseEntries(text)
     .map(({ id, fields }) => ({ id, hash: hashOf(fields), part: fields['Parte do harness'] }))
-    .filter(({ id, hash, part }) => id && hash && part in HARNESS_PARTS)
+    .filter(({ id, hash, part }) => id && hash && isHarnessPart(part))
     .map(({ id, hash, part }) => commitProblem(id, hash, part, root, git))
     .filter(Boolean)
 }
