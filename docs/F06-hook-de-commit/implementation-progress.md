@@ -19,6 +19,8 @@
 | 1 | implementador, fase 1 (hook) | `.githooks/pre-commit` (100755) e `scripts/lib/pre-commit.test.mjs` com 6 testes em repositório temporário; `npm test` 90/90 e `npm run gates` sem violação em G1 a G10 | commit da fase 1 |
 | 1 | implementador, fase 2, passo 2 (ativação) | `scripts/lib/git-hooks.mjs` e `scripts/lib/git-hooks.test.mjs` com 6 testes em repositório temporário; `npm test` 90/90 e `npm run gates` sem violação | commit do passo 2 |
 | 1 | implementador, fase 2, passo 3 (etapa da subida) | `scripts/up.mjs` com a etapa "Ativando o hook de commit" logo depois de "Preparando a configuração"; `npm test` 90/90 e `npm run gates` sem violação | commit do passo 3 |
+| 1 | implementador, conferência num clone temporário | Clone local de `880fb70` em pasta temporária, só `npm run up`: CLI-ACTIVE-01, CLI-ACTIVE-02, CLI-BLOCK-01 (G1 e G10), CLI-BLOCK-02 (G2 e G10), CLI-BLOCK-03 (G4 e G10), CLI-WARN-01, CLI-ACTIVE-03 e REPO-HOOK-01 conforme o contrato; CLI-PASS-01 passou na segunda tentativa (ver Desvios). Depois, `npm run down` no clone e `npm run up` na `copia-b` (worktree do clone): `core.hooksPath` = `.githooks`; CLI-WORKTREE-01 bloqueou com `G1 api/src/services/total-geral.ts` na segunda tentativa (ver Desvios) e CLI-WORKTREE-02 seguiu. No fim, `npm run down -- --wipe` nas duas cópias, worktree e clone removidos; a configuração Git compartilhada não foi tocada | sem commit (clone apagado no fim) |
+| 1 | implementador, verificação final | A sessão caiu (máquina reiniciada) durante o `npm run gates` final; na retomada, conferido que o clone temporário, a `copia-b`, os containers e os volumes `balcao-e1e3d9d0bd01_pgdata` e `balcao-2c7452a53f9f_pgdata` criados na conferência não existem mais e que o `core.hooksPath` do repositório real segue sem valor. `npm test` 90/90 e `npm run gates` com código 0, sem violação em G1 a G10. Todos os arquivos do `Component Overview` presentes; os Prerequisites de `Configuration` são do ambiente e não pedem artefato no repositório. Estado `implemented` | commit deste diário |
 
 ### Desvios e premissas
 
@@ -26,8 +28,12 @@
 - Os testes do hook isolam o Git de quem os roda: removem as variáveis `GIT_*` e usam `GIT_CONFIG_GLOBAL=/dev/null` e `GIT_CONFIG_NOSYSTEM=1`.
 - Além dos testes da spec, `avisa sobre arquivo não versionado` cobre o segundo caso do aviso, e `diz que roda tipo e lint entre todos os gates` lê o hook (REPO-HOOK-01).
 - A ativação confere que a cópia é a raiz do repositório (`git rev-parse --show-toplevel`), e não só que está dentro de um: uma cópia baixada sem Git dentro de outro repositório não ativa o hook dele. O teste `não ativa o hook de um repositório que contém a cópia sem Git` cobre o caso.
+- Na primeira tentativa de CLI-PASS-01 no clone temporário, o hook bloqueou o commit por G3: o primeiro teste de `api/src/http/routes.test.ts` (`banco no ar`) passou do limite de 5 s do Vitest com a máquina em carga média de 12 a 117 (a F05 roda em paralelo). `npm run gates -- G3` passou três vezes seguidas e o commit seguiu na segunda tentativa. O teste não é da F06 e não foi alterado. Com a máquina carregada, o hook pode bloquear um commit limpo por tempo; a lacuna fica registrada para quem cuida de G3.
+- Na primeira tentativa de CLI-WORKTREE-01, com carga média perto de 117, o `tsc` de G1 foi encerrado por SIGKILL e a lista trouxe `G1 gates/config/tsconfig.api.json` e três G3 por tempo, além de `G10 api/src/services/total-geral.ts`. O commit foi bloqueado como o item pede, mas sem a linha `G1 api/src/services/total-geral.ts`. Na segunda tentativa, com a carga em queda, a lista trouxe `G1 api/src/services/total-geral.ts` e `G10 api/src/services/total-geral.ts`. Mesma causa do item anterior: a máquina compartilhada com a F05.
 
 ### Erros de agente
 
 | # | Quando | O que aconteceu | Mudança no harness | Hash |
 |---|---|---|---|---|
+
+Nenhum erro do implementador identificado nesta execução. Os bloqueios por tempo em G1 e G3 no clone temporário vieram da carga da máquina e estão em Desvios e premissas.
