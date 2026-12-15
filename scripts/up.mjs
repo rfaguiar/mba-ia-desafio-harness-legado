@@ -121,10 +121,11 @@ async function up() {
   const withDbPort = await retryOnTakenPort((avoid) => prepareDatabase(beforePorts, avoid))
 
   step('Subindo API, worker e front')
+  // A pasta não depende das portas: existe antes de a API e o worker gravarem nela.
+  ensureUploadDir(withDbPort)
   const copy = await retryOnTakenPort((avoid) => startServices(withDbPort, avoid))
   // Só depois das portas escolhidas se sabe o que vale na cópia.
   warnIgnoredKeys(copy)
-  ensureUploadDir(copy)
   printCopy(copy)
 }
 
