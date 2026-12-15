@@ -177,3 +177,18 @@ test('acusa clone raso', () => {
   assert.equal(problems.length, 1)
   assert.match(problems[0], /^registro: .*histórico completo do Git/)
 })
+
+const realRegister = () => fs.readFileSync(path.join(ROOT, 'docs/incidentes.md'), 'utf8')
+
+test('o registro real tem pelo menos três entradas válidas', () => {
+  const problems = formatProblems(realRegister(), ROOT)
+
+  assert.deepEqual(problems, [], problems.join('\n'))
+  assert.ok(parseEntries(realRegister()).length >= 3)
+})
+
+test('cada hash do registro real mexe na parte declarada', () => {
+  const problems = historyProblems(realRegister(), ROOT, git)
+
+  assert.deepEqual(problems, [], problems.join('\n'))
+})
