@@ -141,13 +141,13 @@
         "F07",
         "F08"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 1,
-      "failure_reason": "pendente de merge: REPO-DELIVERY-01 (F09-AC06) só é verificável depois da integração na main do fork; demais 32 itens aprovados",
+      "failure_reason": null,
       "report_path": "docs/F09-readme-e-entrega/eval-report-2026-12-15T19-11-32Z.md",
       "started_at": "2026-12-15T17:04:57Z",
-      "updated_at": "2026-12-15T19:23:44Z",
-      "completed_at": null
+      "updated_at": "2026-12-15T20:05:18Z",
+      "completed_at": "2026-12-15T20:05:18Z"
     }
   }
 }
