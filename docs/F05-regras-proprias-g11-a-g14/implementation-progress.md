@@ -15,13 +15,16 @@
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
 | 0 | `implement-feature`, step 1 | Worker usa `ticketRepository.listPendingTriage(10)` e `update`, sem conexão própria. Teste de integração novo (red: `listPendingTriage is not a function`; green 8/8 em `balcao_test`). Triagem real na cópia: `Esqueci a senha` → `done account/high`; `[falha-ia]` → `failed`; o seguinte é triado. Gates G1–G10 código 0; API 115/115; caixa-preta da base 51/51 | `35f3a16` |
-| 0 | `implement-feature`, step 2 | `downloadAttachment` em `web/src/api/tickets.ts`; a página deixa de importar `API_URL` e `getToken`. No navegador: o anexo `f05-anexo.txt` baixa com o mesmo nome e conteúdo; com o arquivo apagado da pasta de anexos, a tela mostra "Não foi possível baixar o anexo" e o chamado continua | step 2 |
+| 0 | `implement-feature`, step 2 | `downloadAttachment` em `web/src/api/tickets.ts`; a página deixa de importar `API_URL` e `getToken`. No navegador: o anexo `f05-anexo.txt` baixa com o mesmo nome e conteúdo; com o arquivo apagado da pasta de anexos, a tela mostra "Não foi possível baixar o anexo" e o chamado continua | `f94a0e9` |
+| 0 | `implement-feature`, step 3 | Endereços dos testes em `api/src/config/test-hosts.ts`; `test-server.ts` e os quatro testes de `http/` leem de lá. API 115/115; sem o import do banco dos testes, `responses.test.ts` cai em `ZodError`, então o import vale antes do app. Gates G1–G10 código 0; caixa-preta da base 51/51 | step 3 |
+| 0 | `implement-feature`, step 4 | Log da API: `API rodando na porta 4000`. `npm run up` de novo: código 0, informa API, front, banco e anexos; `/api/health` 200. `git grep` de `localhost`, `127.0.0.1` e `/tmp` fora de `config/` não acha nada | step 4 |
 
 ### Desvios e premissas
 
 - Step 1: `listPendingTriage` fica só na classe `PrismaTicketRepository`, fora da interface `TicketRepository`, porque o serviço de chamados não a usa e o repositório falso dos testes do serviço teria de implementá-la sem uso.
 - Step 1: o teste de integração precisou do banco `balcao_test` na cópia, criado e migrado como o README manda (`CREATE DATABASE` no contêiner da própria cópia e `prisma migrate deploy`).
 - Falha preexistente: `gates/test/export-use.test.mjs`, caso "acusa o `export *` sem uso na entrada, no teste, na configuração e de um pacote", falha (não acusa `web/src/pacote.ts` com `export * from 'axios'`). `gates/` está idêntico a `origin/main` neste ponto; fica registrada e não conta contra a F05. Os outros 157 testes dos gates passam.
+- Step 3 (desvio da PT-11): `await vi.hoisted(async () => import(...))` não compila na API, que usa `module: commonjs` (TS1378, G1). O `DATABASE_URL` dos testes passa a ser informado por dois módulos de teste importados antes do app, `api/src/http/test-database.ts` e `api/src/http/test-unreachable-database.ts`, que leem de `config/test-hosts.ts`. São dois arquivos fora do `Component Overview`. `responses.test.ts` mantém o `vi.hoisted` só para o `JWT_SECRET`.
 - Caixa-preta da base: primeira rodada, com os testes dos gates rodando ao mesmo tempo, teve 3 casos por tempo esgotado (5 s); a segunda, sem carga, passou 51/51.
 
 ### Erros de agente

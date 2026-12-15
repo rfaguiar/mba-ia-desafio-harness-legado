@@ -1,12 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+// Antes do app, que lê a configuração ao ser carregado.
+import './test-database'
+import { DEFAULT_WEB_ORIGIN, TEST_DATABASE_URL, TEST_WEB_ORIGIN } from '../config/test-hosts'
 import type { Services } from './services'
 import { startTestServer } from './test-server'
-
-// O app lê a configuração ao ser carregado. Os imports ficam no topo, e não dentro de um teste, porque carregar as
-// dependências numa instalação nova pode passar do tempo de um teste.
-vi.hoisted(() => {
-  vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
-})
 
 // A origem é respondida pelo CORS antes de qualquer rota: nada aqui consulta o banco.
 async function allowedOrigin() {
@@ -30,14 +27,14 @@ describe('origem aceita pela API', () => {
   })
 
   it('aceita o front informado em WEB_ORIGIN', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
-    vi.stubEnv('WEB_ORIGIN', 'http://localhost:5199')
-    expect(await allowedOrigin()).toBe('http://localhost:5199')
+    vi.stubEnv('DATABASE_URL', TEST_DATABASE_URL)
+    vi.stubEnv('WEB_ORIGIN', TEST_WEB_ORIGIN)
+    expect(await allowedOrigin()).toBe(TEST_WEB_ORIGIN)
   })
 
   it('aceita o front de sempre quando WEB_ORIGIN não é informada', async () => {
-    vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
+    vi.stubEnv('DATABASE_URL', TEST_DATABASE_URL)
     vi.stubEnv('WEB_ORIGIN', undefined)
-    expect(await allowedOrigin()).toBe('http://localhost:5173')
+    expect(await allowedOrigin()).toBe(DEFAULT_WEB_ORIGIN)
   })
 })

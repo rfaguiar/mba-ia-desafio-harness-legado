@@ -1,13 +1,9 @@
 import { MulterError } from 'multer'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
+// Antes do app, que lê a configuração ao ser carregado.
+import './test-database'
 import { BusinessError } from '../domain/errors'
 import { callWithFakes } from './test-server'
-
-// O app lê a configuração ao ser carregado. Os imports ficam no topo, e não dentro de um teste, porque carregar as
-// dependências numa instalação nova pode passar do tempo de um teste.
-vi.hoisted(() => {
-  vi.stubEnv('DATABASE_URL', 'postgresql://localhost:5432/balcao')
-})
 
 /** A resposta de uma rota cujo serviço falhou com `error`. */
 async function responseTo(error: Error) {
