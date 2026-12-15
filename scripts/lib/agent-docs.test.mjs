@@ -106,6 +106,24 @@ test('acusa a opção que não reconhece antes do -- e não confere os argumento
   assert.deepEqual(missingScripts(text, ROOT), ['npm run gates --silent', 'npm test -s'])
 })
 
+test('confere cada comando encadeado por operador de shell', () => {
+  const text =
+    'Rode `npm run up && npm run gates`, `npm run gates -- G1 G2`, `npm run up && npm run subir`, `npm test; npm run subir`, `npm run gates | npm run subir`, `npm test || npm run subir` e `npm run up & npm run subir`.\n'
+  assert.deepEqual(missingScripts(text, ROOT), [
+    'npm run up && npm run subir',
+    'npm test; npm run subir',
+    'npm run gates | npm run subir',
+    'npm test || npm run subir',
+    'npm run up & npm run subir',
+  ])
+})
+
+test('acusa como não reconhecido o encadeamento com comando que não é npm ou com substituição e redirecionamento', () => {
+  const text =
+    'Rode `npm run up && echo ok`, `npm run gates -- $(cat ids)`, `npm test > saida.txt`, `npm run gates -- \'G1 && G2\'` e `API_URL=<API> npm test --prefix blackbox`.\n'
+  assert.deepEqual(missingScripts(text, ROOT), ['npm run up && echo ok', 'npm run gates -- $(cat ids)', 'npm test > saida.txt'])
+})
+
 test('aceita a explicação do placeholder escrita escapada', () => {
   const text = 'Rode `API_URL=<API> npm test --prefix blackbox` e `npm run gates -- <REGRA>`.\n\\<API\\> é o endereço da linha `API`.\n'
   assert.deepEqual(unexplainedPlaceholders(text), ['<REGRA>'])

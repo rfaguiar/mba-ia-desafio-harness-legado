@@ -93,18 +93,60 @@ function prefixOf(words) {
 }
 
 /**
+ * As partes do trecho separadas por `&&`, `||`, `;`, `|` e `&` fora de aspas; `null` se há substituição de
+ * comando `$(` ou redirecionamento fora de aspas, que não dá para conferir.
+ */
+function chainedParts(span) {
+  const parts = ['']
+  let quote = null
+  for (let i = 0; i < span.length; i++) {
+    const char = span[i]
+    if (quote) {
+      if (char === quote) quote = null
+    } else if (char === "'" || char === '"') quote = char
+    else if (char === '$' && span[i + 1] === '(') return null
+    else if ('&|;'.includes(char)) {
+      if ((char === '&' || char === '|') && span[i + 1] === char) i++
+      parts.push('')
+      continue
+    }
+    parts[parts.length - 1] += char
+  }
+  const words = parts.map((part) => part.trim().split(/\s+/).filter(Boolean))
+  const isRedirect = (word) => /^(\d*>|<)/.test(word) && !/^<[^<>\s]+>/.test(word)
+  return words.some((part) => part.some(isRedirect)) ? null : words
+}
+
+/** As palavras do comando sem as atribuições `NOME=valor` iniciais. */
+function withoutAssignments(words) {
+  const index = words.findIndex((word) => !/^[A-Z_][A-Z0-9_]*=/.test(word))
+  return index === -1 ? [] : words.slice(index)
+}
+
+/** O script e a pasta do `package.json` de um comando npm; sem script se a forma não é reconhecida. */
+function npmCommand(words) {
+  if (words[0] !== 'npm') return { folder: '.', script: undefined }
+  const own = words.includes('--') ? words.slice(0, words.indexOf('--')) : words
+  const folder = prefixOf(own)
+  return { folder: folder ?? '.', script: folder === null ? undefined : scriptOf(own) }
+}
+
+/**
  * Os comandos npm citados entre crases, depois de atribuições `NOME=valor` opcionais: o script e a pasta do
- * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram.
+ * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram. Um trecho
+ * encadeado por operador de shell dá um comando por parte; parte que não é npm, substituição de comando e
+ * redirecionamento tornam o trecho não reconhecido.
  */
 export function citedCommands(text) {
-  return codeSpans(text).flatMap((command) => {
-    const words = command.split(/\s+/)
-    while (/^[A-Z_][A-Z0-9_]*=/.test(words[0] ?? '')) words.shift()
-    if (words[0] !== 'npm') return []
-    const own = words.includes('--') ? words.slice(0, words.indexOf('--')) : words
-    const folder = prefixOf(own)
-    return [{ command, folder: folder ?? '.', script: folder === null ? undefined : scriptOf(own) }]
-  })
+  return codeSpans(text).flatMap(spanCommands)
+}
+
+/** Os comandos npm de um trecho entre crases, um por parte encadeada; nenhum se o trecho não começa por npm. */
+function spanCommands(command) {
+  if (withoutAssignments(command.split(/\s+/))[0] !== 'npm') return []
+  const parts = chainedParts(command)?.map(withoutAssignments)
+  if (!parts) return [{ command, folder: '.', script: undefined }]
+  return parts.filter((words, i) => words.length || i < parts.length - 1).map((words) => ({ command, ...npmCommand(words) }))
 }
 
 function scriptsOf(root, folder) {
@@ -120,9 +162,8 @@ function scriptsOf(root, folder) {
  * da pasta de `--prefix`.
  */
 export function missingScripts(text, root) {
-  return citedCommands(text)
-    .filter(({ folder, script }) => !script || !Object.hasOwn(scriptsOf(root, folder), script))
-    .map(({ command }) => command)
+  const isMissing = ({ folder, script }) => !script || !Object.hasOwn(scriptsOf(root, folder), script)
+  return codeSpans(text).filter((span) => spanCommands(span).some(isMissing))
 }
 
 /**
