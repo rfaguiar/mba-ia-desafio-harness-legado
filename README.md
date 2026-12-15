@@ -207,7 +207,7 @@ O código do legado violava G2 e G4 a G10. As violações foram corrigidas no c�
 Agentes de código leem um índice curto e só abrem o detalhe quando precisam. A decisão completa está em `docs/F07-documentacao-para-agentes/spec.md`.
 
 - **`AGENTS.md` como índice**, com no máximo 60 linhas: comandos, contas, regras de camada por pasta e onde está cada detalhe.
-- **`CLAUDE.md` reduzido à importação `@AGENTS.md`.** Motivo: um só índice para qualquer agente, sem duas versões que divergem.
+- **`CLAUDE.md` aponta para o `AGENTS.md`.** Traz um título, uma frase que manda ao índice e a linha `@AGENTS.md`, que o importa. Motivo: um só índice para qualquer agente, sem duas versões que divergem.
 - **As regras com texto e ferramenta em `gates/README.md`**, ao lado da lista que o comando usa.
 - **Processo e guias em `docs/agent-guides/`.** O índice de processo foi para `docs/agent-guides/processo.md`, e os guias foram corrigidos onde contrariavam o PRD.
 - **Conferência em `npm test`.** `scripts/lib/agent-docs.test.mjs` confere caminhos, comandos, placeholders e regras do índice contra o repositório.
@@ -215,7 +215,7 @@ Agentes de código leem um índice curto e só abrem o detalhe quando precisam. 
 
 ### Outras decisões
 
-- **Subida (F01):** a seed cria só o que falta (`api/prisma/seed.ts`); as dependências são reinstaladas só quando o lockfile muda (`scripts/lib/dependencies.mjs`); `npm run down` preserva banco e anexos, e `npm run down -- --wipe` apaga os dois (`scripts/down.mjs`).
+- **Subida (F01):** a seed cria só o que falta (`api/prisma/seed.ts`); as dependências são reinstaladas só quando falta a instalação, quando o lockfile muda ou quando muda o sistema ou a arquitetura da máquina (`scripts/lib/dependencies.mjs`); `npm run down` preserva banco e anexos, e `npm run down -- --wipe` apaga os dois (`scripts/down.mjs`).
 - **Gates (F03):** uma ferramenta pronta por regra, com verificações próprias onde ela deixa passar uma violação, e uma lista final única `<ID> <arquivo>` (`gates/run.mjs`, `gates/lib/rules.mjs`).
 - **Exemplos (F05):** o formato do `kit-gates/`, com `manifesto` e arquivos `.modelo`, aplicados e desfeitos por `npm run gates:exemplos` (`gates/examples.mjs`).
 - **Hook (F06):** `core.hooksPath` aponta para `.githooks/` na configuração local do repositório (`scripts/lib/git-hooks.mjs`), e o hook roda todos os gates.
