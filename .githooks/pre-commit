@@ -7,6 +7,11 @@
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
+if ! command -v npm >/dev/null 2>&1; then
+  echo "Commit bloqueado: o npm não foi encontrado no PATH, então os gates não rodaram. Ponha o npm no PATH e tente de novo." >&2
+  exit 1
+fi
+
 if ! git diff --quiet; then
   echo "Aviso: há mudança fora do stage. Os gates conferem a worktree inteira, e não só o stage." >&2
 fi
