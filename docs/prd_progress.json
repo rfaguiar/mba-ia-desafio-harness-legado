@@ -107,10 +107,10 @@
       "status": "done",
       "cycles": 1,
       "failure_reason": null,
-      "report_path": "docs/F07-documentacao-para-agentes/eval-report-2026-12-15T13-14-20Z.md",
+      "report_path": "docs/F07-documentacao-para-agentes/eval-report-2026-12-15T13-34-07Z.md",
       "started_at": "2026-12-15T12:14:49Z",
-      "updated_at": "2026-12-15T13:15:25Z",
-      "completed_at": "2026-12-15T13:15:25Z"
+      "updated_at": "2026-12-15T13:35:09Z",
+      "completed_at": "2026-12-15T13:35:09Z"
     },
     "F08": {
       "name": "Registro de incidentes",
