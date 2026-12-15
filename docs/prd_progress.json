@@ -87,13 +87,13 @@
         "F03",
         "F04"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F06-hook-de-commit/eval-report-2026-12-15T00-58-29Z.md",
       "started_at": "2026-12-15T00:19:57Z",
-      "updated_at": "2026-12-15T00:44:23Z",
-      "completed_at": null
+      "updated_at": "2026-12-15T01:03:40Z",
+      "completed_at": "2026-12-15T01:03:40Z"
     },
     "F07": {
       "name": "Documentação para agentes",
