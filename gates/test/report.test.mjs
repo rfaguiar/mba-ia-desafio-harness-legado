@@ -64,7 +64,7 @@ test('mostra as outras regras quando uma ferramenta quebra', (t) => {
 // As regras que deixam de ser conferidas com cada arquivo quebrado, inclusive o que mais de uma ferramenta carrega.
 const BROKEN_MODULES = {
   'gates/config/dependency-cruiser.cjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G12', 'G13', 'G14'],
-  'gates/lib/literals.mjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G10', 'G12', 'G13', 'G14'],
+  'gates/lib/literals.mjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G10', 'G11', 'G12', 'G13', 'G14'],
   'gates/lib/unit-tests.mjs': ['G3'],
 }
 // O lint também carrega literals.mjs, e a G13 tem uma linha de cada ferramenta: a do lint aponta a configuração dele.
@@ -135,14 +135,14 @@ test('aceita as regras próprias como argumento e recusa o resto', (t) => {
   const project = createProject()
   t.after(project.remove)
 
-  const own = project.gates('G12', 'G13', 'G14')
+  const own = project.gates('G11', 'G12', 'G13', 'G14')
   assert.equal(own.code, 0, own.output)
-  assert.match(own.output, /Nenhuma violação nas regras verificadas: G12, G13, G14\.$/m)
+  assert.match(own.output, /Nenhuma violação nas regras verificadas: G11, G12, G13, G14\.$/m)
 
   const unknown = project.gates('G14', 'G15')
   assert.notEqual(unknown.code, 0)
   assert.match(unknown.output, /Regra desconhecida: G15\./)
-  assert.match(unknown.output, /Regras válidas: G1, .*G12, G13, G14\./)
+  assert.match(unknown.output, /Regras válidas: G1, .*G10, G11, G12, G13, G14\./)
 })
 
 test('junta numa só regra as linhas de duas ferramentas', (t) => {
@@ -200,6 +200,7 @@ test('conta o arquivo com erro de sintaxe em cada regra que deixa de conferi-lo,
     G8: [...web, 'web/src/config/env.ts'],
     G9: [...api, ...web, ...config],
     G10: everything,
+    G11: [...api, ...web],
     G12: [...api, 'api/src/config/env.ts'],
     G13: [...web, 'web/src/config/env.ts'],
   }

@@ -14,6 +14,13 @@ export const RULES = [
   { id: 'G9', tool: 'imports', text: 'Não há import circular.' },
   { id: 'G10', tool: 'unused', text: 'Não há arquivo, export nem dependência sem uso.' },
   {
+    id: 'G11',
+    tool: 'addresses',
+    text: 'Em api/src/, localhost, 127.0.0.1 e caminhos em /tmp/ só aparecem em api/src/config/. Em web/src/, só aparecem em web/src/config/.',
+    motivation:
+      'Endereço escrito à mão faz uma cópia falar com a outra ou gravar na pasta dela. A G5 barra a leitura da variável de ambiente, não o endereço escrito no código.',
+  },
+  {
     id: 'G12',
     tool: 'imports',
     text: 'Em api/src/, @prisma/client só é importado em api/src/repositories/, inclusive imports só de tipo.',
