@@ -40,13 +40,50 @@ test('extrai comandos e caminhos de blocos de código', () => {
     `cp ${source} web/src/pages/StatusDaApi.tsx`,
     'rm web/src/pages/StatusDaApi.tsx',
   )}\n`
-  const checkable = checkableText(text)
+  const checkable = checkableText(text, ROOT)
   assert.deepEqual(
     citedCommands(checkable).map(({ script }) => script),
     ['gates'],
   )
   assert.deepEqual(citedPaths(checkable, ROOT), [source])
   assert.deepEqual(missingPaths(checkable, ROOT), [])
+})
+
+const missingIn = (text) => missingPaths(checkableText(text, ROOT), ROOT)
+
+test('confere bloco sem cerca de fechamento no fim do texto', () => {
+  assert.deepEqual(missingIn('```bash\ncat docs/naoexiste.md\n'), ['docs/naoexiste.md'])
+})
+
+test('isenta só o destino que o README planta com cp e o manifesto cita', () => {
+  assert.deepEqual(missingIn(fence('rm -rf docs/naoexiste/')), ['docs/naoexiste/'])
+  const source = 'gates/exemplos/G13-fetch-na-pagina/arquivos/web/src/pages/StatusDaApi.tsx.modelo'
+  assert.deepEqual(missingIn(fence(`cp ${source} web/src/pages/Outra.tsx`, 'rm web/src/pages/Outra.tsx')), [
+    'web/src/pages/Outra.tsx',
+  ])
+  assert.deepEqual(missingIn(fence('rm web/src/pages/StatusDaApi.tsx')), ['web/src/pages/StatusDaApi.tsx'])
+})
+
+test('confere linha de bloco com crase', () => {
+  assert.deepEqual(missingIn(fence('echo `cat docs/naoexiste.md`')), ['docs/naoexiste.md'])
+})
+
+test('reconhece cerca de til', () => {
+  assert.deepEqual(missingScripts(checkableText('~~~bash\nnpm run naoexiste\n~~~\n', ROOT), ROOT), ['npm run naoexiste'])
+})
+
+test('tira o comentário onde o shell o começa', () => {
+  assert.deepEqual(missingScripts(checkableText(fence('npm run gates;# confere tudo'), ROOT), ROOT), [])
+  assert.deepEqual(missingScripts(checkableText(fence('npm run naoexiste#x'), ROOT), ROOT), ['npm run naoexiste#x'])
+  assert.deepEqual(missingIn(fence('echo "# docs/naoexiste.md"')), ['docs/naoexiste.md'])
+  assert.deepEqual(missingIn(fence("echo 'a #b' docs/naoexiste.md")), ['docs/naoexiste.md'])
+})
+
+test('cerca fecha só com a mesma marca e pelo menos o mesmo comprimento', () => {
+  const nested = ['````md', '```bash', '## Falso', '```', '~~~', '````'].join('\n')
+  const text = withParts(PARTS).replace('## Contas da seed', `${nested}\n\n## Contas da seed`)
+  assert.deepEqual(missingParts(text), [])
+  assert.deepEqual(missingParts(text.replace('## Falso', '## Decisões')), [])
 })
 
 test('acusa regra ou motivação diferente de rules.mjs', () => {
@@ -108,6 +145,7 @@ test('acusa conta diferente da seed', () => {
 test('acusa registro sem link', () => {
   const section = '## Registro de incidentes\n\nO registro: [docs/incidentes.md](docs/incidentes.md).\n'
   assert.deepEqual(incidentLinkProblems(`## Decisões\n\nTexto.\n\n${section}`), [])
+  assert.deepEqual(incidentLinkProblems('## Registro de incidentes \n\n[registro](docs/incidentes.md)\n'), [])
   assert.deepEqual(incidentLinkProblems('## Registro de incidentes\n\nO registro: `docs/incidentes.md`.\n'), ['docs/incidentes.md'])
   assert.deepEqual(incidentLinkProblems('## Registro de incidentes\n\n[registro](docs/outro.md)\n'), ['docs/incidentes.md'])
   assert.deepEqual(incidentLinkProblems('## Decisões\n\n[registro](docs/incidentes.md)\n\n## Registro de incidentes\n\nTexto.\n'), [
@@ -129,17 +167,17 @@ test('README tem as cinco partes', () => {
 })
 
 test('todo caminho do README existe', () => {
-  const missing = missingPaths(checkableText(readme()), ROOT)
+  const missing = missingPaths(checkableText(readme(), ROOT), ROOT)
   assert.deepEqual(missing, [], `README.md cita caminhos que não existem ou não são versionados: ${missing.join(', ')}`)
 })
 
 test('todo comando do README é um script que existe', () => {
-  const missing = missingScripts(checkableText(readme()), ROOT)
+  const missing = missingScripts(checkableText(readme(), ROOT), ROOT)
   assert.deepEqual(missing, [], `README.md cita comandos sem script no package.json ou de forma não reconhecida: ${missing.join(', ')}`)
 })
 
 test('todo placeholder do README é explicado', () => {
-  const unexplained = unexplainedPlaceholders(checkableText(readme()))
+  const unexplained = unexplainedPlaceholders(checkableText(readme(), ROOT))
   assert.deepEqual(unexplained, [], `README.md cita placeholders sem explicação: ${unexplained.join(', ')}`)
 })
 

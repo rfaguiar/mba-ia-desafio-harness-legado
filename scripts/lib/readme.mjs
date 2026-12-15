@@ -15,31 +15,66 @@ const ROLE_NAMES = { admin: 'admin', agent: 'atendente', customer: 'cliente' }
 const INCIDENTS = 'docs/incidentes.md'
 const EXAMPLES = 'gates/exemplos'
 
-/** O texto fora dos blocos de código e as linhas de cada bloco, separadas. */
+/** A cerca de bloco de código da linha: a marca (três ou mais crases ou tis) e o resto da linha. */
+const fenceOf = (line) => line.trimStart().match(/^(`{3,}|~{3,})(.*)$/)
+
+/**
+ * O texto fora dos blocos de código e as linhas de cada bloco, separadas. Como no CommonMark, a cerca fecha só com a
+ * mesma marca, de pelo menos o mesmo comprimento e sem mais nada na linha, e o bloco sem fechamento vai até o fim.
+ */
 function splitBlocks(text) {
   const prose = []
   const blocks = []
-  let block = null
+  let open = null
   for (const line of text.split('\n')) {
-    if (line.trimStart().startsWith('```')) {
-      if (block) blocks.push(block)
-      block = block ? null : []
-    } else if (block) block.push(line)
+    const fence = fenceOf(line)
+    if (!open && fence && !(fence[1][0] === '`' && fence[2].includes('`'))) {
+      open = { mark: fence[1], lines: [] }
+    } else if (open && fence && fence[1][0] === open.mark[0] && fence[1].length >= open.mark.length && !fence[2].trim()) {
+      blocks.push(open.lines)
+      open = null
+    } else if (open) open.lines.push(line)
     else prose.push(line)
   }
+  if (open) blocks.push(open.lines)
   return { prose: prose.join('\n'), blocks }
 }
 
-/** A linha de código sem o comentário de shell e sem espaços nas pontas. */
-const withoutComment = (line) => line.replace(/(^|\s)#.*$/, '').trim()
+/** Onde começa o comentário de shell da linha: um `#` no início de uma palavra, fora de aspas; ou o fim da linha. */
+function commentStart(line) {
+  let quote = null
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i]
+    if (quote) {
+      if (char === quote) quote = null
+      else if (char === '\\' && quote === '"') i++
+    } else if (char === '\\') i++
+    else if (char === "'" || char === '"') quote = char
+    else if (char === '#' && (i === 0 || /[\s;&|()<>]/.test(line[i - 1]))) return i
+  }
+  return line.length
+}
 
-/** O comentário de shell da linha, ou vazio. */
-const commentOf = (line) => line.match(/(?:^|\s)#\s*(.*)$/)?.[1] ?? ''
+/** A linha de código sem o comentário de shell e sem espaços nas pontas. */
+const withoutComment = (line) => line.slice(0, commentStart(line)).trim()
+
+/** O comentário de shell da linha, sem o `#` e os espaços nas pontas, ou vazio. */
+const commentOf = (line) => line.slice(commentStart(line) + 1).trim()
+
+/** As partes `## <título>` fora dos blocos de código: o título, aparado, e o texto até o próximo `##`. */
+function sectionsOf(text) {
+  return splitBlocks(text)
+    .prose.split(/^(?=## )/m)
+    .filter((section) => section.startsWith('## '))
+    .map((section) => {
+      const [title, ...body] = section.split('\n')
+      return { title: title.slice(3).trim(), body: body.join('\n') }
+    })
+    .filter(({ title }) => title)
+}
 
 /** Os títulos `##` fora dos blocos de código. */
-function partTitles(text) {
-  return [...splitBlocks(text).prose.matchAll(/^## (.+)$/gm)].map(([, title]) => title.trim())
-}
+const partTitles = (text) => sectionsOf(text).map(({ title }) => title)
 
 /**
  * As partes que faltam no texto e as que estão fora da ordem: as que ficam de fora da maior sequência de partes que
@@ -60,26 +95,36 @@ export function missingParts(text) {
   return PARTS.filter((part) => !kept.includes(part))
 }
 
-/** O destino que o comando planta e o próprio README desfaz: o último argumento do `cp` e os do `rm`. */
-function plantedPaths(words) {
-  if (words[0] === 'cp') return words.slice(-1)
-  if (words[0] === 'rm') return words.slice(1).filter((word) => !word.startsWith('-'))
-  return []
+/**
+ * Os destinos que o texto planta com `cp` e que o manifesto de um exemplo cita: o próprio README os cria e os desfaz,
+ * então eles não precisam existir no repositório.
+ */
+function plantedPaths(blocks, root) {
+  const targets = new Set(examplesOf(root).map(({ target }) => target))
+  return new Set(
+    blocks
+      .flat()
+      .map((line) => withoutComment(line).split(/\s+/))
+      .filter(([name]) => name === 'cp')
+      .map((words) => words.at(-1))
+      .filter((destination) => targets.has(destination)),
+  )
 }
 
 /**
- * O texto com cada linha de bloco de código como um trecho entre crases, sem o comentário, para as funções de
- * `agent-docs.mjs`. Cada palavra com barra vira também um trecho, menos o destino que o exemplo planta e desfaz.
+ * O texto com cada linha de bloco de código como trechos entre crases, sem o comentário, para as funções de
+ * `agent-docs.mjs`: um trecho por parte entre as crases da linha e um por palavra com barra, sem aspas, menos os
+ * destinos que o texto planta e desfaz.
  */
-export function checkableText(text) {
+export function checkableText(text, root) {
   const { prose, blocks } = splitBlocks(text)
+  const planted = plantedPaths(blocks, root)
   const spans = blocks.flat().flatMap((line) => {
     const command = withoutComment(line)
-    if (!command || command.includes('`')) return []
-    const words = command.split(/\s+/)
-    const planted = plantedPaths(words)
-    const paths = words.filter((word) => word.includes('/') && !planted.includes(word))
-    return [command, ...paths]
+    const pieces = command.split('`').map((piece) => piece.trim()).filter(Boolean)
+    const words = command.replace(/['"]/g, '').split(/[\s`]+/)
+    const paths = words.filter((word) => word.includes('/') && !planted.has(word))
+    return [...pieces, ...paths]
   })
   return [prose, ...spans.map((span) => `\`${span}\``)].join('\n')
 }
@@ -179,13 +224,7 @@ export function accountProblems(text, root) {
 }
 
 /** O texto da parte `## <título>`, até o próximo título `##`. */
-function partText(text, title) {
-  const { prose } = splitBlocks(text)
-  const start = prose.search(new RegExp(`^## ${title}$`, 'm'))
-  if (start === -1) return ''
-  const afterTitle = prose.slice(start).replace(/^.*\n?/, '')
-  return afterTitle.split(/^## /m)[0]
-}
+const partText = (text, title) => sectionsOf(text).find((section) => section.title === title)?.body ?? ''
 
 /** `docs/incidentes.md`, se a parte "Registro de incidentes" não traz um link Markdown para ele. */
 export function incidentLinkProblems(text) {
