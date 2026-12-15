@@ -33,6 +33,7 @@
 | PR #11 | 2ª revisão do Copilot | Dois comentários, confirmados na leitura do código: (1) rótulo repetido sobrescrevia o anterior em `parseEntries`; `Commit` `0000000` seguido de um hash válido passava, e só o segundo era conferido; (2) `diff-tree` sem `-z`: com `core.quotePath`, caminho não ASCII vinha entre aspas e com escapes e o commit era recusado como fora do harness | - |
 | PR #11 | `fix-runner` | (1) `fields` sem protótipo, guarda o primeiro valor e lista os rótulos repetidos; `formatProblems` acusa `<ID>: campo "<rótulo>" repetido`, e a entrada fica fora do histórico (não se sabe qual valor conferir). (2) `diff-tree -z`, separado por `\0`; `ls-files` já usava `-z`. Red: 0 contra 2 problemas; 3 problemas contra `[]` com `scripts/correção.mjs` em repositório temporário. `npm test` 142/142; mutações CLI-CHECK-02 a 07 com código 1 e a mensagem certa; gates código 0 | `be55a15` |
 | PR #11 | `evaluator` | `clean`: 17 de 17 itens, 4 de 4 critérios; gate código 0; `npm test` 142/142; sondagem com segundo `Commit` `0000000`: código 1 e `INC-02: campo "Commit" repetido`; `be55a15` só acrescenta testes; caixa-preta da base 51/51 | `eval-report-2026-12-15T16-38-58Z.md`, sobre `be55a15` |
+| PR #11 | 3ª revisão do Copilot | Sobre `b928b59`: "No actionable issues", nenhuma conversa aberta; as quatro conversas anteriores foram respondidas com o hash e resolvidas. Fim das revisões. Este registro é o único commit depois dela, só no diário | - |
 
 ### Desvios e premissas
 
@@ -41,6 +42,7 @@
 - O stage 2 virou dois commits (`docs(F08)` do registro e `test(F08)` dos testes do arquivo real), pela convenção de mensagens da spec. Os testes do arquivo real foram escritos depois do registro; o red foi mostrado escondendo o registro e com as mutações CLI.
 - `docs/prd_progress.json` (`implemented`) foi escrito pelo implementador sem commit; a coordenação faz o commit junto com o diário.
 - Integração: `origin/main` em `125efa2`, sem mudança desde a criação da branch (`git merge origin/main`: "Already up to date").
+- Encerramento: a cópia da worktree é derrubada com `npm run down` (banco e anexos preservados), e a chave `core.hooksPath`, criada por esta execução, sai da config compartilhada. A worktree fica até o merge.
 
 #### Achados da revisão não aplicados
 
