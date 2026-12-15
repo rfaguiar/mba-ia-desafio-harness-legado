@@ -123,6 +123,20 @@ test('filtra pelas regras pedidas e recusa regra desconhecida', (t) => {
   assert.deepEqual(unknown.list, [])
 })
 
+test('aceita as regras próprias como argumento e recusa o resto', (t) => {
+  const project = createProject()
+  t.after(project.remove)
+
+  const own = project.gates('G12', 'G13', 'G14')
+  assert.equal(own.code, 0, own.output)
+  assert.match(own.output, /Nenhuma violação nas regras verificadas: G12, G13, G14\.$/m)
+
+  const unknown = project.gates('G14', 'G15')
+  assert.notEqual(unknown.code, 0)
+  assert.match(unknown.output, /Regra desconhecida: G15\./)
+  assert.match(unknown.output, /Regras válidas: G1, .*G12, G13, G14\./)
+})
+
 test('para e manda rodar a subida quando faltam dependências', (t) => {
   const project = createProject()
   t.after(project.remove)
