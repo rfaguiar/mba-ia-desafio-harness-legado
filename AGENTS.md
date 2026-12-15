@@ -55,5 +55,6 @@ As pastas fixas ficam onde estão. Cada linha traz o ID da regra que `npm run ga
 | Implementar, testar e Definition of Done | `docs/agent-guides/implementation.md` |
 | Branch, commit, PR, revisão e avaliação | `docs/agent-guides/git-review-evaluation.md` |
 | Features em paralelo e waves | `docs/agent-guides/parallelism.md` |
+| Erros de agente e a mudança que impede a repetição | `docs/incidentes.md` |
 
 Em `docs/F<ID>-<nome>/`, \<ID\> e \<nome\> são o número e o nome da pasta da feature, como `docs/F07-documentacao-para-agentes/`.
