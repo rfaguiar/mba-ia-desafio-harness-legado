@@ -107,6 +107,21 @@ test('acusa hash fora do formato', () => {
   for (const problem of problems) assert.match(problem, /Commit/)
 })
 
+test('acusa rótulo repetido numa entrada e deixa a entrada fora do histórico', () => {
+  const root = tempRepository()
+  const hash = commitFile(root, '.githooks/pre-commit', 'hook')
+  const twoCommits = entry('INC-01', { Commit: `\`0000000\`\n- **Commit:** \`${hash}\`` })
+  const twoParts = entry('INC-02', { 'Parte do harness': 'gate\n- **Parte do harness:** hook', Commit: `\`${hash}\`` })
+  const text = register(twoCommits, twoParts, entry('INC-03', { Commit: `\`${hash}\`` }))
+
+  const problems = formatProblems(text, ROOT)
+
+  assert.equal(problems.length, 2, problems.join('\n'))
+  assert.match(problems[0], /^INC-01: .*"Commit" repetido/)
+  assert.match(problems[1], /^INC-02: .*"Parte do harness" repetido/)
+  assert.deepEqual(historyProblems(text, root, git), [])
+})
+
 test('acusa registro com menos de três entradas', () => {
   const problems = formatProblems(register(entry('INC-01'), entry('INC-02')), ROOT)
 
@@ -228,6 +243,17 @@ test('acusa o commit que não mexe na parte declarada', () => {
   assert.equal(problems.length, 3)
   assert.match(problems[0], /^INC-01: .*não mexe na parte hook/)
   assert.ok(problems[0].includes('gates/lib/lint.mjs'))
+})
+
+test('lê o caminho real de arquivo com nome fora do ASCII', () => {
+  const root = tempRepository()
+  const hash = commitFile(root, 'scripts/correção.mjs', 'script')
+  const text = register(...['INC-01', 'INC-02', 'INC-03'].map((id) => entry(id, { 'Parte do harness': 'script', Commit: `\`${hash}\`` })))
+
+  assert.deepEqual(historyProblems(text, root, git), [])
+  const problems = historyProblems(commitEntry(hash), root, git)
+  assert.equal(problems.length, 3, problems.join('\n'))
+  assert.ok(problems[0].endsWith('arquivos do commit: scripts/correção.mjs'), problems[0])
 })
 
 test('acusa hash que não existe e commit fora do histórico', () => {

@@ -31,15 +31,20 @@ function runGit(args, cwd) {
 /**
  * As entradas do registro: cada seção `## INC-...`, com os campos `- **<rótulo>:** <valor>` até o próximo `##`. Uma
  * seção cujo título não tem ID numérico e resumo, como `## INC-NN <resumo>`, vem com `id` `undefined` e o título em `title`.
+ * Um rótulo que aparece mais de uma vez na entrada fica com o primeiro valor em `fields` e entra em `repeated`.
  */
 export function parseEntries(text) {
   return text
     .split(/^(?=## )/m)
     .filter((section) => section.startsWith('## INC-'))
     .map((section) => {
-      const fields = {}
-      for (const [, label, value] of section.matchAll(/^- \*\*([^*]+):\*\*(.*)$/gm)) fields[label] = value.trim()
-      return { id: section.match(TITLE)?.[1], title: section.split('\n')[0], fields }
+      const fields = Object.create(null)
+      const repeated = new Set()
+      for (const [, label, value] of section.matchAll(/^- \*\*([^*]+):\*\*(.*)$/gm)) {
+        if (label in fields) repeated.add(label)
+        else fields[label] = value.trim()
+      }
+      return { id: section.match(TITLE)?.[1], title: section.split('\n')[0], fields, repeated: [...repeated] }
     })
 }
 
@@ -80,9 +85,10 @@ export function formatProblems(text, root, git = runGit) {
   }
   const versioned = versionedFiles(root, git)
   const seen = new Set()
-  for (const { id, fields } of entries) {
+  for (const { id, fields, repeated } of entries) {
     if (seen.has(id)) problems.push(`${id}: ID repetido`)
     seen.add(id)
+    for (const label of repeated) problems.push(`${id}: campo "${label}" repetido; deixe um só`)
     for (const label of FIELDS.filter((label) => !fields[label])) {
       problems.push(`${id}: campo "${label}" ausente ou vazio`)
     }
@@ -111,8 +117,8 @@ function commitProblem(id, hash, part, root, git) {
   }
   const parents = git(['rev-list', '--parents', '-n', '1', commit], root).stdout.trim().split(' ').length - 1
   if (parents > 1) return `${id}: o commit ${hash} é de merge; cite o commit que fez a mudança`
-  const files = git(['diff-tree', '--root', '--no-commit-id', '--name-only', '-r', commit], root)
-    .stdout.split('\n')
+  const files = git(['diff-tree', '-z', '--root', '--no-commit-id', '--name-only', '-r', commit], root)
+    .stdout.split('\0')
     .filter(Boolean)
   if (!files.some((file) => isInPart(file, part))) return `${id}: o commit ${hash} não mexe na parte ${part}; arquivos do commit: ${files.join(', ')}`
   return undefined
@@ -120,15 +126,17 @@ function commitProblem(id, hash, part, root, git) {
 
 /**
  * Os problemas de histórico do registro: cada hash no formato precisa ser um commit de `HEAD`, sem ser merge, que
- * mexe na parte declarada. Entradas com hash ou parte fora do formato ficam para `formatProblems`.
+ * mexe na parte declarada. Entradas com hash ou parte fora do formato, ou com rótulo repetido, ficam para
+ * `formatProblems`: com dois valores, não há como saber qual conferir.
  */
 export function historyProblems(text, root, git = runGit) {
   if (git(['rev-parse', '--is-shallow-repository'], root).stdout.trim() !== 'false') {
     return ['registro: o repositório é raso ou não pôde ser lido; a conferência do registro precisa do histórico completo do Git']
   }
   return parseEntries(text)
+    .filter(({ id, repeated }) => id && !repeated.length)
     .map(({ id, fields }) => ({ id, hash: hashOf(fields), part: fields['Parte do harness'] }))
-    .filter(({ id, hash, part }) => id && hash && isHarnessPart(part))
+    .filter(({ hash, part }) => hash && isHarnessPart(part))
     .map(({ id, hash, part }) => commitProblem(id, hash, part, root, git))
     .filter(Boolean)
 }
