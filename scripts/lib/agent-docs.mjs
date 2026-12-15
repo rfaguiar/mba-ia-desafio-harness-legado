@@ -31,14 +31,35 @@ function linkTargets(text) {
     .filter((target) => target && !/^[a-z]+:/i.test(target))
 }
 
-/** Os caminhos que o texto cita: começam por uma entrada versionada da raiz, sem o sufixo de linha `:N`. */
+/**
+ * Caminho relativo de arquivo ou pasta: a primeira pasta é um nome (letra ou `_`, com `.` opcional na frente), e o
+ * caminho termina com barra ou com extensão. Fica de fora o que começa por `/`, `../`, `~`, `$`, `@`, `<`, `-` ou traz
+ * `:` na primeira pasta, como URL, pacote, opção, placeholder e endereço.
+ */
+const RELATIVE_PATH = /^\.?[A-Za-z_][\w.-]*\/(?:\S*\/|\S*\.[A-Za-z0-9]+)?$/
+
+/** Os caminhos que o Git ignora na raiz, como o estado de execução da cópia. Falha quando o Git falha. */
+function ignoredPaths(paths, root) {
+  if (!paths.length) return new Set()
+  const result = runGit(['check-ignore', '--', ...paths], root)
+  if (result.status > 1) throw new Error(`git check-ignore falhou em ${root}: ${result.stderr ?? result.error?.message}`)
+  return new Set(result.stdout.split('\n').filter(Boolean))
+}
+
+/**
+ * Os caminhos que o texto cita, sem o sufixo de linha `:N`: os que começam por uma entrada versionada da raiz e os
+ * caminhos relativos de outra raiz que o Git não ignora.
+ */
 export function citedPaths(text, root) {
   const entries = [...new Set(versionedFiles(root).map((file) => file.split('/')[0]))]
-  const isPath = (candidate) => entries.some((entry) => candidate === entry || candidate.startsWith(`${entry}/`))
+  const isVersioned = (candidate) => entries.some((entry) => candidate === entry || candidate.startsWith(`${entry}/`))
   const candidates = [...codeSpans(text), ...linkTargets(text)]
     .filter((candidate) => !/\s/.test(candidate))
     .map((candidate) => candidate.replace(/:\d+(-\d+)?$/, ''))
-  return [...new Set(candidates.filter(isPath))]
+  const others = candidates.filter((candidate) => !isVersioned(candidate) && RELATIVE_PATH.test(candidate))
+  const ignored = ignoredPaths([...new Set(others)], root)
+  const isCited = (candidate) => isVersioned(candidate) || (RELATIVE_PATH.test(candidate) && !ignored.has(candidate))
+  return [...new Set(candidates.filter(isCited))]
 }
 
 /**

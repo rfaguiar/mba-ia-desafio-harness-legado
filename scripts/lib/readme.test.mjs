@@ -51,6 +51,35 @@ test('extrai comandos e caminhos de blocos de código', () => {
 
 const missingIn = (text) => missingPaths(checkableText(text, ROOT), ROOT)
 
+test('acusa caminho relativo cuja primeira pasta não existe', () => {
+  assert.deepEqual(missingIn('Veja `script/lib/copy-config.mjs`.\n'), ['script/lib/copy-config.mjs'])
+  assert.deepEqual(missingIn('Veja `scripts-velhos/` e `.config/balcao.json`.\n'), ['scripts-velhos/', '.config/balcao.json'])
+  assert.deepEqual(missingIn(fence('git worktree add ../copia-b', 'node script/up.mjs')), ['script/up.mjs'])
+})
+
+test('não confere como caminho o que não é caminho do repositório', () => {
+  const spans = [
+    'https://github.com/x/y.md',
+    '@prisma/client',
+    '@types/node',
+    'typescript-eslint',
+    '--prefix=outra/package.json',
+    '<clone>/.balcao/uploads',
+    '@AGENTS.md',
+    '../copia-b',
+    '../copia-b/README.md',
+    '/tmp/balcao/x.log',
+    '~/balcao/x.md',
+    '$HOME/x.md',
+    'application/json',
+    'localhost:5432/balcao',
+    '.balcao/ports.json',
+    '.balcao/uploads/',
+    'node_modules/pacote/index.js',
+  ]
+  assert.deepEqual(missingIn(`Veja ${spans.map((span) => `\`${span}\``).join(', ')}.\n`), [])
+})
+
 test('confere bloco sem cerca de fechamento no fim do texto', () => {
   assert.deepEqual(missingIn('```bash\ncat docs/naoexiste.md\n'), ['docs/naoexiste.md'])
 })
