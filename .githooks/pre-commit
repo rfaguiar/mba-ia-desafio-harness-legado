@@ -1,0 +1,21 @@
+#!/bin/sh
+# Hook de pré-commit do Balcão. O `npm run up` o ativa com `git config core.hooksPath .githooks`.
+#
+# Roda `npm run gates`, com todos os gates, inclusive a verificação de tipos (G1) e o lint (G2),
+# e bloqueia o commit quando algum falha. Os gates conferem a worktree como está, e não só o stage.
+# O hook não muda nenhum arquivo nem o stage.
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if ! git diff --quiet; then
+  echo "Aviso: há mudança fora do stage. Os gates conferem a worktree inteira, e não só o stage." >&2
+fi
+if [ -n "$(git ls-files --others --exclude-standard)" ]; then
+  echo "Aviso: há arquivo não versionado. Os gates conferem a worktree inteira, e não só o stage." >&2
+fi
+
+echo "Rodando todos os gates antes do commit, inclusive tipos (G1) e lint (G2): npm run gates" >&2
+if ! npm run gates; then
+  echo "Commit bloqueado: os gates falharam. Corrija o que a lista aponta e tente de novo." >&2
+  exit 1
+fi

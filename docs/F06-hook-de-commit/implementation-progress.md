@@ -16,8 +16,13 @@
 
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
+| 1 | implementador, fase 1 (hook) | `.githooks/pre-commit` (100755) e `scripts/lib/pre-commit.test.mjs` com 6 testes em repositório temporário; `npm test` 90/90 e `npm run gates` sem violação em G1 a G10 | commit da fase 1 |
 
 ### Desvios e premissas
+
+- As dependências de `api/`, `web/` e `gates/` foram instaladas na worktree com `npm ci`, sem `npm run up`, para não gravar `core.hooksPath` na configuração local, comum às worktrees.
+- Os testes do hook isolam o Git de quem os roda: removem as variáveis `GIT_*` e usam `GIT_CONFIG_GLOBAL=/dev/null` e `GIT_CONFIG_NOSYSTEM=1`.
+- Além dos testes da spec, `avisa sobre arquivo não versionado` cobre o segundo caso do aviso, e `diz que roda tipo e lint entre todos os gates` lê o hook (REPO-HOOK-01).
 
 ### Erros de agente
 
