@@ -87,9 +87,10 @@ test('aceita o tipo da assinatura que outro arquivo importa, em cada forma', (t)
   assert.deepEqual(list, [])
 })
 
+// Os pacotes são os que cada parte tem instalados: sem os tipos dele, a G10 não sabe o que o `export *` leva e não acusa.
 const DEPENDENCIES = {
   'api/package.json': json({ name: 'api', private: true, scripts: SCRIPTS, dependencies: { zod: '*' }, devDependencies: { vitest: '*' } }),
-  'web/package.json': json({ name: 'web', private: true, scripts: { dev: 'vite' }, dependencies: { axios: '*' }, devDependencies: { vite: '*' } }),
+  'web/package.json': json({ name: 'web', private: true, scripts: { dev: 'vite' }, dependencies: { 'react-router-dom': '*' }, devDependencies: { vite: '*' } }),
 }
 // Tem uso direto em cada parte, então o que os barris abaixo repassam dela não aparece por conta própria.
 const FONTE = { fonte: ['export const y = 1\nexport type T = 1', "import { y, type T } from 'MODULO'\nconsole.log(y as T)"] }
@@ -134,7 +135,7 @@ test('acusa o `export *` sem uso na entrada, no teste, na configuração e de um
     'api/src/do-node.test.ts': "import { usado } from './do-node'\nconsole.log(usado)\n",
     'web/vite.config.ts': "export * from './src/fonte'\nexport default {}\n",
     'web/src/main.tsx': `import './fonte.uso'\nimport { usado } from './pacote'\nconsole.log(usado)\n${STAR}\n`,
-    'web/src/pacote.ts': "export * from 'axios'\nexport const usado = 1\n",
+    'web/src/pacote.ts': "export * from 'react-router-dom'\nexport const usado = 1\n",
   })
   const expected = ['api/src/do-node.ts', 'api/src/main.ts', 'api/src/outro.test.ts', 'api/src/pacote.ts', 'web/src/main.tsx', 'web/src/pacote.ts', 'web/vite.config.ts']
 
@@ -186,8 +187,8 @@ test('aceita o `export *` de um pacote em uso, de um mock e de um arquivo citado
     'api/src/preparo.ts': "export * from './ciclo'\n",
     'api/src/ciclo.ts': 'export function setup() {}\n',
     'api/src/ciclo.test.ts': "import { setup } from './ciclo'\nsetup()\n",
-    'web/src/pacote.ts': "export type * from 'axios'\n",
-    'web/src/main.tsx': "import './fonte.uso'\nimport type { AxiosError } from './pacote'\nconsole.log({} as AxiosError)\nconsole.log(import.meta.glob('./telas/*.ts'))\n",
+    'web/src/pacote.ts': "export type * from 'react-router-dom'\n",
+    'web/src/main.tsx': "import './fonte.uso'\nimport type { NavigateFunction } from './pacote'\nconsole.log({} as NavigateFunction)\nconsole.log(import.meta.glob('./telas/*.ts'))\n",
     'web/src/telas/a.ts': "export * from '../fonte'\n",
   })
 

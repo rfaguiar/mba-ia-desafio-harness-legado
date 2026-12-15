@@ -32,10 +32,12 @@ Nas features com TDD, não separe teste e implementação do mesmo comportamento
 
 ## Arquitetura backend
 
-- Entidades, VOs, portas, erros e invariantes ficam em `domain`.
-- Casos de uso orquestram e não importam adaptadores.
-- `infra` contém HTTP, PostgreSQL, Prisma, gateways e implementações.
-- O composition root liga interfaces e concretos na entrada.
+- As pastas fixas da API e do front ficam onde estão: não as renomeie nem as mova. As regras de camada de cada pasta estão no `AGENTS.md`.
+- Entidades, VOs, portas, erros de negócio e invariantes ficam em `api/src/domain/`, que só importa de `api/src/domain/`.
+- Os erros de negócio viram resposta HTTP em `api/src/http/errors.ts`, no formato `{"error": "...", "message": "..."}`.
+- Casos de uso ficam em `api/src/services/` e orquestram sem importar adaptadores.
+- O acesso ao banco fica em `api/src/repositories/`, e a IA em `api/src/integrations/`.
+- A montagem liga interfaces e concretos em `api/src/composition/`.
 - Dependências apontam para camadas internas.
 - Entidades não são serializadas diretamente.
 - Autenticação ocorre na fronteira; autorização dependente do estado fica no caso de uso.
@@ -56,7 +58,7 @@ O commit só é permitido quando aplicável:
 
 - nenhum teste red conhecido, quando testes existirem;
 - testes focados passam quando existirem;
-- integração é obrigatória quando atravessa banco, HTTP, Next.js ou outro processo;
+- integração é obrigatória quando atravessa banco, HTTP, worker ou outro processo;
 - lint, typecheck e build relevantes passam;
 - gates de arquitetura/dependência passam;
 - execução foi observada, não apenas escrita;
@@ -71,4 +73,4 @@ Falha preexistente não autoriza regressão. Falha atribuível ao slice impede c
 
 ## Comandos
 
-Descubra os comandos nos scripts e manifests do repositório. Não invente gate paralelo quando já existe comando oficial. Não altere expectativa de teste para acomodar implementação sem mudança válida de contrato.
+Os comandos de subir, derrubar, rodar os gates e testar estão na tabela de comandos do `AGENTS.md`. Não invente gate paralelo quando já existe comando oficial. Não altere expectativa de teste para acomodar implementação sem mudança válida de contrato.

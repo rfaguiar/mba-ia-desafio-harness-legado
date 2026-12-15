@@ -161,3 +161,7 @@ test('avisa sobre os três valores de um .env vindo da primeira cópia', () => {
 test('lista as ferramentas dos gates como parte com dependências', () => {
   assert.equal(loadCopyConfig(root).gates.dir, path.join(root, 'gates'))
 })
+
+test('lista a suíte caixa-preta como parte com dependências', () => {
+  assert.equal(loadCopyConfig(root).blackbox.dir, path.join(root, 'blackbox'))
+})

@@ -60,4 +60,4 @@ Permita somente quando:
 
 Nunca entregue “um agente escreve teste e outro código”. Se houver sobreposição, execute em série.
 
-Após a wave, integre PRs, resolva conflitos por commits novos e execute avaliação integrada na `master` a partir de clone limpo.
+Após a wave, integre PRs, resolva conflitos por commits novos e execute avaliação integrada na `main` a partir de clone limpo.

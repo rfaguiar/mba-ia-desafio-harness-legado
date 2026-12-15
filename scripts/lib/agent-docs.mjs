@@ -1,0 +1,196 @@
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+
+/** Os arquivos que o Git versiona na raiz, inclusive os do índice ainda sem commit. */
+function versionedFiles(root) {
+  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
+}
+
+/** As pastas dos arquivos, como caminhos a partir da raiz terminados com barra. */
+function foldersOf(files) {
+  return [...new Set(files.flatMap((file) => [...file.matchAll(/\//g)].map(({ index }) => file.slice(0, index + 1))))]
+}
+
+/** As linhas do texto, contadas como o `wc -l`: o número de quebras de linha. */
+export function countLines(text) {
+  return text.split('\n').length - 1
+}
+
+/** Os trechos entre crases, numa linha só. */
+function codeSpans(text) {
+  return [...text.matchAll(/`([^`\n]+)`/g)].map(([, span]) => span)
+}
+
+/** Os destinos relativos dos links Markdown, sem a âncora. */
+function linkTargets(text) {
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g)]
+    .map(([, target]) => target.split('#')[0])
+    .filter((target) => target && !/^[a-z]+:/i.test(target))
+}
+
+/** Os caminhos que o texto cita: começam por uma entrada versionada da raiz, sem o sufixo de linha `:N`. */
+export function citedPaths(text, root) {
+  const entries = [...new Set(versionedFiles(root).map((file) => file.split('/')[0]))]
+  const isPath = (candidate) => entries.some((entry) => candidate === entry || candidate.startsWith(`${entry}/`))
+  const candidates = [...codeSpans(text), ...linkTargets(text)]
+    .filter((candidate) => !/\s/.test(candidate))
+    .map((candidate) => candidate.replace(/:\d+(-\d+)?$/, ''))
+  return [...new Set(candidates.filter(isPath))]
+}
+
+/**
+ * O caminho citado vira expressão: cada `<...>` ou `*` é qualquer trecho sem barra, e `**` são zero ou mais pastas.
+ * A barra final pede uma pasta.
+ */
+function pathPattern(cited) {
+  const body = cited
+    .replace(/\/$/, '')
+    .split('/')
+    .map((segment) => (segment === '**' ? '\0' : segment.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/<[^>]+>|\*/g, '[^/]*')))
+    .join('/')
+    .replace(/\0\//g, '(?:[^/]+/)*')
+    .replace(/\/?\0$/, '(?:/[^/]+)*')
+  return new RegExp(`^${body}${cited.endsWith('/') ? '/' : '/?'}$`)
+}
+
+/**
+ * Os caminhos citados que nenhum caminho versionado e presente no disco casa. Um arquivo vale se está no índice e
+ * existe; uma pasta, se tem um arquivo que vale. O disco é consultado só nos candidatos que casam com a citação.
+ */
+export function missingPaths(text, root) {
+  const files = versionedFiles(root)
+  const exists = new Map()
+  const present = (file) => {
+    if (!exists.has(file)) exists.set(file, fs.existsSync(path.join(root, file)))
+    return exists.get(file)
+  }
+  const isValid = (candidate) =>
+    candidate.endsWith('/') ? files.some((file) => file.startsWith(candidate) && present(file)) : present(candidate)
+  const candidates = [...files, ...foldersOf(files)]
+  return citedPaths(text, root).filter((cited) => {
+    const pattern = pathPattern(cited)
+    return !candidates.some((candidate) => pattern.test(candidate) && isValid(candidate))
+  })
+}
+
+/** `npm test` roda o script `test`; `npm run <script>`, o script nomeado. */
+function scriptOf(words) {
+  if (words[1] === 'test') return 'test'
+  if (words[1] === 'run') return words[2]
+  return undefined
+}
+
+/** A pasta de `--prefix <pasta>` ou `--prefix=<pasta>`; `null` se há outra opção, que não é reconhecida. */
+function prefixOf(words) {
+  let folder = '.'
+  for (let i = 1; i < words.length; i++) {
+    if (words[i] === '--prefix') folder = words[++i]
+    else if (words[i].startsWith('--prefix=')) folder = words[i].slice('--prefix='.length)
+    else if (words[i].startsWith('-')) return null
+  }
+  return folder
+}
+
+/**
+ * As partes do trecho separadas por `&&`, `||`, `;`, `|` e `&` fora de aspas; `null` se há substituição de
+ * comando `$(` ou redirecionamento fora de aspas, que não dá para conferir.
+ */
+function chainedParts(span) {
+  const parts = ['']
+  let quote = null
+  for (let i = 0; i < span.length; i++) {
+    const char = span[i]
+    if (quote) {
+      if (char === quote) quote = null
+    } else if (char === "'" || char === '"') quote = char
+    else if (char === '$' && span[i + 1] === '(') return null
+    else if ('&|;'.includes(char)) {
+      if ((char === '&' || char === '|') && span[i + 1] === char) i++
+      parts.push('')
+      continue
+    }
+    parts[parts.length - 1] += char
+  }
+  const words = parts.map((part) => part.trim().split(/\s+/).filter(Boolean))
+  const isRedirect = (word) => /^(\d*>|<)/.test(word) && !/^<[^<>\s]+>/.test(word)
+  return words.some((part) => part.some(isRedirect)) ? null : words
+}
+
+/** As palavras do comando sem as atribuições `NOME=valor` iniciais. */
+function withoutAssignments(words) {
+  const index = words.findIndex((word) => !/^[A-Z_][A-Z0-9_]*=/.test(word))
+  return index === -1 ? [] : words.slice(index)
+}
+
+/** O script e a pasta do `package.json` de um comando npm; sem script se a forma não é reconhecida. */
+function npmCommand(words) {
+  if (words[0] !== 'npm') return { folder: '.', script: undefined }
+  const own = words.includes('--') ? words.slice(0, words.indexOf('--')) : words
+  const folder = prefixOf(own)
+  return { folder: folder ?? '.', script: folder === null ? undefined : scriptOf(own) }
+}
+
+/**
+ * Os comandos npm citados entre crases, depois de atribuições `NOME=valor` opcionais: o script e a pasta do
+ * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram. Um trecho
+ * encadeado por operador de shell dá um comando por parte; parte que não é npm, substituição de comando e
+ * redirecionamento tornam o trecho não reconhecido.
+ */
+export function citedCommands(text) {
+  return codeSpans(text).flatMap(spanCommands)
+}
+
+/** Os comandos npm de um trecho entre crases, um por parte encadeada; nenhum se o trecho não começa por npm. */
+function spanCommands(command) {
+  if (withoutAssignments(command.split(/\s+/))[0] !== 'npm') return []
+  const parts = chainedParts(command)?.map(withoutAssignments)
+  if (!parts) return [{ command, folder: '.', script: undefined }]
+  return parts.filter((words, i) => words.length || i < parts.length - 1).map((words) => ({ command, ...npmCommand(words) }))
+}
+
+function scriptsOf(root, folder) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, folder, 'package.json'), 'utf8')).scripts ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Os comandos citados de forma não reconhecida, sem script, ou cujo script não existe no `package.json` da raiz ou
+ * da pasta de `--prefix`.
+ */
+export function missingScripts(text, root) {
+  const isMissing = ({ folder, script }) => !script || !Object.hasOwn(scriptsOf(root, folder), script)
+  return codeSpans(text).filter((span) => spanCommands(span).some(isMissing))
+}
+
+/**
+ * Os `<...>` que aparecem entre crases e em nenhum lugar fora delas, onde uma frase os explicaria. Fora das crases,
+ * vale também a forma escapada `\<...\>`, que o GitHub mostra em vez de tratar como tag.
+ */
+export function unexplainedPlaceholders(text) {
+  const prose = text.replace(/`[^`\n]+`/g, ' ').replace(/\\([<>])/g, '$1')
+  const placeholders = codeSpans(text).flatMap((span) => span.match(/<[^<>\s]+>/g) ?? [])
+  return [...new Set(placeholders)].filter((placeholder) => !prose.includes(placeholder))
+}
+
+/** Os IDs de `rules` sem uma linha do documento que traga o ID numa célula e o texto da regra, igual. */
+export function rulesMissingFrom(document, rules) {
+  const lines = document.split('\n')
+  const isDocumented = ({ id, text }) => lines.some((line) => line.includes(`| ${id} |`) && line.includes(text))
+  return rules.filter((rule) => !isDocumented(rule)).map(({ id }) => id)
+}
+
+/** Instruções do `CLAUDE.md` do legado que não existem ou não valem mais. */
+const LEGACY = ['npm run migrate', 'kill -9', 'api/src/controllers', 'api/tests/', '5173']
+
+/** O que falta ou sobra na entrada do Claude Code: a importação do índice e as instruções do legado. */
+export function entryProblems(text) {
+  const imports = text.split('\n').some((line) => line.trim() === '@AGENTS.md')
+  return [
+    ...(imports ? [] : ['falta a linha @AGENTS.md']),
+    ...LEGACY.filter((snippet) => text.includes(snippet)).map((snippet) => `traz ${snippet}`),
+  ]
+}

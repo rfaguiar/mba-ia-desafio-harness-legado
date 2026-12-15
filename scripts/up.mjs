@@ -58,7 +58,7 @@ function warnIgnoredKeys({ ignoredKeys }) {
 
 /** Reinstalar apaga node_modules, então quem roda a partir dele para antes e volta com os demais. */
 async function prepareAllDependencies(config, services) {
-  for (const part of [config.api, config.web, config.gates]) {
+  for (const part of [config.api, config.web, config.gates, config.blackbox]) {
     const { install, generate } = pendingWork(part.dir)
     if (!install && !generate) continue
     for (const service of services) {
