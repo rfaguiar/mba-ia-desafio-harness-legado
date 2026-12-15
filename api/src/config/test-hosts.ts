@@ -11,6 +11,3 @@ export const UNREACHABLE_DATABASE_URL = 'postgresql://balcao:balcao@127.0.0.1:1/
 
 /** Origem de front informada em WEB_ORIGIN nos testes. */
 export const TEST_WEB_ORIGIN = 'http://localhost:5199'
-
-/** Origem de front que a API aceita quando WEB_ORIGIN não é informada. */
-export const DEFAULT_WEB_ORIGIN = 'http://localhost:5173'
