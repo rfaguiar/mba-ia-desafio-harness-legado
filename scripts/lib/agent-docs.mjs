@@ -125,30 +125,51 @@ function withoutAssignments(words) {
   return index === -1 ? [] : words.slice(index)
 }
 
-/** O script e a pasta do `package.json` de um comando npm; sem script se a forma não é reconhecida. */
-function npmCommand(words) {
-  if (words[0] !== 'npm') return { folder: '.', script: undefined }
+/**
+ * O script e a pasta do `package.json` de um comando npm rodado em `cwd`; sem script se a forma não é reconhecida.
+ */
+function npmCommand(words, cwd) {
+  if (words[0] !== 'npm') return { folder: cwd, script: undefined }
   const own = words.includes('--') ? words.slice(0, words.indexOf('--')) : words
   const folder = prefixOf(own)
-  return { folder: folder ?? '.', script: folder === null ? undefined : scriptOf(own) }
+  return { folder: path.posix.join(cwd, folder ?? '.'), script: folder === null ? undefined : scriptOf(own) }
+}
+
+/** A pasta depois de `cd <pasta>` a partir de `cwd`; `null` se a forma não é reconhecida ou a pasta sai da raiz. */
+function cdFolder(words, cwd) {
+  if (words.length !== 2 || /^[-~/$]/.test(words[1])) return null
+  const folder = path.posix.join(cwd, words[1])
+  return folder === '..' || folder.startsWith('../') ? null : folder
 }
 
 /**
  * Os comandos npm citados entre crases, depois de atribuições `NOME=valor` opcionais: o script e a pasta do
  * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram. Um trecho
- * encadeado por operador de shell dá um comando por parte; parte que não é npm, substituição de comando e
- * redirecionamento tornam o trecho não reconhecido.
+ * encadeado por operador de shell dá um comando por parte; `cd <pasta>` muda a pasta das partes seguintes; outra
+ * parte que não é npm, substituição de comando e redirecionamento tornam o trecho não reconhecido.
  */
 export function citedCommands(text) {
   return codeSpans(text).flatMap(spanCommands)
 }
 
-/** Os comandos npm de um trecho entre crases, um por parte encadeada; nenhum se o trecho não começa por npm. */
+/**
+ * Os comandos npm de um trecho entre crases, um por parte encadeada que não é `cd`; nenhum se nenhuma parte é npm. Um
+ * `cd` que não dá para seguir torna o resto do trecho não reconhecido.
+ */
 function spanCommands(command) {
-  if (withoutAssignments(command.split(/\s+/))[0] !== 'npm') return []
+  const unrecognized = { command, folder: '.', script: undefined }
   const parts = chainedParts(command)?.map(withoutAssignments)
-  if (!parts) return [{ command, folder: '.', script: undefined }]
-  return parts.filter((words, i) => words.length || i < parts.length - 1).map((words) => ({ command, ...npmCommand(words) }))
+  if (!parts) return command.split(/\s+/).includes('npm') ? [unrecognized] : []
+  if (!parts.some(([name]) => name === 'npm')) return []
+  const commands = []
+  let cwd = '.'
+  for (const [i, words] of parts.entries()) {
+    if (words[0] === 'cd') {
+      cwd = cdFolder(words, cwd)
+      if (cwd === null) return [...commands, unrecognized]
+    } else if (words.length || i < parts.length - 1) commands.push({ command, ...npmCommand(words, cwd) })
+  }
+  return commands
 }
 
 function scriptsOf(root, folder) {

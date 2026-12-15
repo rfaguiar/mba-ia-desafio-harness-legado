@@ -110,20 +110,31 @@ function plantedPaths(blocks, root) {
   )
 }
 
+/** Os `cd <pasta>` da linha, cada um no início dela ou depois de um operador de shell. */
+const cdsOf = (command) => command.match(/(?<=(?:^|[;&|])\s*)cd(?:\s+[^\s;&|]+)?(?=\s*(?:$|[;&|]))/g) ?? []
+
 /**
  * O texto com cada linha de bloco de código como trechos entre crases, sem o comentário, para as funções de
- * `agent-docs.mjs`: um trecho por parte entre as crases da linha e um por palavra com barra, sem aspas, menos os
- * destinos que o texto planta e desfaz.
+ * `agent-docs.mjs`: um trecho por parte entre as crases da linha, depois dos `cd` das linhas anteriores do bloco, que
+ * valem como num terminal, e um por palavra com barra, sem aspas, menos os destinos que o texto planta e desfaz.
  */
 export function checkableText(text, root) {
   const { prose, blocks } = splitBlocks(text)
   const planted = plantedPaths(blocks, root)
-  const spans = blocks.flat().flatMap((line) => {
-    const command = withoutComment(line)
-    const pieces = command.split('`').map((piece) => piece.trim()).filter(Boolean)
-    const words = command.replace(/['"]/g, '').split(/[\s`]+/)
-    const paths = words.filter((word) => word.includes('/') && !planted.has(word))
-    return [...pieces, ...paths]
+  const spans = blocks.flatMap((block) => {
+    const cds = []
+    return block.flatMap((line) => {
+      const command = withoutComment(line)
+      const pieces = command
+        .split('`')
+        .map((piece) => piece.trim())
+        .filter(Boolean)
+        .map((piece) => [...cds, piece].join(' && '))
+      const words = command.replace(/['"]/g, '').split(/[\s`]+/)
+      const paths = words.filter((word) => word.includes('/') && !planted.has(word))
+      cds.push(...cdsOf(command))
+      return [...pieces, ...paths]
+    })
   })
   return [prose, ...spans.map((span) => `\`${span}\``)].join('\n')
 }

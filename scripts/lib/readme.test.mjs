@@ -72,6 +72,19 @@ test('reconhece cerca de til', () => {
   assert.deepEqual(missingScripts(checkableText('~~~bash\nnpm run naoexiste\n~~~\n', ROOT), ROOT), ['npm run naoexiste'])
 })
 
+test('confere o comando npm depois de cd e de operador de shell na pasta escolhida', () => {
+  const scriptsIn = (...lines) => missingScripts(checkableText(fence(...lines), ROOT), ROOT)
+  assert.deepEqual(scriptsIn('cd api && npm run naoexiste'), ['cd api && npm run naoexiste'])
+  assert.deepEqual(scriptsIn('cd api && npm test'), [])
+  assert.deepEqual(scriptsIn('cd web && npm test'), ['cd web && npm test'])
+  assert.deepEqual(scriptsIn('cd api; npm run seed || npm run naoexiste'), ['cd api; npm run seed || npm run naoexiste'])
+  assert.deepEqual(scriptsIn('echo ok | npm run naoexiste'), ['echo ok | npm run naoexiste'])
+  assert.deepEqual(scriptsIn('cd api', 'npm run seed', 'npm run gates'), ['cd api && npm run gates'])
+  assert.deepEqual(scriptsIn('cd api && cd ..', 'npm run gates'), [])
+  assert.deepEqual(scriptsIn('cd /outro && npm test'), ['cd /outro && npm test'])
+  assert.deepEqual(scriptsIn('cd .. && npm test'), ['cd .. && npm test'])
+})
+
 test('tira o comentário onde o shell o começa', () => {
   assert.deepEqual(missingScripts(checkableText(fence('npm run gates;# confere tudo'), ROOT), ROOT), [])
   assert.deepEqual(missingScripts(checkableText(fence('npm run naoexiste#x'), ROOT), ROOT), ['npm run naoexiste#x'])
