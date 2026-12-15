@@ -169,6 +169,13 @@ test('acusa conta diferente da seed', () => {
   assert.deepEqual(accountProblems(`${ACCOUNTS}| admin | \`outro@balcao.dev\` | \`Outro@123\` |\n`, ROOT), ['outro@balcao.dev'])
 })
 
+test('acusa linha errada mesmo com outra linha certa do mesmo e-mail', () => {
+  const extra = (row) => accountProblems(`${ACCOUNTS}${row}\n`, ROOT)
+  assert.deepEqual(extra('| cliente | cliente@balcao.dev | Cliente@999 |'), ['cliente@balcao.dev'])
+  assert.deepEqual(extra('| admin | `cliente@balcao.dev` | `Cliente@123` |'), ['cliente@balcao.dev'])
+  assert.deepEqual(extra('| cliente (`customer`) | `cliente@balcao.dev` | `Cliente@123` |'), [])
+})
+
 test('acusa registro sem link', () => {
   const section = '## Registro de incidentes\n\nO registro: [docs/incidentes.md](docs/incidentes.md).\n'
   assert.deepEqual(incidentLinkProblems(`## Decisões\n\nTexto.\n\n${section}`), [])

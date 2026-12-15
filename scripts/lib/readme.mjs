@@ -208,19 +208,19 @@ function accountRows(text) {
 }
 
 /**
- * Os e-mails da seed sem linha igual na tabela de contas (papel, e-mail e senha) e os e-mails da tabela que a seed
- * não cria.
+ * Os e-mails da seed sem linha igual na tabela de contas (papel, e-mail e senha) e os das linhas da tabela que não
+ * batem com nenhuma conta da seed, inclusive as de e-mail que a seed não cria.
  */
 export function accountProblems(text, root) {
   const accounts = seedAccounts(root)
   const rows = accountRows(text)
-  const matches = (account) => (row) =>
+  const matches = (account, row) =>
     row.email === account.email &&
     row.password === account.password &&
     row.role.split(/\s+/)[0] === ROLE_NAMES[account.role]
-  const missing = accounts.filter((account) => !rows.some(matches(account))).map(({ email }) => email)
-  const unknown = rows.filter(({ email }) => !accounts.some((account) => account.email === email)).map(({ email }) => email)
-  return [...new Set([...missing, ...unknown])]
+  const missing = accounts.filter((account) => !rows.some((row) => matches(account, row)))
+  const wrong = rows.filter((row) => !accounts.some((account) => matches(account, row)))
+  return [...new Set([...missing, ...wrong].map(({ email }) => email))]
 }
 
 /** O texto da parte `## <título>`, até o próximo título `##`. */
