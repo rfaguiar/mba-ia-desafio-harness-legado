@@ -14,7 +14,7 @@
 
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
-| 0 | `implement-feature`, step 1 | Worker usa `ticketRepository.listPendingTriage(10)` e `update`, sem conexão própria. Teste de integração novo (red: `listPendingTriage is not a function`; green 8/8 em `balcao_test`). Triagem real na cópia: `Esqueci a senha` → `done account/high`; `[falha-ia]` → `failed`; o seguinte é triado. Gates G1–G10 código 0; API 115/115; caixa-preta da base 51/51 | step 1 |
+| 0 | `implement-feature`, step 1 | Worker usa `ticketRepository.listPendingTriage(10)` e `update`, sem conexão própria. Teste de integração novo (red: `listPendingTriage is not a function`; green 8/8 em `balcao_test`). Triagem real na cópia: `Esqueci a senha` → `done account/high`; `[falha-ia]` → `failed`; o seguinte é triado. Gates G1–G10 código 0; API 115/115; caixa-preta da base 51/51 | `35f3a16` |
 | 0 | `implement-feature`, step 2 | `downloadAttachment` em `web/src/api/tickets.ts`; a página deixa de importar `API_URL` e `getToken`. No navegador: o anexo `f05-anexo.txt` baixa com o mesmo nome e conteúdo; com o arquivo apagado da pasta de anexos, a tela mostra "Não foi possível baixar o anexo" e o chamado continua | step 2 |
 
 ### Desvios e premissas
