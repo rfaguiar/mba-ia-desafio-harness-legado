@@ -58,6 +58,25 @@ test('acusa o caminho que existe no disco mas não é versionado', () => {
   }
 })
 
+test('acusa o caminho versionado que saiu do disco sem ir para o índice', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-docs-'))
+  try {
+    fs.mkdirSync(path.join(root, 'docs/sumida'), { recursive: true })
+    for (const file of ['docs/PRD.md', 'docs/apagado.md', 'docs/antigo.md', 'docs/sumida/guia.md']) {
+      fs.writeFileSync(path.join(root, file), `${file}\n`)
+    }
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    execFileSync('git', ['add', 'docs'], { cwd: root })
+    fs.rmSync(path.join(root, 'docs/apagado.md'))
+    fs.renameSync(path.join(root, 'docs/antigo.md'), path.join(root, 'docs/novo.md'))
+    fs.rmSync(path.join(root, 'docs/sumida'), { recursive: true })
+    const text = 'Leia `docs/PRD.md`, `docs/apagado.md`, `docs/antigo.md`, `docs/sumida/` e `docs/*.md`.\n'
+    assert.deepEqual(missingPaths(text, root), ['docs/apagado.md', 'docs/antigo.md', 'docs/sumida/'])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('extrai comandos npm com prefixo e variáveis', () => {
   const text = 'Rode `npm run gates -- G1 G2`, `API_URL=<API> npm test --prefix blackbox` e `npm test`; `node x.mjs` não conta.\n'
   assert.deepEqual(citedCommands(text), [

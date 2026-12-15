@@ -7,11 +7,9 @@ function versionedFiles(root) {
   return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
 }
 
-/** Os arquivos e as pastas versionados, como caminhos a partir da raiz; as pastas terminam com barra. */
-function versionedPaths(root) {
-  const files = versionedFiles(root)
-  const folders = files.flatMap((file) => [...file.matchAll(/\//g)].map(({ index }) => file.slice(0, index + 1)))
-  return [...new Set([...files, ...folders])]
+/** As pastas dos arquivos, como caminhos a partir da raiz terminados com barra. */
+function foldersOf(files) {
+  return [...new Set(files.flatMap((file) => [...file.matchAll(/\//g)].map(({ index }) => file.slice(0, index + 1))))]
 }
 
 /** As linhas do texto, contadas como o `wc -l`: o número de quebras de linha. */
@@ -56,12 +54,23 @@ function pathPattern(cited) {
   return new RegExp(`^${body}${cited.endsWith('/') ? '/' : '/?'}$`)
 }
 
-/** Os caminhos citados que nenhum caminho versionado casa. */
+/**
+ * Os caminhos citados que nenhum caminho versionado e presente no disco casa. Um arquivo vale se está no índice e
+ * existe; uma pasta, se tem um arquivo que vale. O disco é consultado só nos candidatos que casam com a citação.
+ */
 export function missingPaths(text, root) {
-  const versioned = versionedPaths(root)
+  const files = versionedFiles(root)
+  const exists = new Map()
+  const present = (file) => {
+    if (!exists.has(file)) exists.set(file, fs.existsSync(path.join(root, file)))
+    return exists.get(file)
+  }
+  const isValid = (candidate) =>
+    candidate.endsWith('/') ? files.some((file) => file.startsWith(candidate) && present(file)) : present(candidate)
+  const candidates = [...files, ...foldersOf(files)]
   return citedPaths(text, root).filter((cited) => {
     const pattern = pathPattern(cited)
-    return !versioned.some((candidate) => pattern.test(candidate))
+    return !candidates.some((candidate) => pattern.test(candidate) && isValid(candidate))
   })
 }
 
