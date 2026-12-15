@@ -71,3 +71,25 @@ test('gates/README.md traz cada regra de rules.mjs', () => {
   const missing = rulesMissingFrom(readme, RULES)
   assert.deepEqual(missing, [], `gates/README.md não traz o texto de gates/lib/rules.mjs para: ${missing.join(', ')}`)
 })
+
+const agents = () => fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8')
+
+test('AGENTS.md tem no máximo 60 linhas', () => {
+  const lines = countLines(agents())
+  assert.ok(lines <= 60, `AGENTS.md tem ${lines} linhas, e o limite é 60`)
+})
+
+test('todo caminho do AGENTS.md existe', () => {
+  const missing = missingPaths(agents(), ROOT)
+  assert.deepEqual(missing, [], `AGENTS.md cita caminhos que não existem: ${missing.join(', ')}`)
+})
+
+test('todo comando do AGENTS.md é um script que existe', () => {
+  const missing = missingScripts(agents(), ROOT)
+  assert.deepEqual(missing, [], `AGENTS.md cita comandos sem script no package.json: ${missing.join(', ')}`)
+})
+
+test('todo placeholder do AGENTS.md é explicado', () => {
+  const unexplained = unexplainedPlaceholders(agents())
+  assert.deepEqual(unexplained, [], `AGENTS.md cita placeholders sem explicação: ${unexplained.join(', ')}`)
+})
