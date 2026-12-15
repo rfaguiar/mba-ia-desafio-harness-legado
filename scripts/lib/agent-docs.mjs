@@ -81,6 +81,17 @@ function scriptOf(words) {
   return undefined
 }
 
+/** A pasta de `--prefix <pasta>` ou `--prefix=<pasta>`; `null` se há outra opção, que não é reconhecida. */
+function prefixOf(words) {
+  let folder = '.'
+  for (let i = 1; i < words.length; i++) {
+    if (words[i] === '--prefix') folder = words[++i]
+    else if (words[i].startsWith('--prefix=')) folder = words[i].slice('--prefix='.length)
+    else if (words[i].startsWith('-')) return null
+  }
+  return folder
+}
+
 /**
  * Os comandos npm citados entre crases, depois de atribuições `NOME=valor` opcionais: o script e a pasta do
  * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram.
@@ -91,9 +102,8 @@ export function citedCommands(text) {
     while (/^[A-Z_][A-Z0-9_]*=/.test(words[0] ?? '')) words.shift()
     if (words[0] !== 'npm') return []
     const own = words.includes('--') ? words.slice(0, words.indexOf('--')) : words
-    const script = scriptOf(own)
-    const prefix = own.indexOf('--prefix')
-    return [{ command, folder: prefix > 0 ? own[prefix + 1] : '.', script }]
+    const folder = prefixOf(own)
+    return [{ command, folder: folder ?? '.', script: folder === null ? undefined : scriptOf(own) }]
   })
 }
 

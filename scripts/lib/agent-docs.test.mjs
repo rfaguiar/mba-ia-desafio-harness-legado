@@ -96,6 +96,16 @@ test('acusa o comando npm de forma não reconhecida', () => {
   assert.deepEqual(missingScripts(text, ROOT), ['npm --prefix api test', 'npm t', 'CI=1 npm run-script gates'])
 })
 
+test('confere o prefixo escrito com igual como o separado por espaço', () => {
+  const text = 'Rode `npm run gates --prefix=api`, `npm test --prefix=api` e `npm run gates --prefix api`.\n'
+  assert.deepEqual(missingScripts(text, ROOT), ['npm run gates --prefix=api', 'npm run gates --prefix api'])
+})
+
+test('acusa a opção que não reconhece antes do -- e não confere os argumentos depois dele', () => {
+  const text = 'Rode `npm run gates --silent`, `npm test -s` e `npm run gates -- --qualquer`.\n'
+  assert.deepEqual(missingScripts(text, ROOT), ['npm run gates --silent', 'npm test -s'])
+})
+
 test('aceita a explicação do placeholder escrita escapada', () => {
   const text = 'Rode `API_URL=<API> npm test --prefix blackbox` e `npm run gates -- <REGRA>`.\n\\<API\\> é o endereço da linha `API`.\n'
   assert.deepEqual(unexplainedPlaceholders(text), ['<REGRA>'])
