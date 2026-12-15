@@ -24,7 +24,8 @@
 | 0 | `implement-feature`, step 8 | G11 em `gates/lib/addresses.mjs`: texto inteiro de todo arquivo de texto de `api/src/` e `web/src/` fora de `config/` (com comentários, CSS, JSON, HTML) e o texto montado com as constantes do arquivo; arquivo com erro de sintaxe sai como G11. `addresses.test.mjs` novo (red: "Regra desconhecida: G11"; green 6/6). Gates G1–G14 código 0; testes dos gates 175/176 (só a preexistente) | `a55939e` |
 | 0 | `implement-feature`, fim do stage 4 | `bash kit-gates/verificar.sh . "npm run gates"`: linha de base passou; 19/19 `barrada`; código 0 | `a55939e` |
 | 0 | `implement-feature`, step 9 | Um exemplo por regra em `gates/exemplos/` (manifesto e `.modelo`). Aplicado à mão, cada um sai só com a linha da regra dele e a G10 do arquivo novo; desfeito, gates código 0 | `f78a714` |
-| 0 | `implement-feature`, step 10 | `gates/examples.mjs` e `npm run gates:exemplos`. `examples.test.mjs` 8/8; cada teste foi conferido por mutação (classificar sem a linha, não desfazer, não conferir o `git status`, não registrar a interrupção, sobrescrever o destino): toda mutação derruba ao menos um teste | step 10 |
+| 0 | `implement-feature`, step 10 | `gates/examples.mjs` e `npm run gates:exemplos`. `examples.test.mjs` 8/8; cada teste foi conferido por mutação (classificar sem a linha, não desfazer, não conferir o `git status`, não registrar a interrupção, sobrescrever o destino): toda mutação derruba ao menos um teste. Real: `npm run gates:exemplos` → linha de base passou, G11 a G14 `barrada`, código 0, `git status` limpo; `-- G13` só a G13; com arquivo não versionado, código 1 citando a pendência | `046e192` |
+| 0 | `implement-feature`, step 11 | `gates/exemplos/README.md`: regra, motivação e ferramenta de cada uma, e como aplicar e desfazer cada exemplo. Os comandos `cp`/`rm` do README, rodados como estão escritos, dão a linha da regra (e a G10 do arquivo novo) e voltam o `git status` limpo | step 11 |
 
 ### Desvios e premissas
 
