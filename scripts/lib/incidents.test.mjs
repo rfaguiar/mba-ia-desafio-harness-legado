@@ -8,6 +8,7 @@ import { createTempDir, git, initRepository, mustGit, removeTempDirs } from './t
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const REAL_DIARY = 'docs/F06-hook-de-commit/implementation-progress.md'
+const realRegister = () => fs.readFileSync(path.join(ROOT, 'docs/incidentes.md'), 'utf8')
 
 afterEach(removeTempDirs)
 
@@ -94,7 +95,7 @@ test('acusa registro com menos de três entradas', () => {
   const problems = formatProblems(register(entry('INC-01'), entry('INC-02')), ROOT)
 
   assert.equal(problems.length, 1)
-  assert.match(problems[0], /^registro: .*2 entradas.*menos de três/)
+  assert.match(problems[0], /^registro: .*2 entradas.*menos de 3\b/)
 })
 
 test('acusa ID repetido', () => {
@@ -113,6 +114,75 @@ test('acusa caminho de Anotado em que não existe', () => {
   assert.equal(problems.length, 1, problems.join('\n'))
   assert.match(problems[0], /^INC-01: /)
   assert.ok(problems[0].includes(invented))
+})
+
+test('acusa título INC fora do formato sem derrubar a leitura', () => {
+  assert.deepEqual(parseEntries('## INC- x\n').map(({ id }) => id), [undefined])
+
+  const problems = formatProblems(register(entry('INC-01'), entry('INC-02'), entry('INC-03'), '## INC- x\n'), ROOT)
+
+  assert.equal(problems.length, 1, problems.join('\n'))
+  assert.match(problems[0], /^registro: .*## INC- x/)
+})
+
+test('acusa Anotado em sem caminho entre crases', () => {
+  const text = register(entry('INC-01', { 'Anotado em': 'diário da F06, erro 1' }), entry('INC-02'), entry('INC-03'))
+
+  const problems = formatProblems(text, ROOT)
+
+  assert.equal(problems.length, 1, problems.join('\n'))
+  assert.match(problems[0], /^INC-01: .*Anotado em/)
+})
+
+test('acusa caminho de Anotado em fora do repositório', () => {
+  const parent = `../${path.basename(ROOT)}/${REAL_DIARY}`
+  const absolute = path.join(ROOT, REAL_DIARY)
+  const text = register(entry('INC-01', { 'Anotado em': `\`${parent}\`` }), entry('INC-02', { 'Anotado em': `\`${absolute}\`` }), entry('INC-03'))
+
+  const problems = formatProblems(text, ROOT)
+
+  assert.equal(problems.length, 2, problems.join('\n'))
+  assert.match(problems[0], /^INC-01: .*fora do repositório/)
+  assert.ok(problems[0].includes(parent))
+  assert.match(problems[1], /^INC-02: .*fora do repositório/)
+})
+
+test('acusa caminho de Anotado em sem versão no Git ou ausente do disco', () => {
+  const root = tempRepository()
+  commitFile(root, 'docs/versionado.md', 'versionado')
+  commitFile(root, 'docs/apagado.md', 'apagado')
+  fs.rmSync(path.join(root, 'docs/apagado.md'))
+  fs.writeFileSync(path.join(root, 'docs/solto.md'), 'sem versão\n')
+  const text = register(
+    entry('INC-01', { 'Anotado em': '`docs/solto.md`, erro 1' }),
+    entry('INC-02', { 'Anotado em': '`docs/versionado.md`, erro 1' }),
+    entry('INC-03', { 'Anotado em': '`docs/apagado.md`, erro 1' }),
+  )
+
+  const problems = formatProblems(text, root, git)
+
+  assert.equal(problems.length, 2, problems.join('\n'))
+  assert.match(problems[0], /^INC-01: .*docs\/solto\.md/)
+  assert.match(problems[1], /^INC-03: .*docs\/apagado\.md/)
+})
+
+test('aceita hash em maiúsculas', () => {
+  const root = tempRepository()
+  const hash = commitFile(root, '.githooks/pre-commit', 'hook').toUpperCase()
+
+  assert.deepEqual(formatProblems(commitEntry(hash), ROOT), [])
+  assert.deepEqual(historyProblems(commitEntry(hash), root, git), [])
+})
+
+test('o Git padrão ignora as variáveis GIT_* herdadas', () => {
+  const previous = process.env.GIT_DIR
+  process.env.GIT_DIR = path.join(createTempDir('balcao-incidents-gitdir-'), 'nada')
+  try {
+    assert.deepEqual(historyProblems(realRegister(), ROOT), [])
+  } finally {
+    if (previous === undefined) delete process.env.GIT_DIR
+    else process.env.GIT_DIR = previous
+  }
 })
 
 test('aceita o commit que mexe na parte declarada', () => {
@@ -177,8 +247,6 @@ test('acusa clone raso', () => {
   assert.equal(problems.length, 1)
   assert.match(problems[0], /^registro: .*histórico completo do Git/)
 })
-
-const realRegister = () => fs.readFileSync(path.join(ROOT, 'docs/incidentes.md'), 'utf8')
 
 test('o registro real tem pelo menos três entradas válidas', () => {
   const problems = formatProblems(realRegister(), ROOT)

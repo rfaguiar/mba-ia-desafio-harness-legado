@@ -12,13 +12,21 @@ export const HARNESS_PARTS = {
 
 const FIELDS = ['Agente e etapa', 'Anotado em', 'O que aconteceu', 'Mudança no harness', 'Parte do harness', 'Commit']
 const MINIMUM_ENTRIES = 3
-const HASH = /^`([0-9a-f]{7,40})`$/
+const HASH = /^`([0-9a-f]{7,40})`$/i
 
+/**
+ * Roda o Git sem as variáveis `GIT_*` herdadas, como `GIT_DIR` ou `GIT_INDEX_FILE` de um hook, que fariam a consulta
+ * ler outro repositório ou outro índice que não o de `cwd`.
+ */
 function runGit(args, cwd) {
-  return spawnSync('git', args, { cwd, encoding: 'utf8' })
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  return spawnSync('git', args, { cwd, encoding: 'utf8', env })
 }
 
-/** As entradas do registro: cada seção `## INC-...`, com os campos `- **<rótulo>:** <valor>` até o próximo `##`. */
+/**
+ * As entradas do registro: cada seção `## INC-...`, com os campos `- **<rótulo>:** <valor>` até o próximo `##`. Uma
+ * seção cujo título não tem o ID logo depois de `## INC-` vem com `id` `undefined` e o título em `title`.
+ */
 export function parseEntries(text) {
   return text
     .split(/^(?=## )/m)
@@ -26,7 +34,7 @@ export function parseEntries(text) {
     .map((section) => {
       const fields = {}
       for (const [, label, value] of section.matchAll(/^- \*\*([^*]+):\*\*(.*)$/gm)) fields[label] = value.trim()
-      return { id: section.match(/^## (INC-\S+)/)[1], fields }
+      return { id: section.match(/^## (INC-\S+)/)?.[1], title: section.split('\n')[0], fields }
     })
 }
 
@@ -40,13 +48,32 @@ function isInPart(file, part) {
   return HARNESS_PARTS[part].some((prefix) => (prefix.endsWith('/') ? file.startsWith(prefix) : file === prefix))
 }
 
-/** Os problemas de formato do registro, cada um começando pelo ID da entrada ou por `registro`. */
-export function formatProblems(text, root) {
-  const entries = parseEntries(text)
-  const problems = []
-  if (entries.length < MINIMUM_ENTRIES) {
-    problems.push(`registro: tem ${entries.length} entradas, menos de três`)
+/** Os arquivos que o Git versiona em `root`, inclusive os do índice ainda sem commit. */
+function versionedFiles(root, git) {
+  return new Set(git(['ls-files', '-z'], root).stdout.split('\0').filter(Boolean))
+}
+
+/** O problema do caminho citado em `Anotado em`, ou `undefined` quando ele é versionado no Git e existe no disco. */
+function diaryProblem(id, diary, root, versioned) {
+  const normalized = path.posix.normalize(diary)
+  if (path.isAbsolute(diary) || normalized.startsWith('../')) return `${id}: "Anotado em" cita ${diary}, fora do repositório`
+  if (!versioned.has(normalized) || !fs.existsSync(path.join(root, normalized))) {
+    return `${id}: "Anotado em" cita ${diary}, que não existe ou não é versionado no Git`
   }
+  return undefined
+}
+
+/** Os problemas de formato do registro, cada um começando pelo ID da entrada ou por `registro`. */
+export function formatProblems(text, root, git = runGit) {
+  const parsed = parseEntries(text)
+  const entries = parsed.filter(({ id }) => id)
+  const problems = parsed
+    .filter(({ id }) => !id)
+    .map(({ title }) => `registro: título "${title}" fora do formato \`## INC-NN <resumo>\``)
+  if (entries.length < MINIMUM_ENTRIES) {
+    problems.push(`registro: tem ${entries.length} entradas, menos de ${MINIMUM_ENTRIES}`)
+  }
+  const versioned = versionedFiles(root, git)
   const seen = new Set()
   for (const { id, fields } of entries) {
     if (seen.has(id)) problems.push(`${id}: ID repetido`)
@@ -61,10 +88,10 @@ export function formatProblems(text, root) {
     if (fields.Commit && !hashOf(fields)) {
       problems.push(`${id}: "Commit" precisa de exatamente um hash entre crases, com 7 a 40 caracteres hexadecimais`)
     }
-    const diaries = [...(fields['Anotado em'] ?? '').matchAll(/`([^`]+)`/g)].map(([, diary]) => diary)
-    for (const diary of diaries.filter((diary) => !fs.existsSync(path.join(root, diary)))) {
-      problems.push(`${id}: "Anotado em" cita ${diary}, que não existe`)
-    }
+    const annotated = fields['Anotado em']
+    const diaries = [...(annotated ?? '').matchAll(/`([^`]+)`/g)].map(([, diary]) => diary)
+    if (annotated && !diaries.length) problems.push(`${id}: "Anotado em" sem caminho de diário entre crases`)
+    problems.push(...diaries.map((diary) => diaryProblem(id, diary, root, versioned)).filter(Boolean))
   }
   return problems
 }
@@ -95,7 +122,8 @@ export function historyProblems(text, root, git = runGit) {
     return ['registro: o repositório é raso ou não pôde ser lido; a conferência do registro precisa do histórico completo do Git']
   }
   return parseEntries(text)
-    .filter(({ fields }) => hashOf(fields) && fields['Parte do harness'] in HARNESS_PARTS)
-    .map(({ id, fields }) => commitProblem(id, hashOf(fields), fields['Parte do harness'], root, git))
+    .map(({ id, fields }) => ({ id, hash: hashOf(fields), part: fields['Parte do harness'] }))
+    .filter(({ id, hash, part }) => id && hash && part in HARNESS_PARTS)
+    .map(({ id, hash, part }) => commitProblem(id, hash, part, root, git))
     .filter(Boolean)
 }

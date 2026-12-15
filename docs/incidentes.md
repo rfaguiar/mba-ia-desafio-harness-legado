@@ -35,7 +35,7 @@ O commit precisa mexer em pelo menos um caminho da parte declarada. O `npm test`
 
 ## INC-02 CLAUDE.md legado com instruções que erravam
 
-- **Agente e etapa:** Claude Code, corretor (`fix-runner`), ciclo 1; Claude Code, correção do `code-review`
+- **Agente e etapa:** Claude Code, corretor (`fix-runner`), ciclo 1; Claude Code, corretor, correção do `code-review`
 - **Anotado em:** `docs/F02-copias-isoladas-ao-mesmo-tempo/implementation-progress.md`, erro 8; `docs/F04-codigo-em-conformidade-com-comportamento-preservado/implementation-progress.md`, erro 9
 - **O que aconteceu:** Na F02, o `npm install` que o `CLAUDE.md` mandava rodar reescreveu os dois lockfiles, restaurados antes do commit. Na F04, o agente procurou `api/src/app.ts`, que não existe: o `CLAUDE.md` citava só `app.ts`, e o arquivo é `api/src/http/app.ts`.
 - **Mudança no harness:** O `CLAUDE.md` perde todo o conteúdo do legado, inclusive "Sempre rode `npm install`" e "Sempre registre a rota nova no `app.ts`", e passa a ter só o título, uma frase e a importação `@AGENTS.md`. As instruções para agentes ficam no `AGENTS.md`, que dá os comandos oficiais e os caminhos completos.
