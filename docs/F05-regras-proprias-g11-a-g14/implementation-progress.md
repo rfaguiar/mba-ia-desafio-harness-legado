@@ -16,7 +16,7 @@
 |---|---|---|---|
 | 0 | `implement-feature`, step 1 | Worker usa `ticketRepository.listPendingTriage(10)` e `update`, sem conexão própria. Teste de integração novo (red: `listPendingTriage is not a function`; green 8/8 em `balcao_test`). Triagem real na cópia: `Esqueci a senha` → `done account/high`; `[falha-ia]` → `failed`; o seguinte é triado. Gates G1–G10 código 0; API 115/115; caixa-preta da base 51/51 | `35f3a16` |
 | 0 | `implement-feature`, step 2 | `downloadAttachment` em `web/src/api/tickets.ts`; a página deixa de importar `API_URL` e `getToken`. No navegador: o anexo `f05-anexo.txt` baixa com o mesmo nome e conteúdo; com o arquivo apagado da pasta de anexos, a tela mostra "Não foi possível baixar o anexo" e o chamado continua | `f94a0e9` |
-| 0 | `implement-feature`, step 3 | Endereços dos testes em `api/src/config/test-hosts.ts`; `test-server.ts` e os quatro testes de `http/` leem de lá. API 115/115; sem o import do banco dos testes, `responses.test.ts` cai em `ZodError`, então o import vale antes do app. Gates G1–G10 código 0; caixa-preta da base 51/51 | step 3 |
+| 0 | `implement-feature`, step 3 | Endereços dos testes em `api/src/config/test-hosts.ts`; `test-server.ts` e os quatro testes de `http/` leem de lá. API 115/115; sem o import do banco dos testes, `responses.test.ts` cai em `ZodError`, então o import vale antes do app. Gates G1–G10 código 0; caixa-preta da base 51/51 | `73de03f` |
 | 0 | `implement-feature`, step 4 | Log da API: `API rodando na porta 4000`. `npm run up` de novo: código 0, informa API, front, banco e anexos; `/api/health` 200. `git grep` de `localhost`, `127.0.0.1` e `/tmp` fora de `config/` não acha nada | step 4 |
 
 ### Desvios e premissas
