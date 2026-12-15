@@ -230,6 +230,12 @@ test('acusa fetch e XMLHttpRequest globais em cada forma: G13', (t) => {
     'web/src/utils/aspasDuplas.ts': 'const { "XMLHttpRequest": Pedido } = window\nexport const a = () => new Pedido()\n',
     'web/src/components/ChaveModelo.ts': 'const { [`fetch`]: buscar } = window\nexport const a = () => buscar(\'/x\')\n',
     'web/src/utils/chaveModelo.ts': 'const { [`XMLHttpRequest`]: Pedido } = globalThis\nexport const a = () => new Pedido()\n',
+    'web/src/pages/ChaveConstante.ts': "const metodo = 'fetch'\nexport const a = () => window[metodo]('/x')\n",
+    'web/src/pages/ChaveConstanteGlobal.ts': "const metodo = 'fetch'\nexport const a = () => globalThis[metodo]('/x')\n",
+    'web/src/utils/chaveConstante.ts':
+      "const chave = 'XMLHttpRequest'\nconst { [chave]: Pedido } = window\nexport const a = () => new Pedido()\n",
+    'web/src/utils/chaveConstanteGlobal.ts':
+      "const chave = 'XMLHttpRequest'\nconst { [chave]: Pedido } = globalThis\nexport const a = () => new Pedido()\n",
     'web/src/utils/envio.ts': 'export const a = () => new XMLHttpRequest()\n',
     'web/src/utils/janela.ts': 'export const a = () => new window.XMLHttpRequest()\n',
     'web/src/utils/guardado.ts': 'const Pedido = XMLHttpRequest\nexport const a = () => new Pedido()\n',
@@ -250,6 +256,10 @@ test('não confunde nome local ou função da API com o global: G13', (t) => {
     'web/src/pages/ObjetoAspas.ts': "const loja = { fetch: () => 1 }\nconst { 'fetch': buscar } = loja\nexport const a = () => buscar()\n",
     'web/src/pages/Texto.ts': "export const a = 'fetch e XMLHttpRequest'\n",
     'web/src/pages/ObjetoModelo.ts': 'const loja = { fetch: () => 1 }\nconst { [`fetch`]: buscar } = loja\nexport const a = () => buscar()\n',
+    'web/src/pages/ObjetoChave.ts':
+      "const k = 'fetch'\nconst loja = { fetch: () => 1 }\nconst { [k]: buscar } = loja\nexport const a = () => loja[k]() + buscar()\n",
+    'web/src/pages/ChaveTexto.ts':
+      'export const a = (nome: string) => { const { [nome]: valor } = window; return [valor, window[nome]] }\n',
     'web/src/pages/Interpolado.ts':
       "const sufixo: string = 'Lento'\nconst { [`fetch${sufixo}`]: buscar } = window\nexport const a = () => [buscar, window[`fetch${sufixo}`]]\n",
   })
