@@ -177,3 +177,52 @@ npm run gates:exemplos -- G13    # só o da G13
 ```
 
 O comando recusa rodar com o `git status` sujo e termina com código 0 quando os quatro saem `barrada` e o repositório volta limpo. O formato dos exemplos está em [`gates/exemplos/README.md`](gates/exemplos/README.md).
+
+## Decisões
+
+### Isolamento das cópias
+
+Várias cópias do Balcão rodam na mesma máquina, uma por clone ou worktree, sem uma enxergar a outra. A decisão completa está em `docs/F02-copias-isoladas-ao-mesmo-tempo/spec.md`.
+
+- **Um Postgres por cópia**, com container, volume, rede e porta próprios. O projeto do Compose leva um hash do caminho real da cópia (`scripts/lib/copy-config.mjs`), e `docker-compose.yml` recebe a porta da cópia. Motivo: nada é compartilhado, então derrubar ou apagar uma cópia não alcança a outra.
+- **Portas livres buscadas a partir de 4000, 5173 e 5432** e guardadas em `.balcao/ports.json`, dentro da cópia (`scripts/lib/ports.mjs`). Motivo: a primeira cópia mantém os endereços de sempre, e a subida repetida reencontra os dela.
+- **Anexos em `.balcao/uploads`**, dentro da cópia. Motivo: uma pasta temporária do sistema pode ser limpa enquanto o banco sobrevive, e duas cópias gravariam no mesmo lugar.
+- **O front acha a API da própria cópia e a API aceita esse front.** A subida define `VITE_API_URL`, lido só em `web/src/config/api-url.ts`, e `WEB_ORIGIN`, lido só em `api/src/config/env.ts` e usado no CORS de `api/src/http/app.ts`. Motivo: nenhum endereço fica escrito no código, o que G5 e G11 conferem.
+- **Worker próprio**, iniciado pela subida da cópia junto com a API e o front (`scripts/lib/services.mjs`), com o banco da cópia. Motivo: o worker de uma cópia só faz a triagem dos chamados dela.
+- **A derrubada encerra só o que a cópia iniciou.** A subida registra cada processo em `.balcao/processes.json`, e `npm run down` encerra só os registrados (`scripts/lib/processes.mjs`, `scripts/down.mjs`). Motivo: nenhuma cópia derruba processo, container ou porta de outra.
+
+### Correção das violações do legado
+
+O código do legado violava G2 e G4 a G10. As violações foram corrigidas no código, e não escondidas: nenhum comentário de supressão, nenhum arquivo tirado da verificação e nenhuma regra afrouxada. A suíte caixa-preta do repositório base, em `blackbox/`, é o contrato da API, e nenhuma resposta mudou. A tabela de cada regra e arquivo está em `docs/F04-codigo-em-conformidade-com-comportamento-preservado/spec.md`.
+
+- **Montagem num só lugar.** `api/src/composition/container.ts` monta repositórios e serviços uma vez. O app e cada arquivo de rota recebem os serviços prontos (`api/src/http/services.ts`), sem importar o Prisma nem os repositórios (G4). Motivo: rotas e serviços ficam testáveis sem banco.
+- **Erro de negócio no domínio.** Os serviços lançam o erro de `api/src/domain/errors.ts`, com o código que a API já devolvia, e `api/src/http/errors.ts` traduz o código em status numa tabela única. Motivo: o serviço deixa de conhecer HTTP (G6).
+- **Variáveis de ambiente em `api/src/config/env.ts`.** Motivo: G5.
+- **Tipos próprios do front em `web/src/api/tickets.ts`.** Motivo: o front deixa de importar arquivos da API (G8), sem pasta compartilhada nem pacote novo.
+- **Prompt do modo `openai` em `api/src/integrations/ai-client.ts`.** Ficou o texto que a rota usava, o único que rodava. Motivo: G7, sem mudar o que é enviado à IA.
+- **Código e dependências sem uso removidos** (G10), e **o ciclo entre serviços desfeito** (G9): a referência do chamado foi para `api/src/domain/ticket.ts`, que os dois serviços usam.
+
+### Documentação para agentes
+
+Agentes de código leem um índice curto e só abrem o detalhe quando precisam. A decisão completa está em `docs/F07-documentacao-para-agentes/spec.md`.
+
+- **`AGENTS.md` como índice**, com no máximo 60 linhas: comandos, contas, regras de camada por pasta e onde está cada detalhe.
+- **`CLAUDE.md` reduzido à importação `@AGENTS.md`.** Motivo: um só índice para qualquer agente, sem duas versões que divergem.
+- **As regras com texto e ferramenta em `gates/README.md`**, ao lado da lista que o comando usa.
+- **Processo e guias em `docs/agent-guides/`.** O índice de processo foi para `docs/agent-guides/processo.md`, e os guias foram corrigidos onde contrariavam o PRD.
+- **Conferência em `npm test`.** `scripts/lib/agent-docs.test.mjs` confere caminhos, comandos, placeholders e regras do índice contra o repositório.
+- **Só uma sessão nova lê a versão nova do arquivo de instruções.** Uma sessão aberta continua com o índice que leu ao começar.
+
+### Outras decisões
+
+- **Subida (F01):** a seed cria só o que falta (`api/prisma/seed.ts`); as dependências são reinstaladas só quando o lockfile muda (`scripts/lib/dependencies.mjs`); `npm run down` preserva banco e anexos, e `npm run down -- --wipe` apaga os dois (`scripts/down.mjs`).
+- **Gates (F03):** uma ferramenta pronta por regra, com verificações próprias onde ela deixa passar uma violação, e uma lista final única `<ID> <arquivo>` (`gates/run.mjs`, `gates/lib/rules.mjs`).
+- **Exemplos (F05):** o formato do `kit-gates/`, com `manifesto` e arquivos `.modelo`, aplicados e desfeitos por `npm run gates:exemplos` (`gates/examples.mjs`).
+- **Hook (F06):** `core.hooksPath` aponta para `.githooks/` na configuração local do repositório (`scripts/lib/git-hooks.mjs`), e o hook roda todos os gates.
+- **Registro (F08):** uma seção `## INC-NN` por entrada, com campos rotulados e o hash do commit da mudança no harness, conferidos em `npm test` (`scripts/lib/incidents.mjs`).
+
+## Registro de incidentes
+
+O registro guarda os erros reais de agentes durante a construção do harness e a mudança no harness que impede cada um de se repetir: [docs/incidentes.md](docs/incidentes.md).
+
+Para conferir uma entrada, rode `git show --stat <hash>`, em que \<hash\> é o valor do campo `Commit` dela. O comando mostra o commit e os arquivos do harness que ele mudou.
