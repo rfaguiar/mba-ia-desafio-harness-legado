@@ -73,10 +73,10 @@
       "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": "docs/F05-regras-proprias-g11-a-g14/eval-report-2026-12-15T10-35-31Z.md",
+      "report_path": "docs/F05-regras-proprias-g11-a-g14/eval-report-2026-12-15T11-08-59Z.md",
       "started_at": "2026-12-15T00:18:33Z",
-      "updated_at": "2026-12-15T10:46:31Z",
-      "completed_at": "2026-12-15T10:46:31Z"
+      "updated_at": "2026-12-15T11:19:24Z",
+      "completed_at": "2026-12-15T11:19:24Z"
     },
     "F06": {
       "name": "Hook de commit",
