@@ -8,6 +8,7 @@ import {
   citedCommands,
   citedPaths,
   countLines,
+  entryProblems,
   missingPaths,
   missingScripts,
   rulesMissingFrom,
@@ -92,4 +93,17 @@ test('todo comando do AGENTS.md é um script que existe', () => {
 test('todo placeholder do AGENTS.md é explicado', () => {
   const unexplained = unexplainedPlaceholders(agents())
   assert.deepEqual(unexplained, [], `AGENTS.md cita placeholders sem explicação: ${unexplained.join(', ')}`)
+})
+
+test('acusa a entrada do Claude Code sem a importação ou com instrução do legado', () => {
+  assert.deepEqual(entryProblems('# CLAUDE.md\n\nVeja o índice.\n\n@AGENTS.md\n'), [])
+  assert.deepEqual(entryProblems('# CLAUDE.md\n\nSempre rode npm run migrate antes de subir a API.\n'), [
+    'falta a linha @AGENTS.md',
+    'traz npm run migrate',
+  ])
+})
+
+test('CLAUDE.md aponta para o AGENTS.md e não traz o legado', () => {
+  const problems = entryProblems(fs.readFileSync(path.join(ROOT, 'CLAUDE.md'), 'utf8'))
+  assert.deepEqual(problems, [], `CLAUDE.md: ${problems.join('; ')}`)
 })

@@ -121,3 +121,15 @@ export function rulesMissingFrom(document, rules) {
   const isDocumented = ({ id, text }) => lines.some((line) => line.includes(`| ${id} |`) && line.includes(text))
   return rules.filter((rule) => !isDocumented(rule)).map(({ id }) => id)
 }
+
+/** Instruções do `CLAUDE.md` do legado que não existem ou não valem mais. */
+const LEGACY = ['npm run migrate', 'kill -9', 'api/src/controllers', 'api/tests/', '5173']
+
+/** O que falta ou sobra na entrada do Claude Code: a importação do índice e as instruções do legado. */
+export function entryProblems(text) {
+  const imports = text.split('\n').some((line) => line.trim() === '@AGENTS.md')
+  return [
+    ...(imports ? [] : ['falta a linha @AGENTS.md']),
+    ...LEGACY.filter((snippet) => text.includes(snippet)).map((snippet) => `traz ${snippet}`),
+  ]
+}
