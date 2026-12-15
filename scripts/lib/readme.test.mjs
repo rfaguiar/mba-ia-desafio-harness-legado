@@ -134,8 +134,9 @@ test('lista os arquivos versionados sem as variáveis GIT_* herdadas, como dentr
   const index = process.env.GIT_INDEX_FILE
   process.env.GIT_INDEX_FILE = path.join(ROOT, '.git-indice-que-nao-existe')
   t.after(() => (index === undefined ? delete process.env.GIT_INDEX_FILE : (process.env.GIT_INDEX_FILE = index)))
-  assert.deepEqual(exampleProblems(readme(), ROOT), [])
-  assert.deepEqual(missingPaths(checkableText(readme(), ROOT), ROOT), [])
+  const examples = EXAMPLES_BY_RULE.map((example) => exampleBlock(example)).join('\n')
+  assert.deepEqual(exampleProblems(examples, ROOT), [])
+  assert.deepEqual(missingIn(`${examples}\n${fence('cat docs/naoexiste.md')}\n`), ['docs/naoexiste.md'])
 })
 
 const ACCOUNTS = `| Papel | E-mail | Senha |
