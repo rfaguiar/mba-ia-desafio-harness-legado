@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { rulesMissingFrom, snippetsIn, versionedFiles } from './agent-docs.mjs'
+import { lastingCds, rulesMissingFrom, snippetsIn, versionedFiles } from './agent-docs.mjs'
 
 /** As partes que o PRD pede no README, nesta ordem. */
 export const PARTS = ['Como rodar', 'Contas da seed', 'Gates', 'Decisões', 'Registro de incidentes']
@@ -110,13 +110,10 @@ function plantedPaths(blocks, root) {
   )
 }
 
-/** Os `cd <pasta>` da linha, cada um no início dela ou depois de um operador de shell. */
-const cdsOf = (command) => command.match(/(?<=(?:^|[;&|])\s*)cd(?:\s+[^\s;&|]+)?(?=\s*(?:$|[;&|]))/g) ?? []
-
 /**
  * O texto com cada linha de bloco de código como trechos entre crases, sem o comentário, para as funções de
- * `agent-docs.mjs`: um trecho por parte entre as crases da linha, depois dos `cd` das linhas anteriores do bloco, que
- * valem como num terminal, e um por palavra com barra, sem aspas, menos os destinos que o texto planta e desfaz.
+ * `agent-docs.mjs`: um trecho por parte entre as crases da linha, depois dos `cd` das linhas anteriores do bloco que
+ * ainda valem, como num terminal, e um por palavra com barra, sem aspas, menos os destinos que o texto planta e desfaz.
  */
 export function checkableText(text, root) {
   const { prose, blocks } = splitBlocks(text)
@@ -132,7 +129,7 @@ export function checkableText(text, root) {
         .map((piece) => [...cds, piece].join(' && '))
       const words = command.replace(/['"]/g, '').split(/[\s`]+/)
       const paths = words.filter((word) => word.includes('/') && !planted.has(word))
-      cds.push(...cdsOf(command))
+      cds.push(...lastingCds(command))
       return [...pieces, ...paths]
     })
   })

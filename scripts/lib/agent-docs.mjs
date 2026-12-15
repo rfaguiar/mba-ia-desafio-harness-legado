@@ -116,11 +116,11 @@ function prefixOf(words) {
 }
 
 /**
- * As partes do trecho separadas por `&&`, `||`, `;`, `|` e `&` fora de aspas; `null` se há substituição de
- * comando `$(` ou redirecionamento fora de aspas, que não dá para conferir.
+ * As partes do trecho separadas por `&&`, `||`, `;`, `|` e `&` fora de aspas, cada uma com as palavras e o operador
+ * que vem depois dela (vazio na última); `null` se há substituição de comando `$(` fora de aspas.
  */
-function chainedParts(span) {
-  const parts = ['']
+function splitChain(span) {
+  const parts = [{ text: '', after: '' }]
   let quote = null
   for (let i = 0; i < span.length; i++) {
     const char = span[i]
@@ -129,15 +129,46 @@ function chainedParts(span) {
     } else if (char === "'" || char === '"') quote = char
     else if (char === '$' && span[i + 1] === '(') return null
     else if ('&|;'.includes(char)) {
-      if ((char === '&' || char === '|') && span[i + 1] === char) i++
-      parts.push('')
+      const double = (char === '&' || char === '|') && span[i + 1] === char
+      parts.at(-1).after = double ? char + char : char
+      if (double) i++
+      parts.push({ text: '', after: '' })
       continue
     }
-    parts[parts.length - 1] += char
+    parts.at(-1).text += char
   }
-  const words = parts.map((part) => part.trim().split(/\s+/).filter(Boolean))
+  return parts.map(({ text, after }) => ({ words: text.trim().split(/\s+/).filter(Boolean), after }))
+}
+
+/** As partes de `splitChain`; `null` também se há redirecionamento fora de aspas, que não dá para conferir. */
+function chainedParts(span) {
+  const parts = splitChain(span)
   const isRedirect = (word) => /^(\d*>|<)/.test(word) && !/^<[^<>\s]+>/.test(word)
-  return words.some((part) => part.some(isRedirect)) ? null : words
+  return parts?.some(({ words }) => words.some(isRedirect)) ? null : parts
+}
+
+/**
+ * Os `cd` que valem antes de cada parte e os que valem depois do trecho, como num terminal. Um `cd` num pipeline
+ * (`|`) roda num subshell e não muda a pasta de ninguém; a lista que termina em `&` roda em segundo plano, e a pasta
+ * volta à de antes dela.
+ */
+function cdsAlong(parts) {
+  let cds = []
+  let listStart = cds
+  const before = parts.map(({ words, after }, i) => {
+    const current = cds
+    if (words[0] === 'cd' && parts[i - 1]?.after !== '|' && after !== '|') cds = [...cds, words]
+    if (after === '&') cds = listStart
+    if (after === ';' || after === '&') listStart = cds
+    return current
+  })
+  return { before, after: cds }
+}
+
+/** Os `cd <pasta>` do comando que ainda valem depois dele, como num terminal; nenhum se há `$(`. */
+export function lastingCds(command) {
+  const parts = splitChain(command)
+  return parts ? cdsAlong(parts).after.map((words) => words.join(' ')) : []
 }
 
 /** As palavras do comando sem as atribuições `NOME=valor` iniciais. */
@@ -166,7 +197,8 @@ function cdFolder(words, cwd) {
 /**
  * Os comandos npm citados entre crases, depois de atribuições `NOME=valor` opcionais: o script e a pasta do
  * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram. Um trecho
- * encadeado por operador de shell dá um comando por parte; `cd <pasta>` muda a pasta das partes seguintes; outra
+ * encadeado por operador de shell dá um comando por parte; `cd <pasta>` muda a pasta das partes seguintes, menos
+ * num pipeline ou em segundo plano; outra
  * parte que não é npm, substituição de comando e redirecionamento tornam o trecho não reconhecido.
  */
 export function citedCommands(text) {
@@ -179,16 +211,16 @@ export function citedCommands(text) {
  */
 function spanCommands(command) {
   const unrecognized = { command, folder: '.', script: undefined }
-  const parts = chainedParts(command)?.map(withoutAssignments)
+  const parts = chainedParts(command)?.map((part) => ({ ...part, words: withoutAssignments(part.words) }))
   if (!parts) return command.split(/\s+/).includes('npm') ? [unrecognized] : []
-  if (!parts.some(([name]) => name === 'npm')) return []
+  if (!parts.some(({ words: [name] }) => name === 'npm')) return []
+  const { before } = cdsAlong(parts)
   const commands = []
-  let cwd = '.'
-  for (const [i, words] of parts.entries()) {
-    if (words[0] === 'cd') {
-      cwd = cdFolder(words, cwd)
-      if (cwd === null) return [...commands, unrecognized]
-    } else if (words.length || i < parts.length - 1) commands.push({ command, ...npmCommand(words, cwd) })
+  for (const [i, { words }] of parts.entries()) {
+    if (words[0] === 'cd') continue
+    const cwd = before[i].reduce((folder, cd) => folder && cdFolder(cd, folder), '.')
+    if (cwd === null) return [...commands, unrecognized]
+    if (words.length || i < parts.length - 1) commands.push({ command, ...npmCommand(words, cwd) })
   }
   return commands
 }

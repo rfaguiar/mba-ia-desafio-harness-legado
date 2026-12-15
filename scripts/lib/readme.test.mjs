@@ -114,6 +114,18 @@ test('confere o comando npm depois de cd e de operador de shell na pasta escolhi
   assert.deepEqual(scriptsIn('cd .. && npm test'), ['cd .. && npm test'])
 })
 
+test('cd em pipeline ou em segundo plano não muda a pasta do que vem depois', () => {
+  const scriptsIn = (...lines) => missingScripts(checkableText(fence(...lines), ROOT), ROOT)
+  assert.deepEqual(missingScripts('`cd api | npm run seed`', ROOT), ['cd api | npm run seed'])
+  assert.deepEqual(missingScripts('`cd api & npm run seed`', ROOT), ['cd api & npm run seed'])
+  assert.deepEqual(scriptsIn('cd api | npm run seed'), ['cd api | npm run seed'])
+  assert.deepEqual(scriptsIn('cd api & npm run seed'), ['cd api & npm run seed'])
+  assert.deepEqual(scriptsIn('cd api | true', 'npm run seed'), ['npm run seed'])
+  assert.deepEqual(scriptsIn('cd api &', 'npm run seed'), ['npm run seed'])
+  assert.deepEqual(scriptsIn('cd api && npm test'), [])
+  assert.deepEqual(scriptsIn('cd api', 'npm test'), [])
+})
+
 test('tira o comentário onde o shell o começa', () => {
   assert.deepEqual(missingScripts(checkableText(fence('npm run gates;# confere tudo'), ROOT), ROOT), [])
   assert.deepEqual(missingScripts(checkableText(fence('npm run naoexiste#x'), ROOT), ROOT), ['npm run naoexiste#x'])
