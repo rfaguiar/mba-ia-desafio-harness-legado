@@ -3,12 +3,14 @@ const packages = (names) => `(^|node_modules/)(${names})(/|$)`
 
 const forbidden = (name, from, to) => ({ name, severity: 'error', from, to })
 
+const PRISMA = packages('@prisma/client|[.]prisma/client')
+
 module.exports = {
   forbidden: [
     forbidden(
       'G4',
       { path: '^api/src/http/' },
-      { path: ['^api/src/repositories/', packages('@prisma/client|[.]prisma/client')] },
+      { path: ['^api/src/repositories/', PRISMA] },
     ),
     forbidden(
       'G6',
@@ -18,6 +20,9 @@ module.exports = {
     forbidden('G7', { path: '^(api|web)/', pathNot: '^api/src/integrations/' }, { path: packages('openai') }),
     forbidden('G8', { path: '^web/' }, { path: '^api/' }),
     forbidden('G9', { path: '^(api|web)/src/' }, { path: '^(api|web)/src/', circular: true }),
+    forbidden('G12', { path: '^api/src/', pathNot: '^api/src/repositories/' }, { path: PRISMA }),
+    // Tudo fora de domain/: arquivo do projeto, pacote, instalado ou não, e módulo do Node.
+    forbidden('G14', { path: '^api/src/domain/' }, { pathNot: '^api/src/domain/' }),
   ],
   options: {
     // Sem as duas opções, os imports só de tipo, inclusive os de JSDoc, somem do grafo.

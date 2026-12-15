@@ -13,15 +13,17 @@ import { vitestLoads } from './vitest-loads.mjs'
 const RELATIVE = /^\.\.?(\/|$)|^\//
 const GLOB = /[*?{]/
 
+/** O caminho casa com `path` e não com `pathNot`, como no dependency-cruiser. Sem `path`, vale todo caminho. */
+function matcher({ path, pathNot }) {
+  const patterns = [path ?? []].flat().map((pattern) => new RegExp(pattern))
+  const excluded = pathNot && new RegExp(pathNot)
+  return (file) => (patterns.length === 0 || patterns.some((pattern) => pattern.test(file))) && !excluded?.test(file)
+}
+
 /** A origem e os destinos proibidos de cada regra, os mesmos que o dependency-cruiser usa. */
 export function ruleOf(name) {
   const { from, to } = cruiser.forbidden.find((rule) => rule.name === name)
-  const targets = [to.path].flat().map((pattern) => new RegExp(pattern))
-  return {
-    name,
-    applies: (file) => new RegExp(from.path).test(file) && !(from.pathNot && new RegExp(from.pathNot).test(file)),
-    forbids: (target) => targets.some((pattern) => pattern.test(target)),
-  }
+  return { name, applies: matcher(from), forbids: matcher(to) }
 }
 
 /**
@@ -80,9 +82,9 @@ function inspect(parsed) {
   return found
 }
 
-/** Vínculos das camadas da API que não passam por um import: G4, G6 e G7. */
-function apiReferences(root, aliases) {
-  const rules = ['G4', 'G6', 'G7'].map(ruleOf)
+/** Vínculos que não passam por um import, nas regras de camada: G4, G6, G7, G12 e G14. */
+function layerReferences(root, aliases) {
+  const rules = ['G4', 'G6', 'G7', 'G12', 'G14'].map(ruleOf)
   const files = PARTS.flatMap((part) => listSources(root, part)).filter((file) => !isBuilt(file))
   return files.flatMap((file) => {
     const applicable = rules.filter((rule) => rule.applies(file))
@@ -141,7 +143,7 @@ function webReferences(root, aliases) {
 }
 
 export function checkReferences(root, aliases) {
-  const found = [...apiReferences(root, aliases), ...webReferences(root, aliases)]
+  const found = [...layerReferences(root, aliases), ...webReferences(root, aliases)]
   return {
     violations: found.map(({ rule, file }) => ({ rule, file })),
     details: found.map(({ rule, file, target }) => `${rule} ${file} -> ${target}`).join('\n'),

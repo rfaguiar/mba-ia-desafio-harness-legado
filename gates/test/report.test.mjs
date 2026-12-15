@@ -63,8 +63,8 @@ test('mostra as outras regras quando uma ferramenta quebra', (t) => {
 
 // As regras que deixam de ser conferidas com cada arquivo quebrado, inclusive o que mais de uma ferramenta carrega.
 const BROKEN_MODULES = {
-  'gates/config/dependency-cruiser.cjs': ['G4', 'G6', 'G7', 'G8', 'G9'],
-  'gates/lib/literals.mjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G10'],
+  'gates/config/dependency-cruiser.cjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G12', 'G14'],
+  'gates/lib/literals.mjs': ['G4', 'G6', 'G7', 'G8', 'G9', 'G10', 'G12', 'G14'],
   'gates/lib/unit-tests.mjs': ['G3'],
 }
 const BROKEN_FORMS = {
@@ -176,6 +176,7 @@ test('conta o arquivo com erro de sintaxe em cada regra que deixa de conferi-lo,
     G8: [...web, 'web/src/config/env.ts'],
     G9: [...api, ...web, ...config],
     G10: everything,
+    G12: [...api, 'api/src/config/env.ts'],
   }
 
   for (const [rule, files] of Object.entries(expected)) {
@@ -186,6 +187,16 @@ test('conta o arquivo com erro de sintaxe em cada regra que deixa de conferi-lo,
     // As outras linhas da G10 são o que só o arquivo quebrado usaria.
     if (rule !== 'G10') assert.equal(list.length, files.length, output)
   }
+})
+
+test('conta o arquivo de domain/ com erro de sintaxe na G14', (t) => {
+  const project = createProject({ 'api/src/domain/papel.ts': 'export const = 1\n' })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G14')
+
+  assert.equal(code, 1, output)
+  assert.deepEqual(list, ['G14 api/src/domain/papel.ts'], output)
 })
 
 test('não culpa as outras regras por um arquivo com erro de sintaxe que elas não conferem', (t) => {
