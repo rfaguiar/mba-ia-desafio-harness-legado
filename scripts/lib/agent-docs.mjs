@@ -1,8 +1,18 @@
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 
-/** Pastas da raiz que não são do repositório: dependências, Git e os dados da cópia. */
-const NOT_VERSIONED = new Set(['.git', 'node_modules', '.balcao'])
+/** Os arquivos que o Git versiona na raiz, inclusive os do índice ainda sem commit. */
+function versionedFiles(root) {
+  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)
+}
+
+/** Os arquivos e as pastas versionados, como caminhos a partir da raiz; as pastas terminam com barra. */
+function versionedPaths(root) {
+  const files = versionedFiles(root)
+  const folders = files.flatMap((file) => [...file.matchAll(/\//g)].map(({ index }) => file.slice(0, index + 1)))
+  return [...new Set([...files, ...folders])]
+}
 
 /** As linhas do texto, contadas como o `wc -l`: o número de quebras de linha. */
 export function countLines(text) {
@@ -21,9 +31,9 @@ function linkTargets(text) {
     .filter((target) => target && !/^[a-z]+:/i.test(target))
 }
 
-/** Os caminhos que o texto cita: começam por uma entrada da raiz do repositório, sem o sufixo de linha `:N`. */
+/** Os caminhos que o texto cita: começam por uma entrada versionada da raiz, sem o sufixo de linha `:N`. */
 export function citedPaths(text, root) {
-  const entries = fs.readdirSync(root).filter((entry) => !NOT_VERSIONED.has(entry))
+  const entries = [...new Set(versionedFiles(root).map((file) => file.split('/')[0]))]
   const isPath = (candidate) => entries.some((entry) => candidate === entry || candidate.startsWith(`${entry}/`))
   const candidates = [...codeSpans(text), ...linkTargets(text)]
     .filter((candidate) => !/\s/.test(candidate))
@@ -31,42 +41,28 @@ export function citedPaths(text, root) {
   return [...new Set(candidates.filter(isPath))]
 }
 
-/** Um trecho do caminho com `<...>` ou `*` vira expressão em que cada um é qualquer trecho sem barra. */
-function segmentPattern(segment) {
-  const escaped = segment.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`^${escaped.replace(/<[^>]+>|\*/g, '[^/]*')}$`)
+/**
+ * O caminho citado vira expressão: cada `<...>` ou `*` é qualquer trecho sem barra, e `**` são zero ou mais pastas.
+ * A barra final pede uma pasta.
+ */
+function pathPattern(cited) {
+  const body = cited
+    .replace(/\/$/, '')
+    .split('/')
+    .map((segment) => (segment === '**' ? '\0' : segment.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/<[^>]+>|\*/g, '[^/]*')))
+    .join('/')
+    .replace(/\0\//g, '(?:[^/]+/)*')
+    .replace(/\/?\0$/, '(?:/[^/]+)*')
+  return new RegExp(`^${body}${cited.endsWith('/') ? '/' : '/?'}$`)
 }
 
-function children(folder) {
-  try {
-    return fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => !NOT_VERSIONED.has(entry.name))
-  } catch {
-    return []
-  }
-}
-
-/** Algum caminho existente casa com os trechos a partir de `folder`. A barra final pede uma pasta. */
-function matches(folder, segments, wantsFolder) {
-  if (segments.length === 0) return !wantsFolder || fs.statSync(folder).isDirectory()
-  const [segment, ...rest] = segments
-  const subfolders = () => children(folder).filter((entry) => entry.isDirectory())
-  if (segment === '**') {
-    return (
-      matches(folder, rest, wantsFolder) ||
-      subfolders().some((entry) => matches(path.join(folder, entry.name), segments, wantsFolder))
-    )
-  }
-  if (!/[<*]/.test(segment)) {
-    const next = path.join(folder, segment)
-    return fs.existsSync(next) && matches(next, rest, wantsFolder)
-  }
-  const pattern = segmentPattern(segment)
-  return children(folder).some((entry) => pattern.test(entry.name) && matches(path.join(folder, entry.name), rest, wantsFolder))
-}
-
-/** Os caminhos citados que nenhum caminho existente casa. */
+/** Os caminhos citados que nenhum caminho versionado casa. */
 export function missingPaths(text, root) {
-  return citedPaths(text, root).filter((cited) => !matches(root, cited.split('/').filter(Boolean), cited.endsWith('/')))
+  const versioned = versionedPaths(root)
+  return citedPaths(text, root).filter((cited) => {
+    const pattern = pathPattern(cited)
+    return !versioned.some((candidate) => pattern.test(candidate))
+  })
 }
 
 /** `npm test` roda o script `test`; `npm run <script>`, o script nomeado. */
@@ -78,7 +74,7 @@ function scriptOf(words) {
 
 /**
  * Os comandos npm citados entre crases, depois de atribuições `NOME=valor` opcionais: o script e a pasta do
- * `package.json` dele. Os argumentos depois de `--` não entram.
+ * `package.json` dele, sem script se a forma não é reconhecida. Os argumentos depois de `--` não entram.
  */
 export function citedCommands(text) {
   return codeSpans(text).flatMap((command) => {
@@ -87,7 +83,6 @@ export function citedCommands(text) {
     if (words[0] !== 'npm') return []
     const own = words.includes('--') ? words.slice(0, words.indexOf('--')) : words
     const script = scriptOf(own)
-    if (!script) return []
     const prefix = own.indexOf('--prefix')
     return [{ command, folder: prefix > 0 ? own[prefix + 1] : '.', script }]
   })
@@ -101,16 +96,22 @@ function scriptsOf(root, folder) {
   }
 }
 
-/** Os comandos citados cujo script não existe no `package.json` da raiz ou da pasta de `--prefix`. */
+/**
+ * Os comandos citados de forma não reconhecida, sem script, ou cujo script não existe no `package.json` da raiz ou
+ * da pasta de `--prefix`.
+ */
 export function missingScripts(text, root) {
   return citedCommands(text)
-    .filter(({ folder, script }) => !Object.hasOwn(scriptsOf(root, folder), script))
+    .filter(({ folder, script }) => !script || !Object.hasOwn(scriptsOf(root, folder), script))
     .map(({ command }) => command)
 }
 
-/** Os `<...>` que aparecem entre crases e em nenhum lugar fora delas, onde uma frase os explicaria. */
+/**
+ * Os `<...>` que aparecem entre crases e em nenhum lugar fora delas, onde uma frase os explicaria. Fora das crases,
+ * vale também a forma escapada `\<...\>`, que o GitHub mostra em vez de tratar como tag.
+ */
 export function unexplainedPlaceholders(text) {
-  const prose = text.replace(/`[^`\n]+`/g, ' ')
+  const prose = text.replace(/`[^`\n]+`/g, ' ').replace(/\\([<>])/g, '$1')
   const placeholders = codeSpans(text).flatMap((span) => span.match(/<[^<>\s]+>/g) ?? [])
   return [...new Set(placeholders)].filter((placeholder) => !prose.includes(placeholder))
 }

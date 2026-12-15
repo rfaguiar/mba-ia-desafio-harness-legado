@@ -16,7 +16,7 @@
 | Testes dos gates | `npm test --prefix gates` |
 | Suíte caixa-preta, com a cópia no ar | `API_URL=<API> npm test --prefix blackbox` |
 
-- A subida termina com as linhas `API`, `Front`, `Banco` e `Anexos`. <API> é o endereço da linha `API`, como `http://localhost:4000`.
+- A subida termina com as linhas `API`, `Front`, `Banco` e `Anexos`. \<API\> é o endereço da linha `API`, como `http://localhost:4000`.
 - A subida ativa o hook `.githooks/pre-commit`, que roda `npm run gates` antes de cada commit. Deixe o hook rodar: commit sem `--no-verify`.
 
 ## Contas da seed
@@ -56,4 +56,4 @@ As pastas fixas ficam onde estão. Cada linha traz o ID da regra que `npm run ga
 | Branch, commit, PR, revisão e avaliação | `docs/agent-guides/git-review-evaluation.md` |
 | Features em paralelo e waves | `docs/agent-guides/parallelism.md` |
 
-Em `docs/F<ID>-<nome>/`, <ID> e <nome> são o número e o nome da pasta da feature, como `docs/F07-documentacao-para-agentes/`.
+Em `docs/F<ID>-<nome>/`, \<ID\> e \<nome\> são o número e o nome da pasta da feature, como `docs/F07-documentacao-para-agentes/`.

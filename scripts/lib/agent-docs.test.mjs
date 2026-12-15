@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { RULES } from '../../gates/lib/rules.mjs'
@@ -38,6 +40,24 @@ test('aceita caminho com placeholder que casa com uma pasta', () => {
   assert.deepEqual(missingPaths(text, ROOT), ['docs/X<ID>-<nome>/'])
 })
 
+test('acusa o caminho que existe no disco mas não é versionado', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-docs-'))
+  try {
+    fs.mkdirSync(path.join(root, 'docs'))
+    fs.writeFileSync(path.join(root, 'docs/PRD.md'), '# PRD\n')
+    fs.writeFileSync(path.join(root, 'docs/local.md'), 'local\n')
+    fs.writeFileSync(path.join(root, '.env'), 'SEGREDO=1\n')
+    fs.writeFileSync(path.join(root, '.gitignore'), '.env\ndocs/local.md\n')
+    execFileSync('git', ['init', '-q'], { cwd: root })
+    execFileSync('git', ['add', 'docs/PRD.md', '.gitignore'], { cwd: root })
+    const text = 'Leia `docs/PRD.md`, `docs/local.md` e `.env`.\n'
+    assert.deepEqual(citedPaths(text, root), ['docs/PRD.md', 'docs/local.md'])
+    assert.deepEqual(missingPaths(text, root), ['docs/local.md'])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('extrai comandos npm com prefixo e variáveis', () => {
   const text = 'Rode `npm run gates -- G1 G2`, `API_URL=<API> npm test --prefix blackbox` e `npm test`; `node x.mjs` não conta.\n'
   assert.deepEqual(citedCommands(text), [
@@ -50,6 +70,16 @@ test('extrai comandos npm com prefixo e variáveis', () => {
 test('acusa o comando cujo script não existe', () => {
   const text = 'Suba com `npm run up` ou `npm run subir`, e teste com `npm test --prefix gates` ou `npm test --prefix docs`.\n'
   assert.deepEqual(missingScripts(text, ROOT), ['npm run subir', 'npm test --prefix docs'])
+})
+
+test('acusa o comando npm de forma não reconhecida', () => {
+  const text = 'Rode `npm --prefix api test`, `npm t`, `CI=1 npm run-script gates` e `npm test`.\n'
+  assert.deepEqual(missingScripts(text, ROOT), ['npm --prefix api test', 'npm t', 'CI=1 npm run-script gates'])
+})
+
+test('aceita a explicação do placeholder escrita escapada', () => {
+  const text = 'Rode `API_URL=<API> npm test --prefix blackbox` e `npm run gates -- <REGRA>`.\n\\<API\\> é o endereço da linha `API`.\n'
+  assert.deepEqual(unexplainedPlaceholders(text), ['<REGRA>'])
 })
 
 test('acusa placeholder sem explicação', () => {
@@ -87,7 +117,7 @@ test('todo caminho do AGENTS.md existe', () => {
 
 test('todo comando do AGENTS.md é um script que existe', () => {
   const missing = missingScripts(agents(), ROOT)
-  assert.deepEqual(missing, [], `AGENTS.md cita comandos sem script no package.json: ${missing.join(', ')}`)
+  assert.deepEqual(missing, [], `AGENTS.md cita comandos sem script no package.json ou de forma não reconhecida: ${missing.join(', ')}`)
 })
 
 test('todo placeholder do AGENTS.md é explicado', () => {
