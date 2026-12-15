@@ -8,6 +8,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 const EXAMPLES = fileURLToPath(new URL('../examples.mjs', import.meta.url))
+const TOOL = fileURLToPath(new URL('../lib/tool.mjs', import.meta.url))
+const INTERRUPT = fileURLToPath(new URL('../lib/interrupt.mjs', import.meta.url))
 const ORPHAN_AFTER = 1500
 
 // Gates falsos: cada arquivo de api/src e web/src que começa com `// regra=<ID>` vira a linha `<ID> <arquivo>`. Com o
@@ -25,6 +27,24 @@ if (fs.existsSync('espera') && lines.length > 0) {
   setInterval(() => {}, 1000)
 } else if (lines.length > 0) {
   console.log('Violações:\\n' + lines.sort().join('\\n'))
+  process.exitCode = 1
+} else console.log('Nenhuma violação.')
+`
+
+// Gates falsos que, como o run.mjs, rodam a verificação numa ferramenta aberta por `runTool`, em grupo próprio. A
+// ferramenta avisa que começou e, se sobreviver à interrupção, grava `orfao`. Na interrupção, os gates demoram a
+// terminar e gravam em `gates-saiu` se o exemplo ainda estava aplicado nesse momento.
+const TOOL_GATES = `import fs from 'node:fs'
+import { setTimeout as wait } from 'node:timers/promises'
+import { onInterrupt } from ${JSON.stringify(INTERRUPT)}
+import { runTool } from ${JSON.stringify(TOOL)}
+const tool = "const fs = require('fs'); fs.writeFileSync('comecou', String(process.pid)); setTimeout(() => fs.writeFileSync('orfao', ''), ${ORPHAN_AFTER}); setInterval(() => {}, 1000)"
+if (fs.existsSync('espera') && fs.existsSync('web/src')) {
+  onInterrupt(() => wait(300).then(() => fs.writeFileSync('gates-saiu', String(fs.existsSync('web/src')))))
+  await runTool(process.execPath, ['-e', tool]).catch(() => {})
+}
+else if (fs.existsSync('web/src')) {
+  console.log('Violações:\\nG11 web/src/novo/fundo/a.ts')
   process.exitCode = 1
 } else console.log('Nenhuma violação.')
 `
@@ -165,3 +185,33 @@ for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     assert.ok(!fs.existsSync(path.join(root, 'orfao')), 'os gates continuaram rodando depois da interrupção')
   })
 }
+
+test('encerra as ferramentas abertas pelos gates antes de desfazer o exemplo na interrupção', async (t) => {
+  const root = createRepo(t, { ...GOOD, 'gates-ferramenta.mjs': TOOL_GATES, espera: '', '.gitignore': 'gates-saiu\n' })
+  const gates = `${process.execPath} gates-ferramenta.mjs`
+  const command = spawn(process.execPath, [EXAMPLES, '--raiz', root, '--gates', gates, 'G11'], { cwd: root, stdio: 'ignore' })
+  const ended = new Promise((resolve) => command.on('exit', (code, by) => resolve({ code, by })))
+  t.after(() => command.kill('SIGKILL'))
+  const started = path.join(root, 'comecou')
+  const pid = () => (fs.existsSync(started) ? Number(fs.readFileSync(started, 'utf8')) : 0)
+  for (const start = Date.now(); !pid() && Date.now() - start < 20000; ) await wait(50)
+  const tool = pid()
+  assert.ok(tool > 0, 'a ferramenta não chegou a rodar')
+  t.after(() => {
+    try {
+      process.kill(tool, 'SIGKILL')
+    } catch {
+      // Já terminou.
+    }
+  })
+  fs.rmSync(started)
+
+  command.kill('SIGINT')
+
+  assert.deepEqual(await ended, { code: null, by: 'SIGINT' })
+  assert.equal(git(root, 'status', '--porcelain'), '')
+  await wait(ORPHAN_AFTER + 500)
+  assert.ok(!fs.existsSync(path.join(root, 'orfao')), 'a ferramenta aberta pelos gates continuou rodando')
+  const exited = path.join(root, 'gates-saiu')
+  assert.equal(fs.existsSync(exited) && fs.readFileSync(exited, 'utf8'), 'true', 'o exemplo foi desfeito antes de os gates terminarem')
+})

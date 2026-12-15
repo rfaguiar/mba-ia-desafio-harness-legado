@@ -10,6 +10,8 @@ import { runTool } from './lib/tool.mjs'
 
 const RULES = ['G11', 'G12', 'G13', 'G14']
 const GATES_TIMEOUT = 20 * 60 * 1000
+// Tempo para os gates encerrarem as próprias ferramentas antes do SIGKILL, já que elas rodam em grupos separados.
+const GATES_GRACE = 10 * 1000
 
 function parseArgs(args) {
   const options = { root: fileURLToPath(new URL('..', import.meta.url)), gates: 'npm run gates', ids: [] }
@@ -91,7 +93,8 @@ function finalList(output) {
 }
 
 async function runGates(root, gates, log) {
-  const { code, stdout, stderr } = await runTool('sh', ['-c', gates], { cwd: root, timeout: GATES_TIMEOUT })
+  const options = { cwd: root, timeout: GATES_TIMEOUT, grace: GATES_GRACE }
+  const { code, stdout, stderr } = await runTool('sh', ['-c', gates], options)
   const output = stdout + stderr
   fs.writeFileSync(log, output)
   return { code, output }
