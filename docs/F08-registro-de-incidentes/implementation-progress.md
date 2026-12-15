@@ -22,10 +22,18 @@
 
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
+| 0 | `implement-feature`, stages 1 a 3 | Stage 1: red `ERR_MODULE_NOT_FOUND` para `./incidents.mjs`, depois 12/12 nos exemplos (`scripts/lib/incidents.mjs`, `incidents.test.mjs`). Stage 2: `docs/incidentes.md` com INC-01 `acd1341` gate, INC-02 `aaea9c5` documentação, INC-03 `7dcd7f7` hook, INC-04 `3e743a7` script, texto de `O que aconteceu` tirado dos diários; red do arquivo real com `ENOENT` (registro escondido de propósito). Stage 3: linha no `AGENTS.md`, `wc -l` 60. Mutações CLI-CHECK-02 a 07 plantadas e desfeitas, todas `npm test` código 1 com o ID e a mensagem certa. `npm test` 132/132; gates código 0; hook verde nos quatro commits | `1322448`, `e70a728`, `e20737f`, `083a3fe` |
 
 ### Desvios e premissas
+
+- INC-01 e INC-03, `O que aconteceu`: o implementador seguiu o diário, e não a paráfrase da tabela da spec. INC-01 cita "a G2 e a G5" (F03, erro 2); INC-03 diz "A G1 acusou antes do commit" (F04, erro 3), sem o "rodou os gates à mão" da PT-03. A spec manda partir do diário "sem acrescentar fato que não esteja nele", e essa regra prevalece sobre a paráfrase. A ideia de não depender de o agente lembrar ficou em `Mudança no harness`, que descreve o hook de `7dcd7f7`.
+- INC-02, `Agente e etapa`: o erro 9 da F04 aconteceu na "Correção do `code-review`", e o diário não diz o papel. Ficou como "correção do `code-review`", sem inventar uma skill.
+- O stage 2 virou dois commits (`docs(F08)` do registro e `test(F08)` dos testes do arquivo real), pela convenção de mensagens da spec. Os testes do arquivo real foram escritos depois do registro; o red foi mostrado escondendo o registro e com as mutações CLI.
+- `docs/prd_progress.json` (`implemented`) foi escrito pelo implementador sem commit; a coordenação faz o commit junto com o diário.
 
 ### Erros de agente
 
 | # | Quando | O que aconteceu | Mudança no harness | Hash |
 |---|---|---|---|---|
+| 1 | Coordenação, antes do ciclo 0 | O hook bloqueou o commit do diário ("os gates falharam"), e a coordenação tinha cortado a saída com `tail -1`: a lista de violações se perdeu. `npm run gates` rodado em seguida passou (G1 a G14), e o mesmo commit repetido passou. A falha intermitente ficou sem diagnóstico | Nenhuma ainda. Candidata: o guia de implementação mandar guardar a saída inteira do commit num arquivo quando o hook roda | — |
+| 2 | Ciclo 0, leitura da spec | O implementador juntou spec, plan e contrato num só `cat`, que passou do limite de saída da ferramenta; um `tail` do arquivo salvo também passou. Releu os três um a um | Nenhuma | — |
