@@ -23,6 +23,7 @@
 | Ciclo | Papel | Resultado | Commit ou relatório |
 |---|---|---|---|
 | 0 | `implement-feature`, stages 1 a 3 | Stage 1: red `ERR_MODULE_NOT_FOUND` para `./incidents.mjs`, depois 12/12 nos exemplos (`scripts/lib/incidents.mjs`, `incidents.test.mjs`). Stage 2: `docs/incidentes.md` com INC-01 `acd1341` gate, INC-02 `aaea9c5` documentação, INC-03 `7dcd7f7` hook, INC-04 `3e743a7` script, texto de `O que aconteceu` tirado dos diários; red do arquivo real com `ENOENT` (registro escondido de propósito). Stage 3: linha no `AGENTS.md`, `wc -l` 60. Mutações CLI-CHECK-02 a 07 plantadas e desfeitas, todas `npm test` código 1 com o ID e a mensagem certa. `npm test` 132/132; gates código 0; hook verde nos quatro commits | `1322448`, `e70a728`, `e20737f`, `083a3fe` |
+| 0 | `evaluator` | `clean`: 17 de 17 itens, 4 de 4 critérios; gate `npm run gates` código 0 (G1–G14); `npm test` 132/132; mutações CLI-CHECK-02 a 07 com código 1 e a mensagem certa, desfeitas com `git status` limpo; caixa-preta da base (`e515681`) 51/51. Observou que a F04 (erro 3) diz "Nenhuma: o gate da F03 já barra", e a INC-03 atribui a prevenção ao hook, que roda a G1 sempre antes do commit: coerente | `eval-report-2026-12-15T16-09-40Z.md`, sobre `6113e29` |
 
 ### Desvios e premissas
 

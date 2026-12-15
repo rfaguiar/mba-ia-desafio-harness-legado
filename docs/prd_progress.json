@@ -120,13 +120,13 @@
         "F06",
         "F07"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F08-registro-de-incidentes/eval-report-2026-12-15T16-09-40Z.md",
       "started_at": "2026-12-15T16:02:58Z",
-      "updated_at": "2026-12-15T16:06:47Z",
-      "completed_at": null
+      "updated_at": "2026-12-15T16:12:00Z",
+      "completed_at": "2026-12-15T16:12:00Z"
     },
     "F09": {
       "name": "README e entrega",
