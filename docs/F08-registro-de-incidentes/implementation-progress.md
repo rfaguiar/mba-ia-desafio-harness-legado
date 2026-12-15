@@ -26,6 +26,7 @@
 | 0 | `evaluator` | `clean`: 17 de 17 itens, 4 de 4 critérios; gate `npm run gates` código 0 (G1–G14); `npm test` 132/132; mutações CLI-CHECK-02 a 07 com código 1 e a mensagem certa, desfeitas com `git status` limpo; caixa-preta da base (`e515681`) 51/51. Observou que a F04 (erro 3) diz "Nenhuma: o gate da F03 já barra", e a INC-03 atribui a prevenção ao hook, que roda a G1 sempre antes do commit: coerente | `eval-report-2026-12-15T16-09-40Z.md`, sobre `6113e29` |
 | Revisão | `code-review` contra `origin/main` | Standards: nenhuma violação dura; juízos (tipo `test` de `1322448` com código produtivo, `git` padrão sem uso que herdava `GIT_*`, duplicação em `historyProblems`, "três" escrito à mão) e bugs: título `## INC-` malformado derrubava `parseEntries` (`TypeError`, reproduzido), qualquer texto entre crases em `Anotado em` virava caminho, sem defesa contra `../`. Spec: sem desvio bloqueante; INC-02 sem papel na parte da F04 (PT-02), hash maiúsculo recusado, `Anotado em` sem crases não conferido; confirmou que seguir o diário em INC-01 e INC-03 está certo. Recusados em "Achados da revisão não aplicados" | - |
 | Revisão | `fix-runner` | Sete achados, cada um com red antes do green (6 testes novos): título malformado vira problema `registro`; `Anotado em` sem caminho entre crases, fora do repositório (`../`, absoluto) ou não versionado (padrão de `agent-docs.mjs`: no índice e no disco) é acusado; hash aceita maiúsculas (`git rev-parse` resolve `ACD1341`); mensagem do mínimo deriva de `MINIMUM_ENTRIES` ("menos de 3"); `historyProblems` sem duplicação; `runGit` sem `GIT_*` herdadas; INC-02 com o papel corretor. `incidents.test.mjs` 20/20; `npm test` 138/138; mutações CLI-CHECK-02 a 07 com código 1 e a mensagem certa; gates código 0; `AGENTS.md` 60 linhas | `93c3571` |
+| Revisão | `evaluator` | `clean`: 17 de 17 itens, 4 de 4 critérios; gate código 0 (G1–G14); `npm test` 138/138; CLI-CHECK-02 a 07 com código 1 e a mensagem certa ("menos de 3" aceito como "menos de três entradas"), `git status` limpo depois de cada item; caixa-preta da base 51/51. Conferiu que `93c3571` só acrescenta testes e não enfraquece caso do contrato | `eval-report-2026-12-15T16-17-22Z.md`, sobre `583f848` |
 
 ### Desvios e premissas
 
@@ -33,6 +34,7 @@
 - INC-02, `Agente e etapa`: o erro 9 da F04 aconteceu na "Correção do `code-review`", e o diário não diz o papel. Ficou como "correção do `code-review`", sem inventar uma skill.
 - O stage 2 virou dois commits (`docs(F08)` do registro e `test(F08)` dos testes do arquivo real), pela convenção de mensagens da spec. Os testes do arquivo real foram escritos depois do registro; o red foi mostrado escondendo o registro e com as mutações CLI.
 - `docs/prd_progress.json` (`implemented`) foi escrito pelo implementador sem commit; a coordenação faz o commit junto com o diário.
+- Integração: `origin/main` em `125efa2`, sem mudança desde a criação da branch (`git merge origin/main`: "Already up to date").
 
 #### Achados da revisão não aplicados
 
@@ -49,3 +51,4 @@
 | 1 | Coordenação, antes do ciclo 0 | O hook bloqueou o commit do diário ("os gates falharam"), e a coordenação tinha cortado a saída com `tail -1`: a lista de violações se perdeu. `npm run gates` rodado em seguida passou (G1 a G14), e o mesmo commit repetido passou. A falha intermitente ficou sem diagnóstico | Nenhuma ainda. Candidata: o guia de implementação mandar guardar a saída inteira do commit num arquivo quando o hook roda | — |
 | 2 | Ciclo 0, leitura da spec | O implementador juntou spec, plan e contrato num só `cat`, que passou do limite de saída da ferramenta; um `tail` do arquivo salvo também passou. Releu os três um a um | Nenhuma | — |
 | 3 | Revisão, `fix-runner` | Filtrou a saída do `node --test` por `^ok\|^not ok` (formato TAP), mas o reporter padrão usa ✔/✖; a saída veio vazia e o teste foi rodado de novo salvando em arquivo | Nenhuma | — |
+| 4 | Reavaliação de `583f848` | O primeiro `grep` nos logs de `npm test` usou o padrão errado e não pegou as mensagens; repetido sobre os logs salvos, sem refazer item | Nenhuma | — |
