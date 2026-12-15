@@ -228,6 +228,8 @@ test('acusa fetch e XMLHttpRequest globais em cada forma: G13', (t) => {
     'web/src/components/AspasDuplas.ts': 'const { "fetch": buscar } = globalThis\nexport const a = () => buscar(\'/x\')\n',
     'web/src/utils/aspasSimples.ts': "const { 'XMLHttpRequest': Pedido } = self\nexport const a = () => new Pedido()\n",
     'web/src/utils/aspasDuplas.ts': 'const { "XMLHttpRequest": Pedido } = window\nexport const a = () => new Pedido()\n',
+    'web/src/components/ChaveModelo.ts': 'const { [`fetch`]: buscar } = window\nexport const a = () => buscar(\'/x\')\n',
+    'web/src/utils/chaveModelo.ts': 'const { [`XMLHttpRequest`]: Pedido } = globalThis\nexport const a = () => new Pedido()\n',
     'web/src/utils/envio.ts': 'export const a = () => new XMLHttpRequest()\n',
     'web/src/utils/janela.ts': 'export const a = () => new window.XMLHttpRequest()\n',
     'web/src/utils/guardado.ts': 'const Pedido = XMLHttpRequest\nexport const a = () => new Pedido()\n',
@@ -247,6 +249,9 @@ test('não confunde nome local ou função da API com o global: G13', (t) => {
     'web/src/pages/Objeto.ts': 'const loja = { fetch: () => 1 }\nexport const a = () => loja.fetch()\n',
     'web/src/pages/ObjetoAspas.ts': "const loja = { fetch: () => 1 }\nconst { 'fetch': buscar } = loja\nexport const a = () => buscar()\n",
     'web/src/pages/Texto.ts': "export const a = 'fetch e XMLHttpRequest'\n",
+    'web/src/pages/ObjetoModelo.ts': 'const loja = { fetch: () => 1 }\nconst { [`fetch`]: buscar } = loja\nexport const a = () => buscar()\n',
+    'web/src/pages/Interpolado.ts':
+      "const sufixo: string = 'Lento'\nconst { [`fetch${sufixo}`]: buscar } = window\nexport const a = () => [buscar, window[`fetch${sufixo}`]]\n",
   })
   t.after(project.remove)
 

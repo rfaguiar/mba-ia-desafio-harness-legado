@@ -1,5 +1,13 @@
 const NAMES = new Set(['fetch', 'XMLHttpRequest'])
 
+/** O nome fixo de uma chave: `fetch`, `'fetch'` ou ``[`fetch`]``; o modelo com interpolação não tem nome fixo. */
+function staticName(key, computed) {
+  if (key.type === 'Identifier') return computed ? undefined : key.name
+  if (key.type === 'Literal') return key.value
+  if (key.type === 'TemplateLiteral' && key.expressions.length === 0) return key.quasis[0].value.cooked
+  return undefined
+}
+
 /**
  * Reconhece `fetch` e `XMLHttpRequest` pelo símbolo a que o código chega, e não pelo nome escrito: vale a declaração
  * global da biblioteca do DOM, pelo nome solto ou como propriedade de `window`, `globalThis` e `self`. Um nome declarado
@@ -31,13 +39,13 @@ export default {
       Identifier(node) {
         if (NAMES.has(node.name)) check(node, symbolAt(node))
       },
-      // O nome entre colchetes: `window['fetch']`.
+      // O nome entre colchetes: `window['fetch']`, ``window[`fetch`]``.
       'MemberExpression[computed=true] > .property'(node) {
-        if (NAMES.has(node.value ?? node.quasis?.[0]?.value.cooked)) check(node, symbolAt(node))
+        if (NAMES.has(staticName(node, true))) check(node, symbolAt(node))
       },
-      // A desestruturação, também a abreviada e a de chave entre aspas: `const { fetch } = window`, `{ 'fetch': f }`.
+      // A desestruturação, também a abreviada e a de chave fixa: `const { fetch } = window`, `{ 'fetch': f }`.
       'ObjectPattern > Property'(node) {
-        const name = node.key.type === 'Identifier' && !node.computed ? node.key.name : node.key.value
+        const name = staticName(node.key, node.computed)
         if (!NAMES.has(name)) return
         check(node, services.getTypeAtLocation(node.parent).getProperty(name))
       },
