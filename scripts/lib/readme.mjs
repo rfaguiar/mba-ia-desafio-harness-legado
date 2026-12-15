@@ -161,21 +161,24 @@ function examplesOf(root) {
     })
 }
 
-/** O bloco aplica o `.modelo` versionado da pasta no destino, anuncia a linha `<regra> <destino>` e desfaz. */
+/**
+ * O bloco aplica o `.modelo` versionado da pasta no destino, confere com `npm run gates` anunciando a linha
+ * `<regra> <destino>` e desfaz com `rm`, nessa ordem: sem `rm` do destino entre o `cp` e a conferência e sem `cp` para o
+ * destino depois do último `rm`.
+ */
 function appliesExample(block, { folder, rule, target }, versioned) {
-  const commands = block.map((line) => withoutComment(line).split(/\s+/))
-  const copies = commands.some(
-    ([name, ...args]) =>
-      name === 'cp' &&
-      args.length === 2 &&
-      args[0].startsWith(folder) &&
-      args[0].endsWith('.modelo') &&
-      versioned.has(args[0]) &&
-      args[1] === target,
-  )
-  const announces = block.some((line) => withoutComment(line) === 'npm run gates' && commentOf(line).endsWith(`${rule} ${target}`))
-  const undoes = commands.some(([name, ...args]) => name === 'rm' && args.includes(target))
-  return copies && announces && undoes
+  const fromModel = (source) => source.startsWith(folder) && source.endsWith('.modelo') && versioned.has(source)
+  const announces = (line) => withoutComment(line) === 'npm run gates' && commentOf(line).endsWith(`${rule} ${target}`)
+  let state = 'clean'
+  for (const line of block) {
+    const [name, ...args] = withoutComment(line).split(/\s+/)
+    if (name === 'cp' && args.at(-1) === target) {
+      state = args.length === 2 && fromModel(args[0]) ? 'applied' : 'other'
+    } else if (name === 'rm' && args.includes(target)) {
+      state = state === 'checked' || state === 'undone' ? 'undone' : 'clean'
+    } else if (state === 'applied' && announces(line)) state = 'checked'
+  }
+  return state === 'undone'
 }
 
 /** As regras de `gates/exemplos/*\/manifesto` sem um bloco de código que aplique, confira e desfaça o exemplo. */

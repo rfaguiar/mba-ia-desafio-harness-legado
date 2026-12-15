@@ -108,13 +108,17 @@ const EXAMPLES_BY_RULE = [
   ['G14', 'G14-dominio-importa-repositorio', 'api/src/domain/prazo-do-chamado.ts'],
 ]
 
-/** O bloco de um exemplo, como o README o escreve; `destination` troca o destino do `cp` e do `rm`. */
-function exampleBlock([rule, folder, target], destination = target) {
-  return `#### ${rule}\n\n${fence(
-    `cp gates/exemplos/${folder}/arquivos/${target}.modelo ${destination}`,
-    `npm run gates    # falha, e a lista traz: ${rule} ${destination}`,
-    `rm ${destination}`,
-  )}\n`
+/**
+ * O bloco de um exemplo, como o README o escreve; `destination` troca o destino do `cp` e do `rm`, e `order` traz os
+ * comandos (`cp`, `gates`, `rm`) na ordem pedida.
+ */
+function exampleBlock([rule, folder, target], destination = target, order = ['cp', 'gates', 'rm']) {
+  const lines = {
+    cp: `cp gates/exemplos/${folder}/arquivos/${target}.modelo ${destination}`,
+    gates: `npm run gates    # falha, e a lista traz: ${rule} ${destination}`,
+    rm: `rm ${destination}`,
+  }
+  return `#### ${rule}\n\n${fence(...order.map((command) => lines[command]))}\n`
 }
 
 test('acusa exemplo sem bloco ou com destino diferente do manifesto', () => {
@@ -128,6 +132,16 @@ test('acusa exemplo sem bloco ou com destino diferente do manifesto', () => {
   assert.deepEqual(exampleProblems(moved, ROOT), ['G11'])
   const withoutUndo = blocks(EXAMPLES_BY_RULE).replace('rm api/src/domain/prazo-do-chamado.ts', '')
   assert.deepEqual(exampleProblems(withoutUndo, ROOT), ['G14'])
+})
+
+test('acusa exemplo com os comandos fora da ordem aplicar, conferir e desfazer', () => {
+  const others = EXAMPLES_BY_RULE.slice(0, 3).map((example) => exampleBlock(example))
+  const reordered = (order) => [...others, exampleBlock(EXAMPLES_BY_RULE[3], undefined, order)].join('\n')
+  assert.deepEqual(exampleProblems(reordered(['cp', 'gates', 'rm']), ROOT), [])
+  assert.deepEqual(exampleProblems(reordered(['cp', 'rm', 'gates']), ROOT), ['G14'])
+  assert.deepEqual(exampleProblems(reordered(['rm', 'cp', 'gates']), ROOT), ['G14'])
+  assert.deepEqual(exampleProblems(reordered(['gates', 'cp', 'rm']), ROOT), ['G14'])
+  assert.deepEqual(exampleProblems(reordered(['cp', 'gates', 'rm', 'cp']), ROOT), ['G14'])
 })
 
 test('lista os arquivos versionados sem as variáveis GIT_* herdadas, como dentro de um hook', (t) => {
