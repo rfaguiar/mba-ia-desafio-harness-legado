@@ -70,13 +70,13 @@
         "F03",
         "F04"
       ],
-      "status": "pending",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
-      "started_at": null,
-      "updated_at": "2026-12-12T12:55:06Z",
-      "completed_at": null
+      "report_path": "docs/F05-regras-proprias-g11-a-g14/eval-report-2026-12-15T11-08-59Z.md",
+      "started_at": "2026-12-15T00:18:33Z",
+      "updated_at": "2026-12-15T11:19:24Z",
+      "completed_at": "2026-12-15T11:19:24Z"
     },
     "F06": {
       "name": "Hook de commit",

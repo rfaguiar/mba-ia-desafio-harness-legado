@@ -1,11 +1,11 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { getCurrentUser } from '../api/auth'
-import { getToken } from '../api/client'
 import {
   addReply,
   assignTicket,
   Attachment,
+  downloadAttachment,
   getTicket,
   resolveTicket,
   suggestReply,
@@ -13,7 +13,6 @@ import {
   uploadAttachment,
 } from '../api/tickets'
 import StatusBadge from '../components/StatusBadge'
-import { API_URL } from '../config/api-url'
 import { errorMessage } from '../utils/error-message'
 import { categoryLabels, formatBytes, formatDate, priorityLabels } from '../utils/format'
 
@@ -87,14 +86,11 @@ export default function TicketDetailPage() {
   }
 
   async function handleDownload(attachment: Attachment) {
-    const res = await fetch(`${API_URL}/api/attachments/${attachment.id}/download`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
-    })
-    if (!res.ok) {
+    const blob = await downloadAttachment(attachment.id)
+    if (!blob) {
       setActionError('Não foi possível baixar o anexo')
       return
     }
-    const blob = await res.blob()
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

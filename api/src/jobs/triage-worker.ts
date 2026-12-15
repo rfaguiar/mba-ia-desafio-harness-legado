@@ -1,31 +1,24 @@
-import { PrismaClient } from '@prisma/client'
 import { env } from '../config/env'
 import { AiClient } from '../integrations/ai-client'
-
-const prisma = new PrismaClient({
-  datasources: { db: { url: env.DATABASE_URL } },
-})
+import { ticketRepository } from '../repositories/ticket-repository'
 
 const aiClient = new AiClient({ mode: env.AI_MODE, apiKey: env.OPENAI_API_KEY })
 
 async function runOnce() {
-  const tickets = await prisma.ticket.findMany({
-    where: { triageStatus: 'pending' },
-    orderBy: { createdAt: 'asc' },
-    take: 10,
-  })
+  const tickets = await ticketRepository.listPendingTriage(10)
 
   for (const ticket of tickets) {
     try {
       const result = await aiClient.classifyTicket(ticket)
-      await prisma.ticket.update({
-        where: { id: ticket.id },
-        data: { category: result.category, priority: result.priority, triageStatus: 'done' },
+      await ticketRepository.update(ticket.id, {
+        category: result.category,
+        priority: result.priority,
+        triageStatus: 'done',
       })
       console.log(`chamado ${ticket.id} triado: ${result.category}/${result.priority}`)
     } catch (err) {
       console.log(`falha na triagem do chamado ${ticket.id}: ${err instanceof Error ? err.message : err}`)
-      await prisma.ticket.update({ where: { id: ticket.id }, data: { triageStatus: 'failed' } })
+      await ticketRepository.update(ticket.id, { triageStatus: 'failed' })
     }
   }
 }

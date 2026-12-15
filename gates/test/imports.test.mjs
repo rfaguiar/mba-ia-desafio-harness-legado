@@ -88,6 +88,91 @@ test('acusa import proibido em cada forma: G8', (t) => {
   })
 })
 
+test('acusa o Prisma fora de repositories/ em cada forma: G12', (t) => {
+  const load = (call) => `import { vi } from 'vitest'\nexport const a = vi.${call}('@prisma/client')\n`
+  assertForbidden(t, 'G12', {
+    ...everyForm('api/src/services', 'prisma', '@prisma/client'),
+    'api/src/jobs/gerado.ts': "import '.prisma/client'\n",
+    'api/src/jobs/subcaminho.ts': "import '@prisma/client/runtime/library'\n",
+    'api/src/integrations/reexporta.ts': "export type { Prisma } from '@prisma/client'\n",
+    'api/src/composition/banco.ts': "export type Cliente = typeof import('@prisma/client')\n",
+    'api/src/services/contagem.test.ts': load('importActual'),
+    'api/src/services/automatico.test.ts': load('importMock'),
+    'api/src/services/original.test.ts':
+      "import { vi } from 'vitest'\nvi.mock('@prisma/client', async (importOriginal) => ({ ...(await importOriginal<object>()) }))\n",
+    'api/src/services/emendado.ts': "const base = '@prisma'\nexport const a = import(`${base}/client`)\n",
+  })
+})
+
+test('aceita o Prisma em repositories/ e o cliente compartilhado fora dela', (t) => {
+  const project = createProject({
+    'api/src/repositories/prisma.ts': "import { PrismaClient } from '@prisma/client'\nexport const prisma = new PrismaClient()\n",
+    'api/src/repositories/consulta-extra.ts': "import { Prisma } from '@prisma/client'\nexport const a = Prisma\n",
+    'api/src/services/saude.ts': "import { prisma } from '../repositories/prisma'\nexport const a = prisma\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G12')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('acusa import de domain/ para fora em cada forma: G14', (t) => {
+  assertForbidden(t, 'G14', {
+    ...everyForm('api/src/domain', 'repositorio', '../repositories/dados'),
+    ...everyForm('api/src/domain', 'pacote', 'zod'),
+    ...everyForm('api/src/domain', 'node', 'node:crypto'),
+    'api/src/domain/sem-prefixo.ts': "import { randomUUID } from 'crypto'\nexport const a = randomUUID\n",
+    'api/src/domain/nao-instalado.ts': "import x from 'pacote-que-nao-existe'\nexport default x\n",
+    'api/src/domain/referencia.ts': '/// <reference path="../repositories/dados.ts" />\nexport {}\n',
+    'api/src/domain/referencia-tipos.ts': '/// <reference types="node" />\nexport {}\n',
+    'api/src/domain/sub/fundo.ts': "import '../../config/env'\n",
+    'api/src/domain/papel.test.ts': "import { it } from 'vitest'\nit('roda', () => {})\n",
+    'api/src/domain/emendado.ts': "const base = '../repositories'\nexport const a = import(`${base}/dados`)\n",
+    'api/src/domain/carga.ts': "export type Ambiente = typeof import('../config/env')\n",
+  })
+})
+
+test('acusa o teste em domain/ que importa vitest: G14', (t) => {
+  assertForbidden(t, 'G14', { 'api/src/domain/regra.test.ts': "import { expect, it } from 'vitest'\nit('soma', () => expect(1).toBe(1))\n" })
+})
+
+test('aceita import entre arquivos de domain/', (t) => {
+  const project = createProject({
+    ...TARGETS,
+    'api/src/domain/errors.ts': 'export class E {}\n',
+    'api/src/domain/sub/item.ts': "import { X } from '../papel'\nexport const a = X\n",
+    'api/src/domain/resumo.ts': "import { X } from './papel'\nimport type { E } from './errors'\nexport type R = E\nexport const a = X\n",
+    'api/src/services/usa.ts': "import { X } from '../domain/papel'\nexport const a = X\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G14')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('acusa axios fora de web/src/api/, mesmo sem o pacote instalado: G13', (t) => {
+  assertForbidden(t, 'G13', {
+    ...everyForm('web/src/pages', 'axios', 'axios'),
+    'web/src/hooks/useDados.ts': "import type { AxiosInstance } from 'axios'\nexport type A = AxiosInstance\n",
+    'web/src/utils/subcaminho.ts': "import 'axios/unsafe/core/buildFullPath'\n",
+    'web/src/main.test.ts': "import axios from 'axios'\nexport default axios\n",
+  })
+})
+
+test('aceita axios em web/src/api/', (t) => {
+  const project = createProject({ 'web/src/api/cliente.ts': "import axios from 'axios'\nexport default axios\n" })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
 test('aceita import permitido', (t) => {
   const project = createProject({
     ...TARGETS,

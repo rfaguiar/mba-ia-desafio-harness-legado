@@ -58,6 +58,11 @@ class PrismaTicketRepository implements TicketRepository {
   update(id: string, data: TicketUpdate) {
     return prisma.ticket.update({ where: { id }, data })
   }
+
+  /** Os chamados com triagem pendente, dos mais antigos para os mais novos. */
+  listPendingTriage(limit: number) {
+    return prisma.ticket.findMany({ where: { triageStatus: 'pending' }, orderBy: { createdAt: 'asc' }, take: limit })
+  }
 }
 
 export const ticketRepository = new PrismaTicketRepository()

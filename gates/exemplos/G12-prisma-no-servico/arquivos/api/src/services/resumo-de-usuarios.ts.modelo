@@ -1,0 +1,6 @@
+import type { User } from '@prisma/client'
+
+/** Nome e e-mail do usuário, para listagens. */
+export function resumoDeUsuario(user: User) {
+  return `${user.name} <${user.email}>`
+}

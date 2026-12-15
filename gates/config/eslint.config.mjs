@@ -6,6 +6,7 @@ import { listSources } from '../lib/sources.mjs'
 import noEnvOutsideConfig from './no-env-outside-config.mjs'
 import noIndirectRequire from './no-indirect-require.mjs'
 import noJsdocAny from './no-jsdoc-any.mjs'
+import noNetworkOutsideApi from './no-network-outside-api.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
 
@@ -44,6 +45,7 @@ const ownRules = {
   'no-env-outside-config': noEnvOutsideConfig,
   'no-indirect-require': noIndirectRequire,
   'no-jsdoc-any': noJsdocAny,
+  'no-network-outside-api': noNetworkOutsideApi,
 }
 
 export default [
@@ -73,4 +75,5 @@ export default [
     ignores: ['api/src/config/**', 'web/src/config/**'],
     rules: { 'gates/no-env-outside-config': 'error' },
   },
+  { files: ['web/src/**'], ignores: ['web/src/api/**'], rules: { 'gates/no-network-outside-api': 'error' } },
 ]

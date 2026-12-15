@@ -1,11 +1,18 @@
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP']
 const pending = new Set()
 
-/** Desfaz o que está em andamento, do mais novo para o mais antigo, e encerra pelo mesmo sinal, que define a saída. */
-function interrupt(signal) {
+let interrupted = false
+
+/**
+ * Desfaz o que está em andamento, do mais novo para o mais antigo, e encerra pelo mesmo sinal, que define a saída. O
+ * desfazer que devolve promessa é esperado antes do seguinte; o sinal repetido nesse meio-tempo não recomeça.
+ */
+async function interrupt(signal) {
+  if (interrupted) return
+  interrupted = true
   for (const undo of [...pending].reverse()) {
     try {
-      undo()
+      await undo()
     } catch (err) {
       // O que não se desfaz não impede o resto nem a saída.
       console.error(err.message)

@@ -1,5 +1,6 @@
 import type { AddressInfo } from 'node:net'
 import type { Express } from 'express'
+import { TEST_SERVER_HOST } from '../config/test-hosts'
 import type { Role } from '../domain/ticket'
 import { createApp } from './app'
 import { signToken } from './middlewares/auth'
@@ -13,7 +14,7 @@ export async function startTestServer(app: Express) {
   await new Promise((resolve) => server.once('listening', resolve))
   const { port } = server.address() as AddressInfo
   return {
-    url: `http://127.0.0.1:${port}`,
+    url: `http://${TEST_SERVER_HOST}:${port}`,
     async close() {
       const closed = new Promise((resolve) => server.close(resolve))
       server.closeAllConnections()

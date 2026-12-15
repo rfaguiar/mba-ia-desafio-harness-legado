@@ -1,0 +1,4 @@
+/** Link para a saúde da API, com o endereço escrito à mão. */
+export default function LinkDaApi() {
+  return <a href="http://localhost:4000/api/health">Saúde da API</a>
+}

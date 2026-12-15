@@ -52,6 +52,20 @@ describe('PrismaTicketRepository', () => {
     expect(updated.assigneeId).toBe(agentId)
   })
 
+  it('lista os pendentes de triagem, mais antigos primeiro e no limite pedido', async () => {
+    const first = await ticketRepository.create({ title: 'Pendente 1', description: 'Descrição de teste', customerId })
+    const second = await ticketRepository.create({ title: 'Pendente 2', description: 'Descrição de teste', customerId })
+    await ticketRepository.update(second.id, { triageStatus: 'done' })
+    const third = await ticketRepository.create({ title: 'Pendente 3', description: 'Descrição de teste', customerId })
+
+    const pending = await ticketRepository.listPendingTriage(1000)
+    const ids = pending.map((ticket) => ticket.id)
+    expect(pending.every((ticket) => ticket.triageStatus === 'pending')).toBe(true)
+    expect(ids).not.toContain(second.id)
+    expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(third.id))
+    expect(await ticketRepository.listPendingTriage(2)).toHaveLength(2)
+  })
+
   it('traz respostas e anexos no detalhe', async () => {
     const ticket = await ticketRepository.create({ title: 'Detalhe', description: 'Descrição de teste', customerId })
     await replyRepository.create({ ticketId: ticket.id, authorId: agentId, body: 'Primeira' })

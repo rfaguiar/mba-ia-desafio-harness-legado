@@ -212,3 +212,96 @@ test('acusa any escrito em JSDoc no JavaScript', (t) => {
     'api/solto.mjs': "/** @type {?} */\nexport const a = 1\n",
   })
 })
+
+test('acusa fetch e XMLHttpRequest globais em cada forma: G13', (t) => {
+  assertEachIsReported(t, 'G13', {
+    'web/src/pages/Direto.tsx': "export const a = () => fetch('/x')\n",
+    'web/src/pages/Painel.tsx': "export const a = () => window.fetch('/x')\n",
+    'web/src/pages/Global.ts': "export const a = () => globalThis.fetch('/x')\n",
+    'web/src/pages/Proprio.ts': "export const a = () => self.fetch('/x')\n",
+    'web/src/pages/Colchete.ts': "export const a = () => window['fetch']('/x')\n",
+    'web/src/pages/ColcheteModelo.ts': 'export const a = () => globalThis[`fetch`](\'/x\')\n',
+    'web/src/components/Busca.tsx': "const buscar = globalThis.fetch\nexport const a = () => buscar('/x')\n",
+    'web/src/components/Renomeado.ts': "const { fetch: buscar } = window\nexport const a = () => buscar('/x')\n",
+    'web/src/components/Abreviado.ts': "const { fetch } = globalThis\nexport const a = () => fetch('/x')\n",
+    'web/src/components/AspasSimples.ts': "const { 'fetch': buscar } = window\nexport const a = () => buscar('/x')\n",
+    'web/src/components/AspasDuplas.ts': 'const { "fetch": buscar } = globalThis\nexport const a = () => buscar(\'/x\')\n',
+    'web/src/utils/aspasSimples.ts': "const { 'XMLHttpRequest': Pedido } = self\nexport const a = () => new Pedido()\n",
+    'web/src/utils/aspasDuplas.ts': 'const { "XMLHttpRequest": Pedido } = window\nexport const a = () => new Pedido()\n',
+    'web/src/components/ChaveModelo.ts': 'const { [`fetch`]: buscar } = window\nexport const a = () => buscar(\'/x\')\n',
+    'web/src/utils/chaveModelo.ts': 'const { [`XMLHttpRequest`]: Pedido } = globalThis\nexport const a = () => new Pedido()\n',
+    'web/src/pages/ChaveConstante.ts': "const metodo = 'fetch'\nexport const a = () => window[metodo]('/x')\n",
+    'web/src/pages/ChaveConstanteGlobal.ts': "const metodo = 'fetch'\nexport const a = () => globalThis[metodo]('/x')\n",
+    'web/src/utils/chaveConstante.ts':
+      "const chave = 'XMLHttpRequest'\nconst { [chave]: Pedido } = window\nexport const a = () => new Pedido()\n",
+    'web/src/utils/chaveConstanteGlobal.ts':
+      "const chave = 'XMLHttpRequest'\nconst { [chave]: Pedido } = globalThis\nexport const a = () => new Pedido()\n",
+    'web/src/utils/envio.ts': 'export const a = () => new XMLHttpRequest()\n',
+    'web/src/utils/janela.ts': 'export const a = () => new window.XMLHttpRequest()\n',
+    'web/src/utils/guardado.ts': 'const Pedido = XMLHttpRequest\nexport const a = () => new Pedido()\n',
+    'web/src/utils/tipo.ts': 'export type A = XMLHttpRequest\n',
+    'web/src/main.test.ts': "export const a = () => fetch('/x')\n",
+  })
+})
+
+test('não confunde nome local ou função da API com o global: G13', (t) => {
+  const project = createProject({
+    ...CLEAN,
+    'web/src/api/tickets.ts': 'export const fetchTickets = () => 1\nexport const listTickets = () => 2\n',
+    'web/src/pages/Lista.tsx':
+      "import { fetchTickets, listTickets } from '../api/tickets'\nfunction fetch() { return 1 }\nexport const a = () => fetch() + fetchTickets() + listTickets()\n",
+    'web/src/pages/Variavel.ts': 'const axios = { get: () => 1 }\nexport const a = () => axios.get()\n',
+    'web/src/pages/Parametro.ts': 'export const a = (fetch: () => number) => fetch()\n',
+    'web/src/pages/Objeto.ts': 'const loja = { fetch: () => 1 }\nexport const a = () => loja.fetch()\n',
+    'web/src/pages/ObjetoAspas.ts': "const loja = { fetch: () => 1 }\nconst { 'fetch': buscar } = loja\nexport const a = () => buscar()\n",
+    'web/src/pages/Texto.ts': "export const a = 'fetch e XMLHttpRequest'\n",
+    'web/src/pages/ObjetoModelo.ts': 'const loja = { fetch: () => 1 }\nconst { [`fetch`]: buscar } = loja\nexport const a = () => buscar()\n',
+    'web/src/pages/ObjetoChave.ts':
+      "const k = 'fetch'\nconst loja = { fetch: () => 1 }\nconst { [k]: buscar } = loja\nexport const a = () => loja[k]() + buscar()\n",
+    'web/src/pages/ChaveTexto.ts':
+      'export const a = (nome: string) => { const { [nome]: valor } = window; return [valor, window[nome]] }\n',
+    'web/src/pages/Interpolado.ts':
+      "const sufixo: string = 'Lento'\nconst { [`fetch${sufixo}`]: buscar } = window\nexport const a = () => [buscar, window[`fetch${sufixo}`]]\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('não confunde o fetch de um objeto tipado por pacote instalado com o global: G13', (t) => {
+  const project = createProject({
+    ...CLEAN,
+    'node_modules/cliente-rede/package.json': '{ "name": "cliente-rede", "types": "index.d.ts" }\n',
+    'node_modules/cliente-rede/index.d.ts':
+      'export declare const cliente: { fetch(url: string): number; XMLHttpRequest: number }\n',
+    'web/src/pages/Pacote.ts':
+      "import { cliente } from 'cliente-rede'\nexport const a = () => cliente.fetch('/x') + cliente['fetch']('/y') + cliente.XMLHttpRequest\n",
+    'web/src/pages/Desestruturado.ts': "import { cliente } from 'cliente-rede'\nconst { fetch } = cliente\nexport const a = () => fetch('/x')\n",
+    'web/src/pages/Aspas.ts':
+      "import { cliente } from 'cliente-rede'\nconst { 'fetch': buscar, \"XMLHttpRequest\": Pedido } = cliente\nexport const a = () => buscar('/x') + Pedido\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})
+
+test('aceita a rede em web/src/api/ e fora do front: G13', (t) => {
+  const project = createProject({
+    ...CLEAN,
+    'web/src/api/saude.ts': "export const a = () => fetch('/x')\nexport const b = () => new XMLHttpRequest()\n",
+    'web/src/api/sub/janela.ts': "export const a = () => window.fetch('/x')\n",
+    'api/src/services/externo.ts': "export const a = () => fetch('http://x')\n",
+  })
+  t.after(project.remove)
+
+  const { code, list, output } = project.gates('G13')
+
+  assert.equal(code, 0, output)
+  assert.deepEqual(list, [])
+})

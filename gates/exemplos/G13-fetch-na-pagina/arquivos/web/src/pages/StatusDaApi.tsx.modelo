@@ -1,0 +1,11 @@
+import { useEffect, useState } from 'react'
+import { API_URL } from '../config/api-url'
+
+/** Página que consulta a saúde da API por conta própria. */
+export default function StatusDaApi() {
+  const [status, setStatus] = useState('consultando')
+  useEffect(() => {
+    window.fetch(`${API_URL}/api/health`).then((res) => setStatus(res.ok ? 'no ar' : 'fora do ar'))
+  }, [])
+  return <p>API: {status}</p>
+}

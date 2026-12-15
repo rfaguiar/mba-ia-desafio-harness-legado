@@ -93,3 +93,11 @@ export async function uploadAttachment(id: string, file: File) {
   if (!res.ok) throw new Error(data.message || 'Falha no upload')
   return data as Attachment
 }
+
+/** O conteúdo do anexo, ou null quando a API recusa o download. */
+export async function downloadAttachment(id: string) {
+  const res = await fetch(`${API_URL}/api/attachments/${id}/download`, {
+    headers: { Authorization: `Bearer ${getToken()}` },
+  })
+  return res.ok ? res.blob() : null
+}

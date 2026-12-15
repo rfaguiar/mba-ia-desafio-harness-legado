@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { formatList } from './lib/report.mjs'
-import { RULES } from './lib/rules.mjs'
+import { RULES, toolsOf } from './lib/rules.mjs'
 import { PARTS } from './lib/sources.mjs'
 import { guard, runTool } from './lib/tool.mjs'
 
@@ -61,13 +61,16 @@ async function loadTool(name) {
   }
 }
 
-/** Roda ao mesmo tempo as ferramentas das regras pedidas, e nenhuma falha interrompe as outras. */
+/**
+ * Roda ao mesmo tempo as ferramentas das regras pedidas, e nenhuma falha interrompe as outras. A regra verificada por
+ * mais de uma ferramenta recebe as linhas de todas, e a lista final tira as repetidas.
+ */
 async function runTools(rules) {
-  const names = [...new Set(rules.map((rule) => rule.tool))]
+  const names = [...new Set(rules.flatMap(toolsOf))]
   const tools = await Promise.all(names.map(loadTool))
   return Promise.all(
     tools.map(({ name, config, check }) => {
-      const ids = rules.filter((rule) => rule.tool === name).map((rule) => rule.id)
+      const ids = rules.filter((rule) => toolsOf(rule).includes(name)).map((rule) => rule.id)
       return guard(ids, config, check)
     }),
   )

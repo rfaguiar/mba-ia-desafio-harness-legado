@@ -1,0 +1,10 @@
+import type { TicketRepository } from '../repositories/ticket-repository'
+
+const DIA_EM_MS = 24 * 60 * 60 * 1000
+
+/** Dias desde a abertura do chamado, ou null quando ele não existe. */
+export async function diasEmAberto(tickets: TicketRepository, id: string, hoje: Date) {
+  const ticket = await tickets.findById(id)
+  if (!ticket) return null
+  return Math.floor((hoje.getTime() - ticket.createdAt.getTime()) / DIA_EM_MS)
+}

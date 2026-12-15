@@ -14,9 +14,9 @@ export function runGateTool(script, args, options) {
 }
 
 /** Encerra o processo e os que ele abriu, que estão todos no grupo dele. */
-function killGroup({ pid }) {
+function killGroup({ pid }, signal = 'SIGKILL') {
   try {
-    process.kill(-pid, 'SIGKILL')
+    process.kill(-pid, signal)
   } catch (err) {
     // O grupo já terminou. O macOS responde EPERM quando só resta processo por recolher.
     if (!['ESRCH', 'EPERM'].includes(err.code)) throw err
@@ -25,15 +25,25 @@ function killGroup({ pid }) {
 
 /**
  * Devolve código e saída. Falha quando a ferramenta não inicia ou não termina por conta própria. Quem sabe dizer que a
- * ferramenta parou passa o `signal` que a encerra. Sem ele, vale o tempo total.
+ * ferramenta parou passa o `signal` que a encerra. Sem ele, vale o tempo total. Com `grace`, o encerramento começa por
+ * SIGTERM, que a ferramenta pode tratar para encerrar o que abriu, e só passa a SIGKILL depois desses milissegundos; na
+ * interrupção, o desfazer seguinte espera a ferramenta terminar.
  */
-export function runTool(command, args, { cwd, env, timeout = TIMEOUT, signal = AbortSignal.timeout(timeout) } = {}) {
+export function runTool(command, args, { cwd, env, timeout = TIMEOUT, signal = AbortSignal.timeout(timeout), grace } = {}) {
   return new Promise((resolve, reject) => {
     // Num grupo próprio, porque o Vitest abre outros processos, que continuariam vivos sem ele.
     const child = spawn(command, args, { cwd, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     child.on('error', reject)
     if (!child.pid) return
-    const kill = () => killGroup(child)
+    const closed = new Promise((done) => child.on('close', done))
+    let stopped = false
+    const kill = () => {
+      stopped = true
+      if (grace === undefined) return killGroup(child)
+      killGroup(child, 'SIGTERM')
+      const timer = setTimeout(() => killGroup(child), grace)
+      return closed.finally(() => clearTimeout(timer))
+    }
     signal.addEventListener('abort', kill)
     const forget = onInterrupt(kill)
     const output = { stdout: '', stderr: '' }
@@ -43,8 +53,8 @@ export function runTool(command, args, { cwd, env, timeout = TIMEOUT, signal = A
     child.on('close', (code, killedBy) => {
       signal.removeEventListener('abort', kill)
       forget()
-      if (!killedBy) return resolve({ code, ...output })
-      reject(new Error(`A ferramenta não terminou e foi encerrada por ${killedBy}.\n${output.stderr}`))
+      if (!stopped && !killedBy) return resolve({ code, ...output })
+      reject(new Error(`A ferramenta não terminou e foi encerrada por ${killedBy ?? 'SIGTERM'}.\n${output.stderr}`))
     })
   })
 }
