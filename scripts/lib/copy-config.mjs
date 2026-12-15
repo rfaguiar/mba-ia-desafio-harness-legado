@@ -46,6 +46,7 @@ export function loadCopyConfig(root = COPY_ROOT) {
     api: { dir: apiDir, port: isolation.PORT, url: apiUrl, settings: { ...example, ...local, ...isolation } },
     web: { dir: path.join(root, 'web'), port: String(ports.web), url: webUrl, settings: { VITE_API_URL: apiUrl } },
     gates: { dir: path.join(root, 'gates'), settings: {} },
+    blackbox: { dir: path.join(root, 'blackbox'), settings: {} },
   }
 }
 
