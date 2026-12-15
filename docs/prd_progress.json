@@ -104,12 +104,12 @@
         "F03",
         "F05"
       ],
-      "status": "implemented",
+      "status": "fail",
       "cycles": 0,
-      "failure_reason": null,
-      "report_path": null,
+      "failure_reason": "1 contract item(s) failed; first: CLI-CITED-01 — npm test --prefix gates sai com 1 (export-use.test.mjs), falha anterior à F07, já em 0d0219a",
+      "report_path": "docs/F07-documentacao-para-agentes/eval-report-2026-12-15T12-42-30Z.md",
       "started_at": "2026-12-15T12:14:49Z",
-      "updated_at": "2026-12-15T12:32:08Z",
+      "updated_at": "2026-12-15T12:43:50Z",
       "completed_at": null
     },
     "F08": {
