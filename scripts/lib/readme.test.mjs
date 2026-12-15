@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { RULES } from '../../gates/lib/rules.mjs'
+import { citedCommands, citedPaths, missingPaths, missingScripts, unexplainedPlaceholders } from './agent-docs.mjs'
+import {
+  accountProblems,
+  checkableText,
+  exampleProblems,
+  incidentLinkProblems,
+  legacyProblems,
+  missingParts,
+  ruleProblems,
+} from './readme.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8')
+const readme = () => read('README.md')
+const gatesReadme = () => read('gates/README.md')
+const fence = (...lines) => ['```bash', ...lines, '```'].join('\n')
+
+const PARTS = ['Como rodar', 'Contas da seed', 'Gates', 'Decisões', 'Registro de incidentes']
+const withParts = (parts) => `# Balcão\n\nIntrodução.\n\n${parts.map((part) => `## ${part}\n\nTexto.\n`).join('\n')}`
+
+test('acha as cinco partes na ordem', () => {
+  assert.deepEqual(missingParts(withParts(PARTS)), [])
+  assert.deepEqual(missingParts(withParts(PARTS.filter((part) => part !== 'Decisões'))), ['Decisões'])
+  assert.deepEqual(missingParts(withParts(['Como rodar', 'Gates', 'Decisões', 'Registro de incidentes', 'Contas da seed'])), [
+    'Contas da seed',
+  ])
+  assert.deepEqual(missingParts(`${withParts(PARTS.slice(0, 3))}\n${fence('## Decisões')}\n`), ['Decisões', 'Registro de incidentes'])
+})
+
+test('extrai comandos e caminhos de blocos de código', () => {
+  const source = 'gates/exemplos/G13-fetch-na-pagina/arquivos/web/src/pages/StatusDaApi.tsx.modelo'
+  const text = `Rode:\n\n${fence(
+    'npm run gates    # falha, e a lista traz: G13 web/src/pages/StatusDaApi.tsx',
+    `cp ${source} web/src/pages/StatusDaApi.tsx`,
+    'rm web/src/pages/StatusDaApi.tsx',
+  )}\n`
+  const checkable = checkableText(text)
+  assert.deepEqual(
+    citedCommands(checkable).map(({ script }) => script),
+    ['gates'],
+  )
+  assert.deepEqual(citedPaths(checkable, ROOT), [source])
+  assert.deepEqual(missingPaths(checkable, ROOT), [])
+})
+
+test('acusa regra ou motivação diferente de rules.mjs', () => {
+  const rows = gatesReadme()
+    .split('\n')
+    .filter((line) => /^\| G\d+ \|/.test(line))
+  const text = rows.join('\n')
+  assert.deepEqual(ruleProblems(text, RULES, gatesReadme()), [])
+  const g4 = RULES.find(({ id }) => id === 'G4')
+  const g12 = RULES.find(({ id }) => id === 'G12')
+  const changed = text.replace(g4.text, 'A camada HTTP faz o que quiser.').replace(` ${g12.motivation} |`, ' |')
+  assert.deepEqual(ruleProblems(changed, RULES, gatesReadme()), ['G4', 'G12'])
+  const otherTool = text.replace('Knip, com', 'Outra ferramenta, com')
+  assert.deepEqual(ruleProblems(otherTool, RULES, gatesReadme()), ['G10'])
+})
+
+const EXAMPLES = [
+  ['G11', 'G11-endereco-no-front', 'web/src/components/LinkDaApi.tsx'],
+  ['G12', 'G12-prisma-no-servico', 'api/src/services/resumo-de-usuarios.ts'],
+  ['G13', 'G13-fetch-na-pagina', 'web/src/pages/StatusDaApi.tsx'],
+  ['G14', 'G14-dominio-importa-repositorio', 'api/src/domain/prazo-do-chamado.ts'],
+]
+
+/** O bloco de um exemplo, como o README o escreve; `destination` troca o destino do `cp` e do `rm`. */
+function exampleBlock([rule, folder, target], destination = target) {
+  return `#### ${rule}\n\n${fence(
+    `cp gates/exemplos/${folder}/arquivos/${target}.modelo ${destination}`,
+    `npm run gates    # falha, e a lista traz: ${rule} ${destination}`,
+    `rm ${destination}`,
+  )}\n`
+}
+
+test('acusa exemplo sem bloco ou com destino diferente do manifesto', () => {
+  const blocks = (examples) => examples.map((example) => exampleBlock(example)).join('\n')
+  assert.deepEqual(exampleProblems(blocks(EXAMPLES), ROOT), [])
+  assert.deepEqual(exampleProblems(blocks(EXAMPLES.filter(([rule]) => rule !== 'G13')), ROOT), ['G13'])
+  const moved = [exampleBlock(EXAMPLES[0], 'web/src/components/OutroLink.tsx'), blocks(EXAMPLES.slice(1))].join('\n')
+  assert.deepEqual(exampleProblems(moved, ROOT), ['G11'])
+  const withoutUndo = blocks(EXAMPLES).replace('rm api/src/domain/prazo-do-chamado.ts', '')
+  assert.deepEqual(exampleProblems(withoutUndo, ROOT), ['G14'])
+})
+
+const ACCOUNTS = `| Papel | E-mail | Senha |
+|---|---|---|
+| admin | \`admin@balcao.dev\` | \`Admin@123\` |
+| atendente (\`agent\`) | \`agente@balcao.dev\` | \`Agente@123\` |
+| cliente (\`customer\`) | \`cliente@balcao.dev\` | \`Cliente@123\` |
+`
+
+test('acusa conta diferente da seed', () => {
+  assert.deepEqual(accountProblems(ACCOUNTS, ROOT), [])
+  assert.deepEqual(accountProblems(ACCOUNTS.replace('Cliente@123', 'Cliente@999'), ROOT), ['cliente@balcao.dev'])
+  assert.deepEqual(accountProblems(ACCOUNTS.replace('| atendente', '| cliente'), ROOT), ['agente@balcao.dev'])
+  const withoutAdmin = ACCOUNTS.split('\n').filter((line) => !line.includes('admin@')).join('\n')
+  assert.deepEqual(accountProblems(withoutAdmin, ROOT), ['admin@balcao.dev'])
+  assert.deepEqual(accountProblems(`${ACCOUNTS}| admin | \`outro@balcao.dev\` | \`Outro@123\` |\n`, ROOT), ['outro@balcao.dev'])
+})
+
+test('acusa registro sem link', () => {
+  const section = '## Registro de incidentes\n\nO registro: [docs/incidentes.md](docs/incidentes.md).\n'
+  assert.deepEqual(incidentLinkProblems(`## Decisões\n\nTexto.\n\n${section}`), [])
+  assert.deepEqual(incidentLinkProblems('## Registro de incidentes\n\nO registro: `docs/incidentes.md`.\n'), ['docs/incidentes.md'])
+  assert.deepEqual(incidentLinkProblems('## Registro de incidentes\n\n[registro](docs/outro.md)\n'), ['docs/incidentes.md'])
+  assert.deepEqual(incidentLinkProblems('## Decisões\n\n[registro](docs/incidentes.md)\n\n## Registro de incidentes\n\nTexto.\n'), [
+    'docs/incidentes.md',
+  ])
+})
+
+test('acusa instrução do legado', () => {
+  assert.deepEqual(legacyProblems('Rode `npm run up`.\n'), [])
+  assert.deepEqual(legacyProblems('Mate o processo com kill -9 <pid>.\nOs anexos ficam em `/tmp/balcao/uploads`.\n'), [
+    'kill -9',
+    '/tmp/balcao',
+  ])
+})
+
+test('README tem as cinco partes', () => {
+  const missing = missingParts(readme())
+  assert.deepEqual(missing, [], `README.md não traz, ou traz fora da ordem, as partes: ${missing.join(', ')}`)
+})
+
+test('todo caminho do README existe', () => {
+  const missing = missingPaths(checkableText(readme()), ROOT)
+  assert.deepEqual(missing, [], `README.md cita caminhos que não existem ou não são versionados: ${missing.join(', ')}`)
+})
+
+test('todo comando do README é um script que existe', () => {
+  const missing = missingScripts(checkableText(readme()), ROOT)
+  assert.deepEqual(missing, [], `README.md cita comandos sem script no package.json ou de forma não reconhecida: ${missing.join(', ')}`)
+})
+
+test('todo placeholder do README é explicado', () => {
+  const unexplained = unexplainedPlaceholders(checkableText(readme()))
+  assert.deepEqual(unexplained, [], `README.md cita placeholders sem explicação: ${unexplained.join(', ')}`)
+})
+
+test('README traz cada regra de rules.mjs', () => {
+  const problems = ruleProblems(readme(), RULES, gatesReadme())
+  assert.deepEqual(
+    problems,
+    [],
+    `README.md não traz o texto, a motivação ou a ferramenta de gates/lib/rules.mjs e gates/README.md para: ${problems.join(', ')}`,
+  )
+})
+
+test('README traz o exemplo de cada regra própria', () => {
+  const problems = exampleProblems(readme(), ROOT)
+  assert.deepEqual(problems, [], `README.md não aplica, confere ou desfaz como o manifesto o exemplo de: ${problems.join(', ')}`)
+})
+
+test('README traz as contas da seed', () => {
+  const problems = accountProblems(readme(), ROOT)
+  assert.deepEqual(problems, [], `README.md traz conta diferente de api/prisma/seed.ts: ${problems.join(', ')}`)
+})
+
+test('README aponta para o registro de incidentes', () => {
+  const problems = incidentLinkProblems(readme())
+  assert.deepEqual(problems, [], `README.md não traz em "Registro de incidentes" o link para: ${problems.join(', ')}`)
+})
+
+test('README não traz instrução do legado', () => {
+  const problems = legacyProblems(readme())
+  assert.deepEqual(problems, [], `README.md traz instruções que o harness substituiu: ${problems.join(', ')}`)
+})
